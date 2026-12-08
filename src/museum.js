@@ -32,6 +32,7 @@
   let group = null;
   const exhibits = [];        // интерактивные экспонаты
   const colliders = [];       // [x, z, w, d]
+  const rings = [];          // [cx, cz, r] — ограждения из канатов, сквозь них не пройти
   const doors = [];           // автоматические створки
   const animated = { crystals: [], rings: [], beacons: [], rays: [] };
   const flickerMats = [];
@@ -655,6 +656,7 @@
   }
   function ropeRing(cx, cz, r, n) {
     n = n || 8;
+    rings.push([cx, cz, r]);
     const pts = [];
     for (let i = 0; i < n; i++) {
       const a = i / n * Math.PI * 2;
@@ -1793,6 +1795,7 @@
       doors: doors,
       exhibits: exhibits,
       colliders: colliders,
+      rings: rings,
       animated: animated,
       flickerMats: flickerMats,
       halls: HALLS,

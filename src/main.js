@@ -219,6 +219,7 @@
   /* --------------------- столкновения --------------------- */
   const HALLS = level.halls;
   const COLL = level.colliders;
+  const RINGS = level.rings || [];   // ограждения: центр и радиус
 
   function inRect(x, z, x0, x1, z0, z1, r) {
     return x > x0 + r && x < x1 - r && z > z0 + r && z < z1 - r;
@@ -228,6 +229,14 @@
       const p = COLL[i];
       if (x > p[0] - p[2] / 2 - BODY && x < p[0] + p[2] / 2 + BODY &&
           z > p[1] - p[3] / 2 - BODY && z < p[1] + p[3] / 2 + BODY) return true;
+    }
+    // бархатные канаты: тело не должно пересекать окружность ограждения
+    for (let i = 0; i < RINGS.length; i++) {
+      const g = RINGS[i];
+      const dx = x - g[0], dz = z - g[1];
+      const d2 = dx * dx + dz * dz;
+      const out = g[2] + BODY, inn = Math.max(0, g[2] - BODY);
+      if (d2 < out * out && d2 > inn * inn) return true;
     }
     return false;
   }
