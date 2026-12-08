@@ -1,0 +1,1816 @@
+/* ------------------------------------------------------------------
+   museum.js — планировка музея «Black Mesa Archive»:
+   вестибюль → галерея картин → ксенобиология → зал резонанса.
+   Свет запекается в вершины, как в оригинальном коридоре.
+   ---------------------------------------------------------------- */
+(function () {
+  'use strict';
+  const V = THREE.Vector3;
+
+  /* ---------------- залы ---------------- */
+  const HALLS = {
+    entry: { x0: -7.0, x1: 7.0, z0: 0.0, z1: 12.0, h: 4.10 },
+    art:   { x0: -8.0, x1: 8.0, z0: -16.0, z1: 0.0, h: 4.60 },
+    bio:   { x0: -6.5, x1: 6.5, z0: -28.0, z1: -16.0, h: 4.20 },
+    res:   { x0: -9.0, x1: 9.0, z0: -44.0, z1: -28.0, h: 6.40 },
+    heroes:{ x0: -7.0, x1: 7.0, z0: -58.0, z1: -44.0, h: 4.40 }
+  };
+  // все проёмы одного размера и одной конструкции: стеклянные раздвижные створки
+  const DOORS = [
+    { z: 0.0,   w: 3.4, h: 3.00, style: 'glass', tag: 'ГАЛЕРЕЯ I' },
+    { z: -16.0, w: 3.4, h: 3.00, style: 'glass', tag: 'ГАЛЕРЕЯ II' },
+    { z: -28.0, w: 3.4, h: 3.00, style: 'glass', tag: 'ЗАЛ РЕЗОНАНСА' },
+    { z: -44.0, w: 3.4, h: 3.00, style: 'glass', tag: 'ГЕРОИ BLACK MESA' }
+  ];
+
+  const AMB = [0.125, 0.130, 0.138];
+  const LIGHTS = [];
+  function addLight(x, y, z, r, g, b, i, rad, pool, poolR) {
+    LIGHTS.push({ p: new V(x, y, z), c: [r, g, b], i: i, r: rad, pool: pool || 0, poolR: poolR || 3.0 });
+  }
+
+  let group = null;
+  const exhibits = [];        // интерактивные экспонаты
+  const colliders = [];       // [x, z, w, d]
+  const doors = [];           // автоматические створки
+  const animated = { crystals: [], rings: [], beacons: [], rays: [] };
+  const flickerMats = [];
+
+  /* ---------------- материалы ---------------- */
+  function mat(tex, extra) {
+    return new THREE.MeshBasicMaterial(Object.assign({ map: tex, vertexColors: true, fog: true }, extra || {}));
+  }
+  function matLit(tex) {
+    return new THREE.MeshBasicMaterial({ map: tex, fog: true });
+  }
+  let M = null;
+  function makeMaterials() {
+    M = {
+      wall: mat(TEX.wall),
+      lower: mat(TEX.lower),
+      floor: mat(TEX.marble),
+      resFloor: mat(TEX.floor),
+      ceil: mat(TEX.ceil),
+      resCeil: mat(TEX.ceil, { color: 0x6a7070 }),
+      metal: mat(TEX.metal),
+      metalFlat: new THREE.MeshBasicMaterial({ map: TEX.metal, fog: true }),
+      metalDark: mat(TEX.metalDark),
+      heavyFlat: new THREE.MeshBasicMaterial({ map: TEX.heavyDoor, fog: true }),
+      pipe: mat(TEX.pipe),
+      vent: mat(TEX.vent),
+      hazard: mat(TEX.hazard),
+      door: mat(TEX.door),
+      heavy: mat(TEX.heavyDoor),
+      wood: mat(TEX.wood),
+      velvet: mat(TEX.velvet),
+      brass: mat(TEX.brass),
+      plaque: mat(TEX.plaque),
+      light: matLit(TEX.light),
+      screen: matLit(TEX.screen),
+      banner: matLit(TEX.banner),
+      signExit: matLit(TEX.signExit),
+      signSector: matLit(TEX.signSector),
+      signDanger: matLit(TEX.signDanger),
+      zoneEntry: matLit(TEX.zoneEntry),
+      zoneGallery: matLit(TEX.zoneGallery),
+      zoneBio: matLit(TEX.zoneBio),
+      zoneRes: matLit(TEX.zoneRes),
+      zoneHeroes: matLit(TEX.zoneHeroes),
+      mat: mat(TEX.mat),
+      notice: matLit(TEX.notice),
+      lambda: new THREE.MeshBasicMaterial({
+        map: TEX.lambdaWall, transparent: true, depthWrite: false,
+        color: 0xffffff, fog: true
+      }),
+      glass: new THREE.MeshBasicMaterial({
+        map: TEX.glass, transparent: true, opacity: 1, side: THREE.DoubleSide,
+        depthWrite: false, fog: true
+      }),
+      glassTint: new THREE.MeshBasicMaterial({
+        color: 0x9fd8cf, transparent: true, opacity: 0.16, side: THREE.DoubleSide,
+        depthWrite: false, fog: true
+      }),
+      // витрины с подсветкой изнутри
+      caseLight: new THREE.MeshBasicMaterial({ color: 0xbfe8d8, transparent: true, opacity: 0.10, depthWrite: false }),
+      proxy: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+      bone: mat(TEX.bone),
+      glow: new THREE.MeshBasicMaterial({
+        map: TEX.glow, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending,
+        depthWrite: false, fog: false
+      }),
+      // ореол вокруг лампы и «мокрый» отблеск на полу
+      halo: new THREE.MeshBasicMaterial({
+        map: TEX.glow, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending,
+        depthWrite: false, fog: false, color: 0xffeccf
+      }),
+      sheen: new THREE.MeshBasicMaterial({
+        map: TEX.glow, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending,
+        depthWrite: false, fog: false, color: 0xfff0da
+      })
+    };
+    Object.keys(M).forEach(function (k) { if (M[k]) M[k].name = k; });
+  }
+
+  /* ---------------- запечённый свет ---------------- */
+  function shadeAt(px, py, pz, nx, ny, nz, out) {
+    let r = AMB[0], g = AMB[1], b = AMB[2];
+    for (let k = 0; k < LIGHTS.length; k++) {
+      const L = LIGHTS[k];
+      const dx = L.p.x - px, dy = L.p.y - py, dz = L.p.z - pz;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > L.r * L.r) continue;
+      const d = Math.sqrt(d2) || 1e-4;
+      let t = 1 - d / L.r; t = t * t;
+      const nd = (dx * nx + dy * ny + dz * nz) / d;
+      const wrap = 0.16 + 0.84 * Math.max(0, nd);
+      const f = t * wrap * L.i;
+      r += L.c[0] * f; g += L.c[1] * f; b += L.c[2] * f;
+      if (L.pool > 0 && ny > 0) {
+        const hd = Math.sqrt(dx * dx + dz * dz);
+        if (hd < L.poolR) {
+          const k2 = 1 - hd / L.poolR;
+          const f2 = L.pool * k2 * k2 * ny;
+          r += L.c[0] * f2; g += L.c[1] * f2; b += L.c[2] * f2;
+        }
+      }
+    }
+    out[0] = r > 1 ? 1 : r;
+    out[1] = g > 1 ? 1 : g;
+    out[2] = b > 1 ? 1 : b;
+  }
+
+  const _c = [0, 0, 0];
+  function bakeGeometry(geo, matrix) {
+    const pos = geo.attributes.position, nor = geo.attributes.normal;
+    const col = new Float32Array(pos.count * 3);
+    const v = new V(), n = new V();
+    const nm = new THREE.Matrix3().getNormalMatrix(matrix);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(matrix);
+      n.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize();
+      shadeAt(v.x, v.y, v.z, n.x, n.y, n.z, _c);
+      col[i * 3] = _c[0]; col[i * 3 + 1] = _c[1]; col[i * 3 + 2] = _c[2];
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+
+  /* ---------------- поверхности ---------------- */
+  function quad(p0, p1, p2, p3, material, opts) {
+    opts = opts || {};
+    const u = new V().subVectors(p1, p0);
+    const w = new V().subVectors(p3, p0);
+    const n = new V().crossVectors(u, w).normalize();
+    const lu = u.length(), lv = w.length();
+    const tileU = opts.tileU || opts.tile || 2;
+    const tileV = opts.tileV || opts.tile || tileU;
+    const su = opts.su || Math.max(1, Math.min(26, Math.round(lu / 0.95)));
+    const sv = opts.sv || Math.max(1, Math.min(26, Math.round(lv / 0.95)));
+    const pos = [], nor = [], uv = [], col = [], idx = [];
+    const c = [0, 0, 0];
+    for (let j = 0; j <= sv; j++) {
+      for (let i = 0; i <= su; i++) {
+        const fu = i / su, fv = j / sv;
+        const x = p0.x + u.x * fu + w.x * fv;
+        const y = p0.y + u.y * fu + w.y * fv;
+        const z = p0.z + u.z * fu + w.z * fv;
+        pos.push(x, y, z);
+        nor.push(n.x, n.y, n.z);
+        uv.push(fu * lu / tileU + (opts.uo || 0), fv * lv / tileV + (opts.vo || 0));
+        shadeAt(x, y, z, n.x, n.y, n.z, c);
+        col.push(c[0], c[1], c[2]);
+      }
+    }
+    for (let j = 0; j < sv; j++) {
+      for (let i = 0; i < su; i++) {
+        const a = j * (su + 1) + i, b = a + 1, cc = a + su + 1, d = cc + 1;
+        idx.push(a, b, d, a, d, cc);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    const m = new THREE.Mesh(geo, material);
+    m.matrixAutoUpdate = false;
+    group.add(m);
+    return m;
+  }
+
+  function floorQ(x0, x1, z0, z1, y, material, opts) {
+    return quad(new V(x0, y, z1), new V(x1, y, z1), new V(x1, y, z0), new V(x0, y, z0), material, opts);
+  }
+  function ceilQ(x0, x1, z0, z1, y, material, opts) {
+    return quad(new V(x0, y, z0), new V(x1, y, z0), new V(x1, y, z1), new V(x0, y, z1), material, opts);
+  }
+  function wallZ(z, x0, x1, y0, y1, facing, material, opts) {
+    if (facing > 0) return quad(new V(x0, y0, z), new V(x1, y0, z), new V(x1, y1, z), new V(x0, y1, z), material, opts);
+    return quad(new V(x1, y0, z), new V(x0, y0, z), new V(x0, y1, z), new V(x1, y1, z), material, opts);
+  }
+  function wallX(x, z0, z1, y0, y1, facing, material, opts) {
+    if (facing > 0) return quad(new V(x, y0, z1), new V(x, y0, z0), new V(x, y1, z0), new V(x, y1, z1), material, opts);
+    return quad(new V(x, y0, z0), new V(x, y0, z1), new V(x, y1, z1), new V(x, y1, z0), material, opts);
+  }
+  function wallWainscotZ(z, x0, x1, y0, y1, facing) {
+    const split = Math.min(y0 + 1.15, y1);
+    const oLo = { tileU: 1.6, tileV: 1.15, su: Math.max(1, Math.round(Math.abs(x1 - x0) / 1.6)), sv: 1 };
+    const oUp = { tile: 2.0, su: Math.max(1, Math.round(Math.abs(x1 - x0) / 1.0)), sv: Math.max(1, Math.round((y1 - split) / 1.0)) };
+    wallZ(z, x0, x1, y0, split, facing, M.lower, oLo);
+    wallZ(z, x0, x1, split, y1, facing, M.wall, oUp);
+    wallZ(z + facing * 0.008, x0, x1, split - 0.05, split + 0.01, facing, M.metal, { tileU: 1, tileV: 1 });
+  }
+  function wallWainscotX(x, z0, z1, y0, y1, facing) {
+    const split = Math.min(y0 + 1.15, y1);
+    const oLo = { tileU: 1.6, tileV: 1.15, su: Math.max(1, Math.round(Math.abs(z1 - z0) / 1.6)), sv: 1 };
+    const oUp = { tile: 2.0, su: Math.max(1, Math.round(Math.abs(z1 - z0) / 1.0)), sv: Math.max(1, Math.round((y1 - split) / 1.0)) };
+    wallX(x, z0, z1, y0, split, facing, M.lower, oLo);
+    wallX(x, z0, z1, split, y1, facing, M.wall, oUp);
+    wallX(x + facing * 0.008, z0, z1, split - 0.05, split + 0.01, facing, M.metal, { tileU: 1, tileV: 1 });
+  }
+
+  /* ---------------- детали ---------------- */
+  function addBox(w, h, d, x, y, z, material, ry) {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    if (ry) m.rotation.y = ry;
+    m.updateMatrix();
+    bakeGeometry(geo, m.matrix);
+    m.matrixAutoUpdate = false;
+    group.add(m);
+    return m;
+  }
+  function addCyl(rt, rb, h, seg, x, y, z, material, axis) {
+    const geo = new THREE.CylinderGeometry(rt, rb, h, seg, 1, false);
+    const m = new THREE.Mesh(geo, material);
+    if (axis === 'z') m.rotation.x = Math.PI / 2;
+    else if (axis === 'x') m.rotation.z = Math.PI / 2;
+    m.position.set(x, y, z);
+    m.updateMatrix();
+    bakeGeometry(geo, m.matrix);
+    m.matrixAutoUpdate = false;
+    group.add(m);
+    return m;
+  }
+  function addSphere(r, x, y, z, material, sx, sy, sz, seg) {
+    const geo = new THREE.SphereGeometry(r, seg || 10, seg ? Math.max(6, seg - 2) : 8);
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    m.scale.set(sx === undefined ? 1 : sx, sy === undefined ? 1 : sy, sz === undefined ? 1 : sz);
+    m.updateMatrix();
+    bakeGeometry(geo, m.matrix);
+    m.matrixAutoUpdate = false;
+    group.add(m);
+    return m;
+  }
+  /* стержень между двумя точками — тросы ограждений, тяги */
+  function addRod(x1, y1, z1, x2, y2, z2, r, material, seg) {
+    const a = new V(x1, y1, z1), b = new V(x2, y2, z2);
+    const d = new V().subVectors(b, a);
+    const len = d.length();
+    if (len < 1e-4) return null;
+    const geo = new THREE.CylinderGeometry(r, r, len, seg || 5);
+    const m = new THREE.Mesh(geo, material);
+    m.position.copy(a).addScaledVector(d, 0.5);
+    m.quaternion.setFromUnitVectors(new V(0, 1, 0), d.clone().normalize());
+    m.updateMatrix();
+    bakeGeometry(geo, m.matrix);
+    m.matrixAutoUpdate = false;
+    group.add(m);
+    return m;
+  }
+  /* коробка с поворотом по X/Z — наклонные панели, крышки, экраны */
+  function addBoxRot(w, h, d, x, y, z, material, rx, ry, rz) {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    m.rotation.set(rx || 0, ry || 0, rz || 0);
+    m.updateMatrix();
+    bakeGeometry(geo, m.matrix);
+    m.matrixAutoUpdate = false;
+    group.add(m);
+    return m;
+  }
+  function addCone(r, h, seg, x, y, z, material, rx, ry, rz) {
+    const geo = new THREE.ConeGeometry(r, h, seg || 6);
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z);
+    m.rotation.set(rx || 0, ry || 0, rz || 0);
+    m.updateMatrix();
+    bakeGeometry(geo, m.matrix);
+    m.matrixAutoUpdate = false;
+    group.add(m);
+    return m;
+  }
+  /* самосветящиеся мелочи: светодиоды, экраны, индикаторы */
+  function ledMat(hex, intensity) {
+    const c = new THREE.Color(hex).multiplyScalar(intensity === undefined ? 1 : intensity);
+    return new THREE.MeshBasicMaterial({ color: c, fog: true });
+  }
+
+  /* мягкое световое пятно на плоскости (радиальный градиент без границ) */
+  function spotPool(x, y, z, w, h, nx, nz, colorHex, op) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({
+      map: TEX.glow, color: colorHex, transparent: true, opacity: op,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+      side: THREE.DoubleSide, fog: false
+    }));
+    m.position.set(x, y, z);
+    m.lookAt(x + nx, y, z + nz);
+    m.renderOrder = 2;
+    m.raycast = function () {};
+    group.add(m);
+    return m;
+  }
+  /* рассеянная «ванна» света на полотне: сверху ярче, книзу и по краям
+     плавно сходит на ноль — никаких резких границ пятна */
+  function washPool(x, y, z, w, h, nx, nz, colorHex, op) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({
+      map: TEX.wash, color: colorHex, transparent: true, opacity: op,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+      side: THREE.DoubleSide, fog: false
+    }));
+    m.position.set(x, y, z);
+    m.lookAt(x + nx, y, z + nz);
+    m.renderOrder = 2;
+    m.raycast = function () {};
+    group.add(m);
+    return m;
+  }
+
+  /* ---------------- таблички с настоящим текстом ---------------- */
+  const _labels = {};
+  function labelTex(title, code) {
+    const key = title + '|' + (code || '');
+    if (!_labels[key]) _labels[key] = TEX.label(title, code || '');
+    return _labels[key];
+  }
+  function labelMat(title, code) {
+    return new THREE.MeshBasicMaterial({ map: labelTex(title, code), fog: true, side: THREE.DoubleSide });
+  }
+  function labelPlane(title, code, x, y, z, w, h, yaw, tilt) {
+    const holder = new THREE.Group();
+    holder.position.set(x, y, z);
+    holder.rotation.y = yaw || 0;
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), labelMat(title, code));
+    mesh.rotation.x = tilt === undefined ? -0.14 : tilt;
+    holder.add(mesh);
+    group.add(holder);
+    return holder;
+  }
+  /* отдельная стойка с табличкой у экспоната */
+  function floorLabel(title, code, x, z, yaw) {
+    const y = 0.74;
+    addCyl(0.020, 0.026, y - 0.12, 6, x, (y - 0.12) / 2, z, M.metalDark);
+    addCyl(0.17, 0.19, 0.028, 10, x, 0.014, z, M.metalDark);
+    addCyl(0.05, 0.06, 0.035, 8, x, y - 0.10, z, M.brass);
+    labelPlane(title, code, x, y, z, 0.50, 0.20, yaw);
+  }
+
+  function decal(kind, fixed, c0, c1, y0, y1, facing, material) {
+    const off = 0.015;
+    if (kind === 'z') wallZ(fixed + facing * off, c0, c1, y0, y1, facing, material, { su: 1, sv: 1, tileU: c1 - c0, tileV: y1 - y0 });
+    else wallX(fixed + facing * off, c0, c1, y0, y1, facing, material, { su: 1, sv: 1, tileU: c1 - c0, tileV: y1 - y0 });
+  }
+  function ceilingLight(x, z, w, d, y, flicker) {
+    const m = ceilQ(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y - 0.012, M.light, { su: 1, sv: 1, tileU: w, tileV: d });
+    if (flicker) { m.material = M.light.clone(); flickerMats.push(m.material); }
+    // корпус плафона
+    const by = y - 0.045;
+    addBox(w + 0.14, 0.075, 0.055, x, by, z - d / 2 - 0.028, M.metalDark);
+    addBox(w + 0.14, 0.075, 0.055, x, by, z + d / 2 + 0.028, M.metalDark);
+    addBox(0.055, 0.075, d + 0.11, x - w / 2 - 0.028, by, z, M.metalDark);
+    addBox(0.055, 0.075, d + 0.11, x + w / 2 + 0.028, by, z, M.metalDark);
+    // мягкий ореол под плафоном
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(w * 2.4, d * 4.0), M.halo);
+    halo.rotation.x = Math.PI / 2;
+    halo.position.set(x, y - 0.03, z);
+    halo.renderOrder = 3;
+    halo.raycast = function () {};     // декоративные ореолы не ловят луч
+    group.add(halo);
+    // отблеск на полированном полу
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.9, d * 6.0), M.sheen);
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.set(x, 0.016, z);
+    sh.renderOrder = 3;
+    sh.raycast = function () {};
+    group.add(sh);
+    return m;
+  }
+
+  /* ---------------- рама с картиной ---------------- */
+  function artMat(tex) {
+    return new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, fog: true });
+  }
+  const ART = [
+    { tex: 'paintTest',     title: 'Испытательная камера C-33', tag: 'ПОЛОТНО I' },
+    { tex: 'paintXen',      title: 'Небо Ксена',                tag: 'ПОЛОТНО II' },
+    { tex: 'paintCascade',  title: 'Резонансный каскад',        tag: 'ПОЛОТНО III' },
+    { tex: 'paintSpecimen', title: 'Образец 07 · таблица',      tag: 'ПОЛОТНО IV' },
+    { tex: 'paintBlueprint',title: 'Антимасс-спектрометр',      tag: 'ЧЕРТЁЖ' },
+    { tex: 'paintLambda',   title: 'Лямбда',                    tag: 'ПЛАКАТ' },
+    { tex: 'paintPortrait', title: 'Портрет сотрудника',        tag: 'ПОЛОТНО V' }
+  ];
+  const ART_TEXT = [
+    'Масло, 1968. Камера, в которой провели первый запуск антимасс-спектрометра. Художник писал по памяти: свидетелей не осталось.',
+    'Этюд по материалам экспедиции. Оранжевое свечение у горизонта — не закат, а плотный слой спор. Холст держится на решётке: краска продолжает сохнуть.',
+    'Абстракция. Изображён момент рассогласования, длившийся 0,7 секунды. Светлое ядро — не свет, а след излучения на сетчатке наблюдателя.',
+    'Ботаническая таблица. Существо зафиксировано на сетке, приманочные клешни помечены как CLAW. Подпись «SPECIMEN 07» нанесена до инцидента.',
+    'Чертёж установки, версия 03. Кольца ускорителя показаны в разрезе, масштаб указан в лямбдах. Правый нижний штамп «APPROVED» проставлен без фамилии.',
+    'Плакат отдела кадров, печать 1996 года. На стене камеры C-33 он висел до последнего запуска — и остался единственным целым предметом в помещении.',
+    'Портрет неизвестного сотрудника: имя на табличке закрашено. По инвентарной книге — первый дежурный спектрометра, по легенде — единственный, кто вышел.'
+  ];
+
+  function hangOnX(x, z, y, w, h, tex, facing, title, tag, body, bright) {
+    const photo = tex.indexOf('portrait') === 0;
+    const mul = bright || (photo ? 1.28 : 2.15);
+    const m = new THREE.MeshBasicMaterial({ map: TEX[tex], vertexColors: true, fog: true, color: new THREE.Color(mul, mul * 0.99, mul * 0.96) });
+    m.name = 'art_' + tex;
+    // полотно с сеткой: свет от лампы ложится градиентом сверху вниз
+    wallX(x + facing * 0.035, z - w / 2, z + w / 2, y - h / 2, y + h / 2, facing, m,
+      { su: 8, sv: 6, tileU: w, tileV: h });
+    // рама
+    addBox(0.10, 0.12, w + 0.24, x + facing * 0.012, y + h / 2 + 0.05, z, M.brass);
+    addBox(0.10, 0.12, w + 0.24, x + facing * 0.012, y - h / 2 - 0.05, z, M.brass);
+    addBox(0.10, h + 0.22, 0.12, x + facing * 0.012, y, z - w / 2 - 0.06, M.brass);
+    addBox(0.10, h + 0.22, 0.12, x + facing * 0.012, y, z + w / 2 + 0.06, M.brass);
+    addBox(0.06, h - 0.02, w - 0.02, x - facing * 0.015, y, z, M.wood);
+    // табличка под картиной
+    wallX(x + facing * 0.045, z - 0.30, z + 0.30, y - h / 2 - 0.31, y - h / 2 - 0.12, facing,
+      labelMat(title, tag),
+      { su: 1, sv: 1, tileU: 0.60, tileV: 0.19 });
+    // лампа над картиной
+    addRod(x + facing * 0.10, y + h / 2 + 0.52, z, x + facing * 0.40, y + h / 2 + 0.62, z, 0.022, M.pipe, 5);
+    addCyl(0.055, 0.045, 0.16, 7, x + facing * 0.42, y + h / 2 + 0.52, z, M.metal, 'x');
+    // линза и трёхслойный рассеянный ореол вокруг неё
+    const ly = y + h / 2 + 0.50;
+    const lx = x + facing * 0.505;
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), ledMat(0xffe6bd, 1.45));
+    lens.position.set(lx, ly, z);
+    lens.raycast = function () {};
+    group.add(lens);
+    spotPool(lx, ly, z, 0.30, 0.30, facing, 0, 0xffe6bd, 0.36);
+    spotPool(lx + facing * 0.004, ly, z, 0.68, 0.68, facing, 0, 0xffdfb0, 0.11);
+    spotPool(lx + facing * 0.008, ly, z, 1.08, 1.08, facing, 0, 0xffd9a0, 0.04);
+    // рассеянный свет на самом полотне
+    washPool(x + facing * 0.055, y, z, w * 1.14, h * 1.14, facing, 0, 0xffd9a0, 0.10);
+    spotPool(x + facing * 0.065, y + h * 0.12, z, w * 1.9, h * 1.9, facing, 0, 0xffd9a0, 0.035);
+    // интерактивный объём
+    const proxy = new THREE.Mesh(new THREE.BoxGeometry(0.32, h + 0.30, w + 0.30), M.proxy);
+    proxy.position.set(x + facing * 0.30, y, z);
+    group.add(proxy);
+    addExhibit(proxy, x + facing * 0.34, y, z, tag, title, body);
+  }
+  function hangOnZ(z, x, y, w, h, tex, facing, title, tag, body, bright) {
+    const photo = tex.indexOf('portrait') === 0;
+    const mul = bright || (photo ? 1.28 : 2.15);
+    const m = new THREE.MeshBasicMaterial({ map: TEX[tex], vertexColors: true, fog: true, color: new THREE.Color(mul, mul * 0.99, mul * 0.96) });
+    m.name = 'art_' + tex;
+    wallZ(z + facing * 0.035, x - w / 2, x + w / 2, y - h / 2, y + h / 2, facing, m,
+      { su: 8, sv: 6, tileU: w, tileV: h });
+    addBox(w + 0.24, 0.12, 0.10, x, y + h / 2 + 0.05, z + facing * 0.012, M.brass);
+    addBox(w + 0.24, 0.12, 0.10, x, y - h / 2 - 0.05, z + facing * 0.012, M.brass);
+    addBox(0.12, h + 0.22, 0.10, x - w / 2 - 0.06, y, z + facing * 0.012, M.brass);
+    addBox(0.12, h + 0.22, 0.10, x + w / 2 + 0.06, y, z + facing * 0.012, M.brass);
+    addBox(w - 0.02, h - 0.02, 0.06, x, y, z - facing * 0.015, M.wood);
+    wallZ(z + facing * 0.045, x - 0.30, x + 0.30, y - h / 2 - 0.31, y - h / 2 - 0.12, facing,
+      labelMat(title, tag),
+      { su: 1, sv: 1, tileU: 0.60, tileV: 0.19 });
+    addRod(x, y + h / 2 + 0.52, z + facing * 0.10, x, y + h / 2 + 0.62, z + facing * 0.40, 0.022, M.pipe, 5);
+    addCyl(0.055, 0.045, 0.16, 7, x, y + h / 2 + 0.52, z + facing * 0.42, M.metal, 'z');
+    const ly = y + h / 2 + 0.50;
+    const lz = z + facing * 0.505;
+    const lens = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), ledMat(0xffe6bd, 1.45));
+    lens.position.set(x, ly, lz);
+    lens.raycast = function () {};
+    group.add(lens);
+    spotPool(x, ly, lz, 0.30, 0.30, 0, facing, 0xffe6bd, 0.36);
+    spotPool(x, ly, lz + facing * 0.004, 0.68, 0.68, 0, facing, 0xffdfb0, 0.11);
+    spotPool(x, ly, lz + facing * 0.008, 1.08, 1.08, 0, facing, 0xffd9a0, 0.04);
+    washPool(x, y, z + facing * 0.055, w * 1.14, h * 1.14, 0, facing, 0xffd9a0, 0.10);
+    spotPool(x, y + h * 0.12, z + facing * 0.065, w * 1.9, h * 1.9, 0, facing, 0xffd9a0, 0.035);
+    const proxy = new THREE.Mesh(new THREE.BoxGeometry(w + 0.30, h + 0.30, 0.32), M.proxy);
+    proxy.position.set(x, y, z + facing * 0.30);
+    group.add(proxy);
+    addExhibit(proxy, x, y, z + facing * 0.34, tag, title, body);
+  }
+  function paintOnX(x, z, y, w, h, tex, facing, artIndex) {
+    hangOnX(x, z, y, w, h, tex, facing, ART[artIndex].title, ART[artIndex].tag, ART_TEXT[artIndex]);
+  }
+  function paintOnZ(z, x, y, w, h, tex, facing, artIndex) {
+    hangOnZ(z, x, y, w, h, tex, facing, ART[artIndex].title, ART[artIndex].tag, ART_TEXT[artIndex]);
+  }
+
+  /* ---------------- экспонаты ---------------- */
+  let exhibitNo = 0;
+  function addExhibit(proxy, fx, fy, fz, tag, title, body, extra) {
+    exhibitNo++;
+    const ex = {
+      id: exhibitNo, proxy: proxy, x: fx, y: fy, z: fz,
+      tag: tag, title: title, body: body
+    };
+    if (extra) Object.keys(extra).forEach(function (k) { ex[k] = extra[k]; });
+    proxy.userData.exhibit = ex;
+    exhibits.push(ex);
+    return ex;
+  }
+
+  /* ---------------- подиум / витрина / скамья ---------------- */
+  function pedestal(x, z, size, hgt) {
+    const s = size || 0.72, hh = hgt || 1.02;
+    addBox(s, hh, s, x, hh / 2, z, M.metalDark);
+    addBox(s + 0.10, 0.06, s + 0.10, x, hh + 0.03, z, M.metal);
+    addBox(s + 0.02, 0.10, s + 0.02, x, 0.05, z, M.metalDark);
+    // латунная полоса и цоколь
+    addBox(s + 0.055, 0.035, s + 0.055, x, 0.115, z, M.brass);
+    // угловые рёбра
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+      addBox(0.05, hh - 0.02, 0.05, x + c[0] * (s / 2), hh / 2, z + c[1] * (s / 2), M.metal);
+    });
+    // вентиляционные прорези на передней грани
+    for (let i = 0; i < 5; i++) {
+      addBox(s * 0.42, 0.016, 0.012, x, 0.24 + i * 0.052, z + s / 2 + 0.007, M.metal);
+    }
+    // винты крышки
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+      addCyl(0.018, 0.018, 0.012, 6, x + c[0] * (s / 2 + 0.028), hh + 0.066, z + c[1] * (s / 2 + 0.028), M.metalDark);
+    });
+    colliders.push([x, z, s + 0.10, s + 0.10]);
+    return hh + 0.06;
+  }
+  function glassCase(x, z, w, d, hgt, baseH, title, code) {
+    const y0 = baseH || 1.06;
+    // тумба
+    addBox(w, y0, d, x, y0 / 2, z, M.metalDark);
+    addBox(w + 0.06, 0.05, d + 0.06, x, y0 + 0.025, z, M.metal);
+    addBox(w + 0.02, 0.05, d + 0.02, x, 0.065, z, M.metalDark);
+    // вентиляционные решётки в тумбе
+    for (let i = 0; i < 4; i++) {
+      addBox(w * 0.34, 0.015, 0.012, x, 0.28 + i * 0.062, z + d / 2 + 0.007, M.metal);
+      addBox(w * 0.34, 0.015, 0.012, x, 0.28 + i * 0.062, z - d / 2 - 0.007, M.metal);
+    }
+    // замок и табличка на тумбе: жёсткая подложка + винты, чтобы не «висела в воздухе»
+    addBox(0.05, 0.07, 0.02, x + w / 2 - 0.17, y0 * 0.42, z + d / 2 + 0.011, M.brass);
+    if (title) {
+      addBox(0.60, 0.23, 0.008, x, y0 * 0.70, z + d / 2 + 0.006, M.metal);
+      labelPlane(title, code, x, y0 * 0.70, z + d / 2 + 0.013, 0.56, 0.19, 0, 0);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+        addBox(0.013, 0.013, 0.006, x + c[0] * 0.283, y0 * 0.70 + c[1] * 0.098, z + d / 2 + 0.014, M.brass);
+      });
+    }
+    // стекло
+    const g = M.glass;
+    const gl = function (gw, gh, gd, gx, gy, gz) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(gw, gh, gd), g);
+      m.position.set(gx, gy, gz);
+      m.matrixAutoUpdate = false;
+      m.updateMatrix();
+      group.add(m);
+    };
+    gl(w - 0.04, hgt, d - 0.04, x, y0 + hgt / 2, z);
+    // рёбра
+    const e = 0.035;
+    addBox(w, e, d, x, y0 + hgt, z, M.metal);
+    addBox(w, e, d, x, y0 + 0.02, z, M.metal);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+      addBox(e, hgt, e, x + c[0] * (w / 2 - e / 2), y0 + hgt / 2, z + c[1] * (d / 2 - e / 2), M.metalDark);
+      // болты на верхней раме
+      addCyl(0.014, 0.014, 0.012, 6,
+        x + c[0] * (w / 2 - e / 2), y0 + hgt + 0.012, z + c[1] * (d / 2 - e / 2), M.brass);
+    });
+    // блики на стекле
+    const glareMat = new THREE.MeshBasicMaterial({
+      map: TEX.glow, color: 0xcfeae2, transparent: true, opacity: 0.13,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    const gl1 = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.14, hgt * 0.88), glareMat);
+    gl1.position.set(x - w * 0.24, y0 + hgt * 0.5, z + d / 2 - 0.018);
+    gl1.rotation.z = 0.14;
+    group.add(gl1);
+    const gl2 = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.05, hgt * 0.7), glareMat);
+    gl2.position.set(x + w * 0.20, y0 + hgt * 0.52, z + d / 2 - 0.018);
+    gl2.rotation.z = -0.08;
+    group.add(gl2);
+    // подсветка изнутри
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(w - 0.10, 0.02, d - 0.10), M.caseLight);
+    pane.position.set(x, y0 + hgt - 0.04, z);
+    group.add(pane);
+    colliders.push([x, z, w, d]);
+    return y0;
+  }
+  function bench(x, z, len, alongZ, face) {
+    face = face || 1;
+    const bw = alongZ ? 0.52 : len;
+    const bd = alongZ ? len : 0.52;
+    // сиденье из реек + каркас
+    if (alongZ) {
+      for (let i = -1; i <= 1; i++) {
+        addBox(0.145, 0.05, len - 0.10, x + i * 0.163, 0.47, z, M.wood);
+      }
+      addBox(bw - 0.06, 0.05, 0.10, x, 0.415, z - len / 2 + 0.16, M.metalDark);
+      addBox(bw - 0.06, 0.05, 0.10, x, 0.415, z + len / 2 - 0.16, M.metalDark);
+      [-1, 1].forEach(function (e) {
+        [-1, 1].forEach(function (cx) {
+          addBox(0.045, 0.42, 0.05, x + cx * (bw / 2 - 0.045), 0.21, z + e * (len / 2 - 0.16), M.metalDark);
+        });
+      });
+      // спинка с трёх реек
+      const bx = x - face * (bw / 2 - 0.035);
+      [0.64, 0.75, 0.86].forEach(function (hy) {
+        addBox(0.045, 0.065, len - 0.12, bx, hy, z, M.wood);
+      });
+      [-1, 1].forEach(function (e) {
+        addBox(0.045, 0.38, 0.05, bx, 0.72, z + e * (len / 2 - 0.09), M.metalDark);
+      });
+      addBox(0.045, 0.05, len - 0.10, bx, 0.93, z, M.wood);
+    } else {
+      for (let i = -1; i <= 1; i++) {
+        addBox(len - 0.10, 0.05, 0.145, x, 0.47, z + i * 0.163, M.wood);
+      }
+      addBox(0.10, 0.05, bd - 0.06, x - len / 2 + 0.16, 0.415, z, M.metalDark);
+      addBox(0.10, 0.05, bd - 0.06, x + len / 2 - 0.16, 0.415, z, M.metalDark);
+      [-1, 1].forEach(function (e) {
+        [-1, 1].forEach(function (cz) {
+          addBox(0.05, 0.42, 0.045, x + e * (len / 2 - 0.16), 0.21, z + cz * (bd / 2 - 0.045), M.metalDark);
+        });
+      });
+      const bz = z - face * (bd / 2 - 0.035);
+      [0.64, 0.75, 0.86].forEach(function (hy) {
+        addBox(len - 0.12, 0.065, 0.045, x, hy, bz, M.wood);
+      });
+      [-1, 1].forEach(function (e) {
+        addBox(0.05, 0.38, 0.045, x + e * (len / 2 - 0.09), 0.72, bz, M.metalDark);
+      });
+      addBox(len - 0.10, 0.05, 0.045, x, 0.93, bz, M.wood);
+    }
+    colliders.push([x, z, bw, bd]);
+  }
+  function stanchionPost(x, z) {
+    addCyl(0.035, 0.045, 0.95, 8, x, 0.475, z, M.brass);
+    addCyl(0.15, 0.16, 0.02, 10, x, 0.012, z, M.metalDark);
+    addCyl(0.06, 0.06, 0.02, 8, x, 0.955, z, M.metalDark);
+    addCyl(0.05, 0.05, 0.05, 8, x, 0.985, z, M.brass);
+    addSphere(0.035, x, 1.015, z, M.brass, 1, 1, 1, 7);
+  }
+  function ropeRing(cx, cz, r, n) {
+    n = n || 8;
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2;
+      pts.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+    }
+    pts.forEach(function (p) { stanchionPost(p[0], p[1]); });
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % n];
+      const seg = 4, sag = 0.16;
+      for (let k = 0; k < seg; k++) {
+        const t0 = k / seg, t1 = (k + 1) / seg;
+        const y0 = 0.93 - Math.sin(t0 * Math.PI) * sag;
+        const y1 = 0.93 - Math.sin(t1 * Math.PI) * sag;
+        addRod(a[0] + (b[0] - a[0]) * t0, y0, a[1] + (b[1] - a[1]) * t0,
+               a[0] + (b[0] - a[0]) * t1, y1, a[1] + (b[1] - a[1]) * t1,
+               0.022, M.velvet, 5);
+      }
+    }
+  }
+
+  /* ---------------- образцы ---------------- */
+  /* хедкраб: панцирь, брюшко, глаза, зубы, шипы, восемь лап */
+  function buildHeadcrab(x, y, z, s) {
+    s = s || 1;
+    const B = M.bone;
+    const D = new THREE.MeshBasicMaterial({ color: 0x2a1c14, vertexColors: true, fog: true });
+    const EYE = new THREE.MeshBasicMaterial({ color: 0x120a06, fog: true });
+    // панцирь и брюшко
+    addSphere(0.17 * s, x, y + 0.13 * s, z, B, 1.0, 0.76, 1.22, 12);
+    addSphere(0.125 * s, x, y + 0.085 * s, z - 0.07 * s, B, 1.0, 0.68, 1.0, 10);
+    addSphere(0.115 * s, x, y + 0.05 * s, z + 0.05 * s, D, 1.0, 0.5, 1.05, 9);
+    // глаза
+    addSphere(0.03 * s, x - 0.062 * s, y + 0.145 * s, z + 0.150 * s, EYE, 1, 1, 1, 7);
+    addSphere(0.03 * s, x + 0.062 * s, y + 0.145 * s, z + 0.150 * s, EYE, 1, 1, 1, 7);
+    // рот с кольцом зубов
+    const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * s, 0.072 * s, 0.028 * s, 10),
+      new THREE.MeshBasicMaterial({ color: 0x160e08, fog: true }));
+    mouth.rotation.x = Math.PI / 2;
+    mouth.position.set(x, y + 0.036 * s, z + 0.125 * s);
+    group.add(mouth);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2;
+      addCone(0.013 * s, 0.052 * s, 4,
+        x + Math.cos(a) * 0.052 * s, y + 0.036 * s + Math.sin(a) * 0.052 * s, z + 0.142 * s,
+        B, Math.PI / 2, 0, 0);
+    }
+    // шипы вдоль спины
+    for (let i = 0; i < 5; i++) {
+      const t = i / 4;
+      addCone(0.02 * s, 0.065 * s, 5,
+        x, y + (0.185 + Math.sin(t * Math.PI) * 0.045) * s, z - (0.06 + t * 0.14) * s,
+        B, -0.28, 0, 0);
+    }
+    // усики
+    addRod(x - 0.055 * s, y + 0.16 * s, z + 0.115 * s, x - 0.15 * s, y + 0.35 * s, z + 0.24 * s, 0.008 * s, D, 4);
+    addRod(x + 0.055 * s, y + 0.16 * s, z + 0.115 * s, x + 0.15 * s, y + 0.35 * s, z + 0.24 * s, 0.008 * s, D, 4);
+    // приманочные клешни
+    addBoxRot(0.095 * s, 0.045 * s, 0.17 * s, x - 0.13 * s, y + 0.03 * s, z + 0.15 * s, D, 0, 0.55, 0);
+    addBoxRot(0.095 * s, 0.045 * s, 0.17 * s, x + 0.13 * s, y + 0.03 * s, z + 0.15 * s, D, 0, -0.55, 0);
+    // восемь лап: бедро, сустав, голень, коготок
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < 4; i++) {
+        const t = (i + 0.5) / 4;
+        const bz = z + (t - 0.5) * 0.30 * s;
+        const bx = x + side * 0.115 * s;
+        const by = y + 0.115 * s;
+        const kx = bx + side * (0.15 + i * 0.014) * s;
+        const ky = by + (0.10 - (i % 2) * 0.022) * s;
+        const kz = bz + (t - 0.5) * 0.10 * s;
+        addRod(bx, by, bz, kx, ky, kz, 0.016 * s, D, 5);
+        addSphere(0.023 * s, kx, ky, kz, D, 1, 1, 1, 6);
+        const fx = kx + side * 0.16 * s;
+        const fz = kz + (t - 0.5) * 0.20 * s;
+        addRod(kx, ky, kz, fx, y + 0.004, fz, 0.012 * s, D, 5);
+        addCone(0.011 * s, 0.042 * s, 4, fx, y + 0.012, fz, D, Math.PI, 0, 0);
+      }
+    }
+  }
+  /* банка с биомассой: стекло, жидкость, осадок, пузырьки, крышка, бирка */
+  function specimenJar(x, y, z, s, tint) {
+    s = s || 1;
+    const liquid = new THREE.MeshBasicMaterial({
+      color: tint, transparent: true, opacity: 0.30, depthWrite: false, fog: true
+    });
+    addCyl(0.15 * s, 0.15 * s, 0.42 * s, 12, x, y + 0.21 * s, z, M.glass);
+    addCyl(0.132 * s, 0.132 * s, 0.345 * s, 10, x, y + 0.205 * s, z, liquid);
+    // осадок
+    addCyl(0.130 * s, 0.130 * s, 0.035 * s, 10, x, y + 0.032 * s, z,
+      new THREE.MeshBasicMaterial({ color: 0x1c281a, fog: true }));
+    // биомасса
+    addSphere(0.080 * s, x, y + 0.18 * s, z, M.bone, 1.0, 0.82, 1.0, 9);
+    addSphere(0.043 * s, x + 0.05 * s, y + 0.265 * s, z - 0.03 * s, M.bone, 1.0, 0.8, 1.0, 7);
+    // пузырьки
+    const bub = ledMat(tint, 0.8);
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.9;
+      addSphere(0.010 * s, x + Math.cos(a) * 0.07 * s, y + (0.08 + i * 0.062) * s, z + Math.sin(a) * 0.07 * s,
+        bub, 1, 1, 1, 6);
+    }
+    // крышка с зажимами и патрубком
+    addCyl(0.157 * s, 0.157 * s, 0.05 * s, 12, x, y + 0.432 * s, z, M.metal);
+    addCyl(0.05 * s, 0.05 * s, 0.026 * s, 8, x, y + 0.468 * s, z, M.metalDark);
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * Math.PI * 2 + 0.4;
+      addBox(0.028 * s, 0.05 * s, 0.02 * s,
+        x + Math.cos(a) * 0.148 * s, y + 0.418 * s, z + Math.sin(a) * 0.148 * s, M.brass);
+    }
+    // бирка на нитке
+    addRod(x + 0.13 * s, y + 0.40 * s, z, x + 0.205 * s, y + 0.27 * s, z + 0.02, 0.0025, M.metalDark, 3);
+    addBox(0.055 * s, 0.034 * s, 0.003, x + 0.205 * s, y + 0.25 * s, z + 0.02, M.notice);
+  }
+  /* кристалл Ксена + контейнмент на подиуме */
+  function buildCrystal(x, y, z) {
+    const top = y - 0.52;            // верхняя плита подиума
+    // эмиттеры поля по углам
+    const lineMat = new THREE.MeshBasicMaterial({
+      color: 0x6fe0c0, transparent: true, opacity: 0.30,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * Math.PI * 2 + Math.PI / 4;
+      const ex = x + Math.cos(a) * 0.34, ez = z + Math.sin(a) * 0.34;
+      addCyl(0.046, 0.062, 0.14, 8, ex, top + 0.07, ez, M.metalDark);
+      addCyl(0.026, 0.026, 0.036, 8, ex, top + 0.158, ez, M.brass);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 5), ledMat(0x9ff5d8, 1.3));
+      led.position.set(ex, top + 0.185, ez);
+      group.add(led);
+      addRod(ex, top + 0.185, ez, x + Math.cos(a) * 0.15, y + 0.02, z + Math.sin(a) * 0.15, 0.0045, lineMat, 3);
+    }
+    // световое кольцо
+    const glRing = new THREE.Mesh(new THREE.RingGeometry(0.235, 0.305, 22), new THREE.MeshBasicMaterial({
+      color: 0x8ff2cf, transparent: true, opacity: 0.30,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide
+    }));
+    glRing.rotation.x = -Math.PI / 2;
+    glRing.position.set(x, top + 0.013, z);
+    glRing.raycast = function () {};
+    group.add(glRing);
+    // порода у основания
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + 0.3;
+      const r = 0.20 + (i % 3) * 0.03;
+      const rock = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.032 + (i % 2) * 0.014, 0),
+        new THREE.MeshBasicMaterial({ color: i % 2 ? 0x3a423c : 0x2a322e, fog: true })
+      );
+      rock.position.set(x + Math.cos(a) * r, top + 0.03, z + Math.sin(a) * r);
+      rock.rotation.set(i, i * 1.7, i * 0.6);
+      group.add(rock);
+    }
+    const grp = new THREE.Group();
+    grp.position.set(x, y, z);
+    const cmat = new THREE.MeshBasicMaterial({ color: 0x8fe8cf, fog: true });
+    cmat.name = 'crystal';
+    const geo = new THREE.IcosahedronGeometry(0.30, 0);
+    const core = new THREE.Mesh(geo, cmat);
+    core.scale.set(0.72, 1.35, 0.72);
+    grp.add(core);
+    for (let i = 0; i < 7; i++) {
+      const g2 = new THREE.IcosahedronGeometry(0.085 + Math.random() * 0.075, 0);
+      const m2 = new THREE.Mesh(g2, cmat);
+      const a = i / 7 * Math.PI * 2 + 0.4;
+      const rr2 = 0.24 + Math.random() * 0.10;
+      m2.position.set(Math.cos(a) * rr2, (Math.random() - 0.5) * 0.55, Math.sin(a) * rr2);
+      m2.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      grp.add(m2);
+      animated.crystals.push({ mesh: m2, ax: 0.3 + Math.random(), sp: 0.4 + Math.random() });
+    }
+    // светящееся ядро (без запечённого света — сам источник)
+    const glowMat = new THREE.MeshBasicMaterial({
+      map: TEX.glow, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending,
+      depthWrite: false, color: 0x8ff2cf, fog: false
+    });
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.35), glowMat);
+    halo.position.set(0, 0, 0);
+    grp.add(halo);
+    group.add(grp);
+    animated.crystals.push({ group: grp, halo: halo });
+    return grp;
+  }
+
+  /* ---------------- картины по стенам ---------------- */
+  function galleryPaintings() {
+    const y = 1.98, w = 1.30, h = 1.00;
+    const left = [-3.8, -8.0, -12.2];
+    const right = [-3.8, -8.0, -12.2];
+    // левая стена: смотрит в +X
+    paintOnX(HALLS.art.x0, left[0], y, w, h, 'paintXen', 1, 1);
+    paintOnX(HALLS.art.x0, left[1], y, w, h, 'paintLambda', 1, 5);
+    paintOnX(HALLS.art.x0, left[2], y, w, h, 'paintPortrait', 1, 6);
+    // правая стена: смотрит в -X
+    paintOnX(HALLS.art.x1, right[0], y, w, h, 'paintTest', -1, 0);
+    paintOnX(HALLS.art.x1, right[1], y, w, h, 'paintCascade', -1, 2);
+    paintOnX(HALLS.art.x1, right[2], y, w, h, 'paintSpecimen', -1, 3);
+    // чертёж — на торцевой стене галереи, справа от прохода
+    paintOnZ(-16.0, 4.20, 1.98, 1.10, 0.84, 'paintBlueprint', 1, 4);
+  }
+
+  /* ---------------- двери ---------------- */
+  function buildDoor(door, frameMat) {
+    const z = door.z, w = door.w, h = door.h;
+    const frame = frameMat || M.metalDark;
+    // стойки и перекладина
+    addBox(0.18, h + 0.22, 0.34, -w / 2 - 0.09, (h + 0.22) / 2, z, frame);
+    addBox(0.18, h + 0.22, 0.34, w / 2 + 0.09, (h + 0.22) / 2, z, frame);
+    addBox(w + 0.36, 0.18, 0.34, 0, h + 0.09, z, frame);
+    // створки раздвижные. Створка тоньше зазора между плоскостями стен
+    // соседних залов (±7 мм) и стоит ровно в этом зазоре: когда она уезжает
+    // за косяк, её полностью прячут сами стены — никаких «карманов» не нужно.
+    const leafW = w / 2 - 0.01;
+    // уезжают глубже в стену: створка целиком скрывается за стеной
+    const travel = leafW + 0.20;
+    // корпус привода: закрывает стык створок с перекладиной и направляющую
+    addBox(w + 0.62, 0.26, 0.36, 0, h + 0.09, z, frame);
+    addBox(w + 0.46, 0.05, 0.40, 0, h - 0.05, z, M.metalDark);
+    const leaves = [];
+    [-1, 1].forEach(function (side) {
+      const g = new THREE.Group();
+      g.position.set(0, 0, z);                  // ровно в зазоре между стенами
+      group.add(g);
+      const cx = side * leafW / 2;
+      // полотно: 8 мм — тоньше 14-миллиметрового зазора стен
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.12, h - 0.26, 0.008), M.glass);
+      pane.position.set(cx, h / 2, 0);
+      g.add(pane);
+      const fm = M.metalFlat;
+      function bar(bw, bh, bd, bx, by, bz) {
+        const mm = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), fm);
+        mm.position.set(bx, by, bz);
+        g.add(mm);
+      }
+      bar(0.06, h - 0.10, 0.010, side * 0.02, h / 2, 0);
+      bar(0.06, h - 0.10, 0.010, side * (leafW - 0.02), h / 2, 0);
+      bar(leafW, 0.06, 0.010, cx, h - 0.05, 0);
+      bar(leafW, 0.06, 0.010, cx, 0.06, 0);
+      // каретка на направляющей
+      bar(leafW + 0.04, 0.08, 0.014, cx, h + 0.11, 0);
+      // ручка — утопленная полоса, не выходит за плоскость створки
+      bar(leafW - 0.30, 0.10, 0.008, cx, h * 0.54, 0);
+      if (door.style === 'heavy') {
+        pane.material = M.heavyFlat;
+        bar(leafW - 0.18, 0.14, 0.008, cx, h * 0.32, 0);
+      }
+      leaves.push({ group: g, side: side, travel: travel });
+    });
+    // полоса на полу
+    floorQ(-w / 2, w / 2, z - 0.34, z + 0.34, 0.008, M.hazard,
+      { su: 5, sv: 1, tileU: 0.5, tileV: 0.68 });
+    doors.push({
+      z: z, w: w, h: h, leaves: leaves, open: 0, target: 0, hold: 0,
+      tag: door.tag
+    });
+  }
+
+  /* ================================================================
+     СБОРКА
+     ================================================================ */
+  function build(scene) {
+    group = new THREE.Group();
+    scene.add(group);
+    makeMaterials();
+
+    const EPS = 0.016;   // полость двери: створка уезжает внутрь стены, не выглядывая наружу
+    const WARM = [1.0, 0.955, 0.83];
+    const COOL = [0.82, 0.93, 0.98];
+    const GREEN = [0.70, 1.0, 0.84];
+
+    /* ---------------- свет ---------------- */
+    // вестибюль
+    addLight(0, 3.95, 3.4, WARM[0], WARM[1], WARM[2], 2.10, 10.5, 0.30, 3.4);
+    addLight(0, 3.95, 8.6, WARM[0], WARM[1], WARM[2], 2.10, 10.5, 0.30, 3.4);
+    addLight(-5.4, 3.70, 1.6, COOL[0], COOL[1], COOL[2], 0.55, 6.0, 0, 0);
+    addLight(4.30, 1.30, 8.00, 1.0, 0.86, 0.60, 1.10, 3.0, 0.22, 1.5);   // лампа стойки
+
+    // галерея
+    addLight(0, 4.42, -3.4, WARM[0], WARM[1], WARM[2], 1.35, 12.0, 0.20, 3.6);
+    addLight(0, 4.42, -8.0, WARM[0], WARM[1], WARM[2], 1.20, 12.0, 0.16, 3.2);
+    addLight(0, 4.42, -12.6, WARM[0], WARM[1], WARM[2], 1.35, 12.0, 0.20, 3.6);
+    // подсветка картин: ставим ДО запекания геометрии
+    [-3.8, -8.0, -12.2].forEach(function (zz) {
+      addLight(-6.95, 2.70, zz, 1.0, 0.93, 0.78, 1.45, 4.6, 0.14, 1.5);
+      addLight(6.95, 2.70, zz, 1.0, 0.93, 0.78, 1.45, 4.6, 0.14, 1.5);
+    });
+    addLight(4.20, 2.70, -14.95, 1.0, 0.93, 0.78, 1.35, 4.2, 0.12, 1.4); // чертёж
+    // мягкая заливка стен галереи (чтобы зал читался, а не тонул)
+    [-2.6, -8.0, -13.4].forEach(function (zz) {
+      addLight(-7.55, 3.30, zz, 1.0, 0.94, 0.84, 0.34, 4.8, 0, 0);
+      addLight(7.55, 3.30, zz, 1.0, 0.94, 0.84, 0.34, 4.8, 0, 0);
+    });
+    addLight(0, 1.75, -8.0, 0.46, 0.95, 0.88, 1.55, 4.6, 0.35, 2.0);    // кристалл
+
+    // ксенобиология
+    addLight(0, 4.02, -19.0, 0.86, 0.98, 0.92, 1.45, 9.0, 0.22, 3.0);
+    addLight(0, 4.02, -24.5, 0.86, 0.98, 0.92, 1.45, 9.0, 0.22, 3.0);
+    addLight(-5.95, 3.10, -20.5, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
+    addLight(-5.95, 3.10, -25.0, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
+    addLight(5.95, 3.10, -20.5, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
+    addLight(-2.6, 1.55, -21.5, GREEN[0], GREEN[1], GREEN[2], 0.95, 3.2, 0, 0);
+    addLight(5.9, 1.55, -24.0, GREEN[0], GREEN[1], GREEN[2], 0.85, 3.0, 0, 0);
+    addLight(2.8, 1.45, -25.5, GREEN[0], GREEN[1], GREEN[2], 0.85, 3.0, 0, 0);
+    addLight(0, 3.10, -17.6, 1.0, 0.55, 0.35, 0.60, 3.4, 0, 0);          // красная лампа у прохода
+
+    // зал резонанса
+    addLight(0, 3.30, -37.0, 0.45, 0.92, 0.88, 2.70, 11.5, 0.25, 4.2);  // машина
+    addLight(0, 3.60, -42.2, 1.0, 0.72, 0.45, 2.00, 9.0, 0.20, 3.0);    // лямбда на стене
+    addLight(-7.0, 5.4, -31.0, 0.72, 0.86, 1.0, 1.00, 7.0, 0.10, 2.4);
+    addLight(7.0, 5.4, -31.0, 0.72, 0.86, 1.0, 1.00, 7.0, 0.10, 2.4);
+    addLight(0, 5.6, -41.0, 1.0, 0.28, 0.18, 0.85, 6.0, 0, 0);           // аварийная
+
+    // галерея героев
+    addLight(0, 4.20, -47.6, WARM[0], WARM[1], WARM[2], 1.55, 9.0, 0.20, 3.2);
+    addLight(0, 4.20, -54.0, WARM[0], WARM[1], WARM[2], 1.55, 9.0, 0.20, 3.2);
+    [-46.7, -49.9, -53.1, -56.3].forEach(function (zz) {
+      addLight(-6.45, 2.75, zz, 1.0, 0.94, 0.82, 1.45, 4.0, 0.09, 1.3);
+      addLight(6.45, 2.75, zz, 1.0, 0.94, 0.82, 1.45, 4.0, 0.09, 1.3);
+    });
+    addLight(0, 3.20, -57.4, 1.0, 0.72, 0.45, 1.25, 5.4, 0.18, 2.0);     // лямбда
+    addLight(0, 1.35, -55.0, 0.90, 0.95, 1.0, 0.90, 2.8, 0, 0);          // витрина с ломом
+
+    /* ---------------- полы и потолки ---------------- */
+    const E = HALLS.entry, A = HALLS.art, B = HALLS.bio, R = HALLS.res, H = HALLS.heroes;
+    floorQ(E.x0, E.x1, E.z0, E.z1, 0, M.floor, { tile: 2.4 });
+    ceilQ(E.x0, E.x1, E.z0, E.z1, E.h, M.ceil, { tile: 2.0 });
+    floorQ(A.x0, A.x1, A.z0, A.z1, 0, M.floor, { tile: 2.0 });
+    ceilQ(A.x0, A.x1, A.z0, A.z1, A.h, M.ceil, { tile: 2.0 });
+    floorQ(B.x0, B.x1, B.z0, B.z1, 0, M.floor, { tile: 1.6 });
+    ceilQ(B.x0, B.x1, B.z0, B.z1, B.h, M.ceil, { tile: 1.6 });
+    floorQ(H.x0, H.x1, H.z0, H.z1, 0, M.floor, { tile: 2.0 });
+    ceilQ(H.x0, H.x1, H.z0, H.z1, H.h, M.ceil, { tile: 2.0 });
+    floorQ(R.x0, R.x1, R.z0, R.z1, 0, M.resFloor, { tile: 1.8 });
+    ceilQ(R.x0, R.x1, R.z0, R.z1, R.h, M.resCeil, { tile: 2.2 });
+
+    /* ---------------- стены ---------------- */
+    // вестибюль
+    wallZ(E.z1, E.x0, E.x1, 0, E.h, -1, M.wall, { tile: 2.0 });
+    wallX(E.x0, E.z0, E.z1, 0, E.h, 1, M.wall, { tile: 2.0 });
+    wallX(E.x1, E.z0, E.z1, 0, E.h, -1, M.wall, { tile: 2.0 });
+    // передняя стена вестибюля (нормаль +Z) с проёмом 3.4
+    const D0 = DOORS[0];
+    wallWainscotZ(E.z0 + EPS, E.x0, -D0.w / 2, 0, E.h, 1);
+    wallWainscotZ(E.z0 + EPS, D0.w / 2, E.x1, 0, E.h, 1);
+    wallZ(E.z0 + EPS, -D0.w / 2, D0.w / 2, D0.h, E.h, 1, M.wall, { tile: 2.0 });
+    // плинтус
+    wallX(E.x0 + 0.012, E.z0, E.z1, 0, 0.12, 1, M.metalDark, { tile: 1 });
+    wallX(E.x1 - 0.012, E.z0, E.z1, 0, 0.12, -1, M.metalDark, { tile: 1 });
+
+    // галерея: передняя (z=0) и задняя (z=-16)
+    wallWainscotZ(A.z1 - EPS, A.x0, -D0.w / 2, 0, A.h, -1);
+    wallWainscotZ(A.z1 - EPS, D0.w / 2, A.x1, 0, A.h, -1);
+    wallZ(A.z1 - EPS, -D0.w / 2, D0.w / 2, D0.h, A.h, -1, M.wall, { tile: 2.0 });
+    const D1 = DOORS[1];
+    wallZ(A.z0 + EPS, A.x0, -D1.w / 2, 0, A.h, 1, M.wall, { tile: 2.0 });
+    wallZ(A.z0 + EPS, D1.w / 2, A.x1, 0, A.h, 1, M.wall, { tile: 2.0 });
+    wallZ(A.z0 + EPS, -D1.w / 2, D1.w / 2, D1.h, A.h, 1, M.wall, { tile: 2.0 });
+    wallWainscotX(A.x0, A.z0, A.z1, 0, A.h, 1);
+    wallWainscotX(A.x1, A.z0, A.z1, 0, A.h, -1);
+
+    // ксенобиология
+    wallZ(B.z1 - EPS, B.x0, -D1.w / 2, 0, B.h, -1, M.wall, { tile: 2.0 });
+    wallZ(B.z1 - EPS, D1.w / 2, B.x1, 0, B.h, -1, M.wall, { tile: 2.0 });
+    wallZ(B.z1 - EPS, -D1.w / 2, D1.w / 2, D1.h, B.h, -1, M.wall, { tile: 2.0 });
+    const D2 = DOORS[2];
+    wallZ(B.z0 + EPS, B.x0, -D2.w / 2, 0, B.h, 1, M.wall, { tile: 2.0 });
+    wallZ(B.z0 + EPS, D2.w / 2, B.x1, 0, B.h, 1, M.wall, { tile: 2.0 });
+    wallZ(B.z0 + EPS, -D2.w / 2, D2.w / 2, D2.h, B.h, 1, M.wall, { tile: 2.0 });
+    wallWainscotX(B.x0, B.z0, B.z1, 0, B.h, 1);
+    wallWainscotX(B.x1, B.z0, B.z1, 0, B.h, -1);
+
+    // зал резонанса
+    wallZ(R.z1 - EPS, R.x0, -D2.w / 2, 0, R.h, -1, M.wall, { tile: 2.0 });
+    wallZ(R.z1 - EPS, D2.w / 2, R.x1, 0, R.h, -1, M.wall, { tile: 2.0 });
+    wallZ(R.z1 - EPS, -D2.w / 2, D2.w / 2, D2.h, R.h, -1, M.wall, { tile: 2.0 });
+    const D3 = DOORS[3];
+    wallZ(R.z0 + EPS, R.x0, -D3.w / 2, 0, R.h, 1, M.wall, { tile: 2.0 });
+    wallZ(R.z0 + EPS, D3.w / 2, R.x1, 0, R.h, 1, M.wall, { tile: 2.0 });
+    wallZ(R.z0 + EPS, -D3.w / 2, D3.w / 2, D3.h, R.h, 1, M.wall, { tile: 2.0 });
+    wallX(R.x0, R.z0, R.z1, 0, R.h, 1, M.wall, { tile: 2.2 });
+    wallX(R.x1, R.z0, R.z1, 0, R.h, -1, M.wall, { tile: 2.2 });
+
+    // галерея героев
+    wallWainscotZ(H.z1 - EPS, H.x0, -D3.w / 2, 0, H.h, -1);
+    wallWainscotZ(H.z1 - EPS, D3.w / 2, H.x1, 0, H.h, -1);
+    wallZ(H.z1 - EPS, -D3.w / 2, D3.w / 2, D3.h, H.h, -1, M.wall, { tile: 2.0 });
+    wallWainscotZ(H.z0 + EPS, H.x0, H.x1, 0, H.h, 1);
+    wallWainscotX(H.x0 + EPS, H.z0, H.z1, 0, H.h, 1);
+    wallWainscotX(H.x1 - EPS, H.z0, H.z1, 0, H.h, -1);
+
+    /* ---------------- двери ---------------- */
+    buildDoor(DOORS[0], M.metalDark);
+    buildDoor(DOORS[1], M.metalDark);
+    buildDoor(DOORS[2], M.metalDark);
+    buildDoor(DOORS[3], M.metalDark);
+
+    /* ---------------- вестибюль: наполнение ---------------- */
+    // коврик у входа
+    floorQ(-1.15, 1.15, 9.55, 11.45, 0.006, M.mat, { su: 1, sv: 1, tileU: 2.3, tileV: 1.9 });
+    // баннер над проходом
+    wallZ(0.02, -1.8, 1.8, 3.10, 4.06, 1, M.banner, { su: 1, sv: 1, tileU: 3.6, tileV: 0.96 });
+    // таблички залов
+    decal('z', E.z0, 2.35, 3.95, 2.30, 2.56, 1, M.zoneGallery);
+    decal('z', E.z0, -3.95, -2.35, 2.30, 2.56, 1, M.zoneEntry);
+    // стойка смотрителя: тумба с ящиками, столешница, приборы
+    addBox(1.90, 0.98, 0.66, 4.55, 0.49, 8.10, M.metalDark);
+    addBox(2.00, 0.06, 0.76, 4.55, 1.01, 8.10, M.metal);
+    addBox(2.02, 0.03, 0.78, 4.55, 0.962, 8.10, M.metalDark);
+    // ящики с ручками (со стороны посетителя)
+    for (let i = 0; i < 2; i++) {
+      addBox(0.62, 0.28, 0.02, 3.98, 0.69 - i * 0.34, 8.44, M.metal);
+      addBox(0.16, 0.028, 0.03, 3.98, 0.69 - i * 0.34, 8.455, M.brass);
+    }
+    // планшет с бумагами и ручка
+    addBox(0.58, 0.04, 0.42, 4.10, 1.04, 8.10, M.metalDark);
+    addBox(0.22, 0.004, 0.30, 4.05, 1.062, 8.12, M.notice);
+    addBox(0.012, 0.008, 0.13, 4.16, 1.066, 8.15, M.metal, 0.55);
+    // монитор: корпус, экран к смотрителю, кнопки
+    addBox(0.42, 0.34, 0.36, 4.95, 1.25, 8.06, M.metalDark);
+    wallZ(8.06 - 0.185, 4.77, 5.13, 1.13, 1.39, -1, M.screen, { su: 1, sv: 1, tileU: 0.36, tileV: 0.26 });
+    addBox(0.30, 0.05, 0.10, 4.95, 1.06, 8.20, M.metal);
+    for (let i = 0; i < 3; i++) {
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.010, 6, 5),
+        ledMat(i === 0 ? 0x8ff2cf : (i === 1 ? 0xc8a24a : 0xd9553a), 1.1));
+      led.position.set(4.88 + i * 0.07, 1.065, 8.255);
+      group.add(led);
+    }
+    // клавиатура и мышь
+    addBox(0.52, 0.022, 0.17, 4.95, 1.055, 8.28, M.metalDark);
+    for (let i = 0; i < 3; i++) addBox(0.46, 0.006, 0.012, 4.95, 1.067, 8.24 + i * 0.035, M.metal);
+    addBox(0.07, 0.024, 0.10, 5.32, 1.056, 8.27, M.metalDark);
+    // телефон с трубкой
+    addBox(0.17, 0.055, 0.13, 4.36, 1.068, 8.20, M.metalDark);
+    addBox(0.15, 0.035, 0.045, 4.36, 1.108, 8.18, M.metal);
+    addRod(4.36, 1.10, 8.26, 4.30, 1.04, 8.30, 0.008, M.metalDark, 3);
+    // кружка и стопка бумаг
+    addCyl(0.045, 0.040, 0.11, 9, 3.72, 1.095, 8.24, M.metal);
+    addBox(0.24, 0.012, 0.30, 4.47, 1.045, 8.05, M.notice, 0.12);
+    addBox(0.24, 0.010, 0.30, 4.47, 1.056, 8.05, M.notice, -0.06);
+    // лампа на стойке с плафоном и светящимся пятном
+    addBox(0.07, 0.04, 0.07, 3.85, 1.06, 8.02, M.metalDark);
+    addRod(3.85, 1.06, 8.02, 3.88, 1.36, 8.02, 0.022, M.metalDark, 5);
+    addRod(3.88, 1.36, 8.02, 3.98, 1.45, 8.05, 0.020, M.metalDark, 5);
+    addCone(0.16, 0.13, 8, 4.04, 1.44, 8.07, M.metal, 0, 0, -0.5);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.035, 7, 6), ledMat(0xffe6bd, 1.5));
+    bulb.position.set(4.09, 1.40, 8.07);
+    group.add(bulb);
+    // кресло смотрителя за стойкой
+    addBox(0.46, 0.07, 0.44, 4.55, 0.50, 7.45, M.wood);
+    addBox(0.44, 0.46, 0.07, 4.55, 0.78, 7.24, M.wood);
+    addCyl(0.035, 0.035, 0.34, 7, 4.55, 0.26, 7.45, M.metalDark);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+      addRod(4.55, 0.08, 7.45, 4.55 + c[0] * 0.22, 0.03, 7.45 + c[1] * 0.22, 0.018, M.metalDark, 4);
+    });
+    // табличка на тумбе
+    labelPlane('Стойка смотрителя', 'РЕСЕПШН · СМЕНА A', 5.05, 0.86, 8.432, 0.52, 0.19, 0, 0);
+    colliders.push([4.55, 8.10, 2.0, 0.8]);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.2, 0.85), M.proxy);
+        p.position.set(4.55, 0.7, 8.10);
+        group.add(p);
+        return p;
+      })(), 4.55, 1.10, 8.10,
+      'СТОЙКА', 'Стойка смотрителя',
+      'Журнал посещений, телефон и настольная лампа. Ключ от служебной двери не выдаётся — по регламенту, «до особого распоряжения».'
+    );
+    // стенд с планом музея
+    addBox(0.09, 1.14, 1.54, -6.72, 1.62, 6.20, M.metal);
+    addBox(0.03, 0.84, 1.20, -6.66, 1.62, 6.20, M.plaque);
+    // рамка и болты
+    addBox(0.04, 0.04, 1.26, -6.655, 2.05, 6.20, M.metalDark);
+    addBox(0.04, 0.04, 1.26, -6.655, 1.19, 6.20, M.metalDark);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+      addCyl(0.014, 0.014, 0.012, 6, -6.64, 1.62 + c[1] * 0.40, 6.20 + c[0] * 0.58, M.brass);
+    });
+    // лампы подсветки карты
+    addBox(0.07, 0.04, 1.24, -6.60, 2.075, 6.20, M.metalDark);
+    for (let i = -1; i <= 1; i += 2) {
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 5), ledMat(0xffe6bd, 1.2));
+      led.position.set(-6.58, 2.055, 6.20 + i * 0.42);
+      group.add(led);
+    }
+    // указатели на карте
+    for (let i = 0; i < 3; i++) {
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 5),
+        ledMat(i === 0 ? 0x8ff2cf : 0xc8a24a, 1.2));
+      led.position.set(-6.63, 1.30 - i * 0.075, 5.72 - i * 0.13);
+      group.add(led);
+    }
+    // табличка под картой
+    labelPlane('План экспозиции', 'СХЕМА · 4 ЗАЛА', -6.63, 1.02, 6.20, 0.64, 0.20, Math.PI / 2, 0);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 1.6), M.proxy);
+        p.position.set(-6.65, 1.62, 6.20);
+        group.add(p);
+        return p;
+      })(), -6.65, 1.62, 6.20,
+      'ПЛАН', 'План экспозиции',
+      'Пять залов по прямой: вестибюль, галерея, ксенобиология, зал резонанса и галерея героев. Выход только через вестибюль. Служебные помещения на плане заштрихованы.'
+    );
+    bench(-4.1, 7.4, 2.2, true, 1);
+    decal('x', E.x0, 8.6, 9.8, 1.60, 2.10, 1, M.signExit);
+    decal('x', E.x1, 4.5, 5.6, 1.60, 1.88, -1, M.signDanger);
+    decal('z', E.z1, -5.2, -3.4, 1.55, 2.05, -1, M.vent);
+    // урна
+    addCyl(0.22, 0.26, 0.62, 8, -5.9, 0.31, 9.9, M.metalDark);
+    // стопка ящиков у стены — чёрный ход
+    addBox(0.72, 0.72, 0.72, 6.30, 0.36, 2.10, M.wood, 0.14);
+    addBox(0.62, 0.62, 0.62, 6.36, 0.98, 2.02, M.wood, -0.08);
+    colliders.push([6.3, 2.1, 0.8, 0.8]);
+    // настенные часы-табло
+    addBox(0.62, 0.30, 0.10, 0.0, 3.10, E.z1 - 0.06, M.metalDark);
+    wallZ(E.z1 - 0.115, -0.27, 0.27, 3.02, 3.18, -1, M.screen, { su: 1, sv: 1, tileU: 0.54, tileV: 0.16 });
+
+    /* ---------------- галерея ---------------- */
+    galleryPaintings();
+    // центральный подиум с кристаллом
+    const cy = pedestal(0.0, -8.0, 0.86, 1.00);
+    buildCrystal(0.0, cy + 0.52, -8.0);
+    // табличка на подиуме
+    labelPlane('Кристалл Ксена', 'ЭКСПОНАТ 01 · XEN', 0, 0.80, -7.548, 0.54, 0.20, 0, 0);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.9, 1.3), M.proxy);
+        p.position.set(0, 1.1, -8.0);
+        group.add(p);
+        return p;
+      })(), 0, 1.55, -8.0,
+      'ЭКСПОНАТ 01', 'Кристалл Ксена',
+      'Кристаллическая структура, извлечённая из породы на Ксене. Медленно вращается без внешнего привода — говорят, «помнит» поле удержания. Трогать нельзя: вибрация совпадает с частотой стабилизатора.'
+    );
+    ropeRing(0, -8.0, 2.5, 8);
+    // скамейки
+    bench(-3.4, -8.0, 2.4, true, 1);
+    bench(3.4, -8.0, 2.4, true, -1);
+    // табличка зала на задней стене
+    decal('z', A.z0 + 0.004, -4.6, -2.0, 3.05, 3.33, 1, M.zoneBio);
+    decal('z', A.z1 - 0.004, -2.9, -1.55, 3.06, 3.34, -1, M.zoneGallery);
+    // вентиляция и мелочь
+    decal('x', A.x0, -5.4, -4.2, 3.30, 3.95, 1, M.vent);
+    decal('x', A.x1, -14.6, -13.4, 3.30, 3.95, -1, M.vent);
+    decal('x', A.x1, -2.6, -1.7, 1.30, 1.95, -1, M.signSector);
+    // пожарный шкаф
+    addBox(0.10, 0.80, 0.55, 7.93, 1.35, -6.4, M.metalDark);
+    addBox(0.04, 0.62, 0.42, 7.87, 1.35, -6.4, M.signDanger);
+
+    /* ---------------- ксенобиология ---------------- */
+    // витрина с хедкрабом
+    const hbTop = glassCase(-2.6, -21.5, 1.15, 1.15, 0.90, 1.06, 'Хедкраб', 'ОБРАЗЕЦ X-07');
+    buildHeadcrab(-2.6, hbTop + 0.06, -21.5, 1.05);
+    // наклейки клеятся на стекло (3 мм от плоскости), а не висят в воздухе
+    const hbGlassZ = -21.5 + 1.15 / 2 - 0.02;      // передняя плоскость стекла витрины
+    decal('z', hbGlassZ - 0.012, -2.44, -2.14, 1.30, 1.47, 1, M.signDanger);
+    decal('z', hbGlassZ - 0.012, -2.40, -2.10, 1.66, 1.80, 1, M.signSector);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.1, 1.35), M.proxy);
+        p.position.set(-2.6, 1.5, -21.5);
+        group.add(p);
+        return p;
+      })(), -2.6, 1.5, -21.5,
+      'ОБРАЗЕЦ X-07', 'Хедкраб',
+      'Паразит, присасывается к носителю и перехватывает нервную систему. В витрине — чучело: живые особи в экспозицию не допускаются, даже под стеклом. Табличка «не кормить» сохранилась с прошлой выставки.'
+    );
+    // полка с банками у правой стены
+    addBox(0.46, 0.08, 2.30, 6.12, 1.18, -24.0, M.metal);
+    addBox(0.40, 0.08, 2.30, 6.12, 0.66, -24.0, M.metal);
+    addBox(0.06, 1.20, 2.30, 6.32, 0.60, -24.0, M.metalDark);
+    // штатив-держатель полки
+    [-24.72, -23.30].forEach(function (zz) {
+      addBox(0.30, 0.05, 0.05, 6.20, 1.14, zz, M.metalDark);
+    });
+    // дозиметр и кабель к банкам
+    addBox(0.13, 0.16, 0.09, 6.12, 1.24, -23.02, M.metalDark);
+    wallX(6.055, -23.075, -22.975, 1.18, 1.30, -1, M.screen, { su: 1, sv: 1, tileU: 0.10, tileV: 0.12 });
+    const dosLed = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 5), ledMat(0x7cff9a, 1.3));
+    dosLed.position.set(6.19, 1.18, -22.96);
+    group.add(dosLed);
+    addRod(6.13, 1.31, -23.05, 6.10, 1.34, -23.36, 0.006, M.metalDark, 3);
+    addRod(6.11, 1.34, -23.36, 6.13, 1.33, -24.02, 0.006, M.metalDark, 3);
+    addRod(6.13, 1.33, -24.02, 6.10, 1.34, -24.62, 0.006, M.metalDark, 3);
+    // табличка биобанка
+    labelPlane('Биобанк · серия C', 'ЛАБОРАТОРИЯ C-33', 6.44, 1.00, -24.0, 0.74, 0.20, -Math.PI / 2, 0);
+    specimenJar(6.10, 1.22, -24.72, 1.0, 0x5cae7a);
+    specimenJar(6.10, 1.22, -24.00, 0.9, 0x7ca85c);
+    specimenJar(6.10, 1.22, -23.30, 1.05, 0x4f9e9a);
+    specimenJar(6.10, 0.70, -24.40, 0.85, 0x6f9a4c);
+    specimenJar(6.10, 0.70, -23.66, 0.9, 0x8aa85c);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 2.5), M.proxy);
+        p.position.set(6.12, 1.1, -24.0);
+        group.add(p);
+        return p;
+      })(), 6.12, 1.10, -24.0,
+      'БИОБАНК', 'Биобанк · серия C',
+      'Пять ёмкостей с консервированной биомассой с Ксена. Жидкость светится от слабого гамма-фона; дозиметр на полке показывает норму — почти. Опечатано лабораторией C-33.'
+    );
+    colliders.push([6.12, -24.0, 1.0, 2.6]);
+    // кладка яиц
+    const egTop = glassCase(2.7, -25.3, 1.35, 1.35, 0.95, 1.02, 'Выводковая камера', 'КЛАДКА · X-12');
+    // гнездо: сухие волокна
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2 + 0.2;
+      const r0 = 0.16 + (i % 4) * 0.05;
+      addRod(2.7 + Math.cos(a) * r0, egTop + 0.014, -25.3 + Math.sin(a) * r0,
+             2.7 + Math.cos(a + 0.6) * 0.46, egTop + 0.008, -25.3 + Math.sin(a + 0.6) * 0.46,
+             0.005, M.wood, 3);
+    }
+    // вязкая плёнка на дне
+    const slime = new THREE.Mesh(new THREE.CircleGeometry(0.44, 16), new THREE.MeshBasicMaterial({
+      color: 0x43613a, transparent: true, opacity: 0.26, depthWrite: false, fog: true
+    }));
+    slime.rotation.x = -Math.PI / 2;
+    slime.position.set(2.7, egTop + 0.007, -25.3);
+    group.add(slime);
+    const veinMat = new THREE.MeshBasicMaterial({ color: 0x6a5a44, fog: true });
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * Math.PI * 2;
+      const ex = 2.7 + Math.cos(a) * 0.25, ez = -25.3 + Math.sin(a) * 0.25;
+      addSphere(0.17, ex, egTop + 0.16, ez, M.bone, 1.0, 1.18, 1.0, 10);
+      // прожилки на скорлупе
+      for (let k = 0; k < 3; k++) {
+        const b = a + (k - 1) * 0.6;
+        addRod(ex + Math.cos(b) * 0.055, egTop + 0.055, ez + Math.sin(b) * 0.055,
+               ex + Math.cos(b) * 0.105, egTop + 0.27, ez + Math.sin(b) * 0.105,
+               0.004, veinMat, 3);
+      }
+    }
+    addSphere(0.20, 2.7, egTop + 0.18, -25.3, M.bone, 1.0, 1.25, 1.0, 10);
+    // треснувшее яйцо
+    addSphere(0.12, 2.36, egTop + 0.095, -24.94, M.bone, 1.0, 0.78, 1.0, 9);
+    addCone(0.085, 0.06, 7, 2.36, egTop + 0.058, -24.94,
+      new THREE.MeshBasicMaterial({ color: 0x1c2418, fog: true }), Math.PI, 0, 0);
+    // датчик температуры с проводом
+    addBox(0.09, 0.11, 0.03, 2.10, egTop + 0.34, -24.70, M.metalDark);
+    const tLed = new THREE.Mesh(new THREE.SphereGeometry(0.007, 6, 5), ledMat(0xffb066, 1.3));
+    tLed.position.set(2.10, egTop + 0.375, -24.685);
+    group.add(tLed);
+    addRod(2.10, egTop + 0.285, -24.70, 2.10, egTop + 0.02, -24.70, 0.005, M.metalDark, 3);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.55, 2.1, 1.55), M.proxy);
+        p.position.set(2.7, 1.5, -25.3);
+        group.add(p);
+        return p;
+      })(), 2.7, 1.5, -25.3,
+      'КЛАДКА', 'Выводковая камера',
+      'Яйца извлечены из гнезда на нижнем уровне. Оболочка тёплая на ощупь даже спустя годы; по документам одно яйцо до сих пор числится как «inert». Рядом лежит журнал наблюдений без последних страниц.'
+    );
+    // барнакл под потолком
+    const bx = 0.0, bz = -18.2, bTop = 3.95;
+    const darkFlesh = new THREE.MeshBasicMaterial({ color: 0x241610, vertexColors: true, fog: true });
+    const muscle = new THREE.MeshBasicMaterial({ color: 0x6a5a4a, vertexColors: true, fog: true });
+    // анкер на балке
+    addBox(0.46, 0.10, 0.46, bx, bTop - 0.06, bz, M.metalDark);
+    addBox(0.56, 0.035, 0.56, bx, bTop - 0.005, bz, M.metal);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
+      addCyl(0.015, 0.015, 0.018, 6, bx + c[0] * 0.19, bTop - 0.128, bz + c[1] * 0.19, M.brass);
+    });
+    // основание и мышечный тяж с кольцами
+    addCyl(0.20, 0.28, 0.18, 10, bx, bTop - 0.20, bz, M.metalDark);
+    addRod(bx, bTop - 0.26, bz, bx, 2.56, bz, 0.085, muscle, 9);
+    for (let i = 0; i < 4; i++) {
+      addCyl(0.088 - i * 0.003, 0.088 - i * 0.003, 0.026, 8, bx, 2.58 + i * 0.30, bz, darkFlesh);
+    }
+    // тело и пасть
+    addSphere(0.30, bx, 2.40, bz, M.bone, 1.0, 0.8, 1.0, 12);
+    addSphere(0.20, bx, 2.20, bz, darkFlesh, 1.0, 0.72, 1.0, 10);
+    // зубы по кругу, загнуты вниз-внутрь
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * Math.PI * 2;
+      addCone(0.017, 0.075, 4,
+        bx + Math.cos(a) * 0.155, 2.105, bz + Math.sin(a) * 0.155, M.bone, Math.PI, 0, 0);
+    }
+    // свисающие щупальца и капли
+    addRod(bx - 0.05, 2.06, bz + 0.02, bx - 0.09, 1.62, bz + 0.04, 0.007, M.bone, 3);
+    addRod(bx + 0.06, 2.05, bz - 0.01, bx + 0.10, 1.72, bz - 0.03, 0.007, M.bone, 3);
+    addRod(bx + 0.02, 2.04, bz + 0.06, bx + 0.01, 1.88, bz + 0.08, 0.006, M.bone, 3);
+    addSphere(0.014, bx - 0.09, 1.605, bz + 0.04, M.bone, 1, 1.4, 1, 6);
+    // силовой кабель к потолочной разводке
+    addRod(bx - 0.20, bTop - 0.10, bz, bx - 0.20, 4.12, bz - 1.4, 0.012, M.pipe, 4);
+    // подвесная табличка на двух нитях
+    addRod(bx + 0.55, bTop - 0.12, bz, bx + 0.55, 3.42, bz, 0.005, M.metalDark, 3);
+    addRod(bx + 0.75, bTop - 0.12, bz, bx + 0.75, 3.42, bz, 0.005, M.metalDark, 3);
+    labelPlane('Барнакл', 'ОБРАЗЕЦ Б-1 · ПОДВЕС', bx + 0.65, 3.30, bz, 0.44, 0.17, 0, 0);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.0, 0.9), M.proxy);
+        p.position.set(bx, 2.35, bz);
+        group.add(p);
+        return p;
+      })(), bx, 2.35, bz,
+      'ОБРАЗЕЦ Б-1', 'Барнакл',
+      'Хищник-ловушка: свешивается с потолка и ждёт, пока под ним пройдут. Этот экземпляр подвешен над декоративной балкой, якорь закреплён по технике безопасности — в отличие от оригинала.'
+    );
+    // балка, с которой свисает
+    addBox(9.0, 0.18, 0.22, 0, 4.02, bz, M.metalDark);
+    // стол препаратора: столешница, каркас, полка
+    addBox(1.60, 0.06, 0.80, -5.10, 0.92, -18.40, M.metal);
+    addBox(1.56, 0.02, 0.76, -5.10, 0.885, -18.40, M.metalDark);
+    addBox(0.08, 0.88, 0.08, -5.80, 0.44, -18.10, M.metalDark);
+    addBox(0.08, 0.88, 0.08, -4.40, 0.44, -18.10, M.metalDark);
+    addBox(0.08, 0.88, 0.08, -5.80, 0.44, -18.70, M.metalDark);
+    addBox(0.08, 0.88, 0.08, -4.40, 0.44, -18.70, M.metalDark);
+    addBox(1.50, 0.03, 0.70, -5.10, 0.30, -18.40, M.metalDark);   // нижняя полка
+    addBox(1.56, 0.14, 0.02, -5.10, 0.80, -18.005, M.metalDark);   // передний фартук
+    // микроскоп: основание, тубус, окуляр, объектив
+    addBox(0.17, 0.035, 0.13, -5.62, 0.965, -18.62, M.metalDark);
+    addBox(0.035, 0.20, 0.035, -5.62, 1.075, -18.66, M.metal);
+    addBoxRot(0.10, 0.035, 0.17, -5.60, 1.175, -18.60, M.metal, 0.32, 0, 0);
+    addCyl(0.020, 0.020, 0.075, 8, -5.56, 1.235, -18.53, M.metalDark);
+    addCyl(0.026, 0.020, 0.075, 8, -5.60, 1.105, -18.50, M.metal);
+    // лоток с инструментами
+    addBox(0.32, 0.018, 0.22, -4.92, 0.958, -18.62, M.metal);
+    addBox(0.30, 0.014, 0.20, -4.92, 0.966, -18.62, M.metalDark);
+    addRod(-5.02, 0.985, -18.66, -4.86, 0.975, -18.60, 0.004, M.metal, 4);   // скальпель
+    addBox(0.045, 0.012, 0.018, -5.05, 0.982, -18.67, M.metalDark);
+    addRod(-4.96, 0.982, -18.56, -4.86, 0.982, -18.55, 0.003, M.metal, 3);   // пинцет
+    addRod(-4.96, 0.978, -18.58, -4.86, 0.978, -18.57, 0.003, M.metal, 3);
+    // штатив с пробирками
+    addBox(0.24, 0.02, 0.09, -5.28, 0.955, -18.20, M.metalDark);
+    for (let i = 0; i < 3; i++) {
+      addCyl(0.020, 0.020, 0.11, 8, -5.36 + i * 0.075, 1.015, -18.20, M.glass);
+      addCyl(0.014, 0.014, 0.075, 7, -5.36 + i * 0.075, 1.00, -18.20,
+        new THREE.MeshBasicMaterial({ color: i === 1 ? 0x7ca85c : 0x4f9e9a, fog: true }));
+    }
+    // настольная лампа с плафоном
+    addCyl(0.07, 0.08, 0.03, 9, -4.62, 0.96, -18.68, M.metalDark);
+    addRod(-4.62, 0.97, -18.68, -4.66, 1.24, -18.66, 0.014, M.metal, 5);
+    addRod(-4.66, 1.24, -18.66, -4.78, 1.30, -18.60, 0.012, M.metal, 5);
+    addCone(0.11, 0.09, 8, -4.83, 1.28, -18.58, M.metal, 0, 0, 0.4);
+    const tblBulb = new THREE.Mesh(new THREE.SphereGeometry(0.028, 7, 6), ledMat(0xffe9c6, 1.5));
+    tblBulb.position.set(-4.85, 1.255, -18.57);
+    group.add(tblBulb);
+    // бумаги, планшет с зажимом, коробка проб
+    addBox(0.26, 0.010, 0.20, -5.00, 0.955, -18.22, M.notice, 0.1);
+    addBox(0.26, 0.010, 0.20, -5.02, 0.965, -18.20, M.notice, -0.05);
+    addBox(0.20, 0.015, 0.15, -5.35, 0.957, -18.48, M.wood, 0.2);
+    addBox(0.03, 0.008, 0.05, -5.35, 0.968, -18.44, M.metal);
+    addBox(0.16, 0.12, 0.14, -5.55, 1.02, -18.22, M.metalDark);
+    addBox(0.13, 0.02, 0.11, -5.55, 1.085, -18.22, M.metal);
+    // провод от лампы вниз
+    addRod(-4.62, 0.95, -18.70, -4.62, 0.35, -18.76, 0.006, M.metalDark, 4);
+    labelPlane('Стол препаратора', 'РАБОЧЕЕ МЕСТО · C-33', -5.10, 0.80, -17.992, 0.50, 0.15, 0, 0);
+    colliders.push([-5.10, -18.40, 1.7, 0.9]);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 1.0), M.proxy);
+        p.position.set(-5.10, 1.0, -18.40);
+        group.add(p);
+        return p;
+      })(), -5.10, 1.02, -18.40,
+      'СТОЛ', 'Стол препаратора',
+      'Инструменты, лоток и планшет с записями. Последняя строка в журнале: «образец вёл себя спокойно». Ниже — вырванный лист.'
+    );
+    // плакат-предупреждение
+    decal('x', B.x0, -26.6, -25.6, 1.55, 2.10, 1, M.signDanger);
+    decal('z', B.z1 + 0.004, 4.5, 6.0, 3.10, 3.38, -1, M.zoneBio);
+
+    /* ---------------- зал резонанса ---------------- */
+    // платформа машины
+    addCyl(2.60, 2.80, 0.28, 22, 0, 0.14, -37.0, M.metalDark);
+    addCyl(2.20, 2.20, 0.10, 22, 0, 0.33, -37.0, M.metal);
+    // предупреждающий кант и болты по краю
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(2.72, 0.035, 4, 28), M.hazard);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.set(0, 0.295, -37.0);
+    group.add(rim);
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      addCyl(0.015, 0.015, 0.014, 6, Math.cos(a) * 2.49, 0.395, -37.0 + Math.sin(a) * 2.49, M.metal);
+    }
+    // аварийные лампы на краю платформы
+    [[-2.0, -35.2], [2.0, -35.2], [-2.0, -38.8], [2.0, -38.8]].forEach(function (c) {
+      addBox(0.11, 0.13, 0.11, c[0], 0.345, c[1], M.metalDark);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.035, 0.06), ledMat(0xd9553a, 1.15));
+      b.position.set(c[0], 0.425, c[1]);
+      group.add(b);
+    });
+    // кольца ускорителя
+    const ringGrp = new THREE.Group();
+    ringGrp.position.set(0, 2.15, -37.0);
+    group.add(ringGrp);
+    const ringMat = mat(TEX.metal);
+    const ringMat2 = mat(TEX.metalDark);
+    const ringGeoA = new THREE.TorusGeometry(1.55, 0.11, 6, 22);
+    const rA = new THREE.Mesh(ringGeoA, ringMat);
+    rA.rotation.x = Math.PI / 2;
+    ringGrp.add(rA);
+    const ringGeoB = new THREE.TorusGeometry(1.15, 0.09, 6, 20);
+    const rB = new THREE.Mesh(ringGeoB, ringMat2);
+    rB.rotation.y = Math.PI / 2;
+    rB.rotation.z = 0.35;
+    ringGrp.add(rB);
+    // эмиттеры поля по ободу большого кольца
+    const emitters = [];
+    for (let i = 0; i < 10; i++) {
+      const a = i / 10 * Math.PI * 2;
+      const ex = Math.cos(a) * 1.55, ez = Math.sin(a) * 1.55;
+      const em = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.24, 0.17), ringMat);
+      em.position.set(ex, 0, ez);
+      em.rotation.y = -a;
+      ringGrp.add(em);
+      emitters.push(em);
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.02), ledMat(0x9ff2e0, 1.3));
+      lamp.position.set(ex * 0.88, 0, ez * 0.88);
+      lamp.rotation.y = -a + Math.PI / 2;
+      ringGrp.add(lamp);
+    }
+    // опорные штанги от колец к платформе
+    addRod(1.55, 2.13, -37.0, 2.10, 0.36, -37.0, 0.030, ringMat2, 6);
+    addRod(-1.55, 2.13, -37.0, -2.10, 0.36, -37.0, 0.030, ringMat2, 6);
+    // запечь свет в кольца: считаем мировые позиции через матрицу группы
+    ringGrp.updateMatrixWorld(true);
+    [rA, rB].concat(emitters).forEach(function (m) {
+      m.updateMatrix();
+      bakeGeometry(m.geometry, m.matrixWorld);
+    });
+    animated.rings.push({ group: ringGrp, meshA: rA, meshB: rB });
+    // центральная колонна
+    addCyl(0.55, 0.75, 1.50, 12, 0, 0.85, -37.0, M.metalDark);
+    addCyl(0.58, 0.58, 0.03, 12, 0, 1.60, -37.0, M.brass);
+    addCyl(0.42, 0.42, 0.30, 12, 0, 1.72, -37.0, M.metal);
+    addCyl(0.28, 0.34, 0.20, 10, 0, 1.94, -37.0, M.metalDark);
+    // болты и трубка охлаждения
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2;
+      addCyl(0.016, 0.016, 0.014, 6, Math.cos(a) * 0.50, 1.615, -37.0 + Math.sin(a) * 0.50, M.metalDark);
+    }
+    addRod(0.40, 0.30, -36.52, 0.40, 1.62, -36.52, 0.016, M.pipe, 4);
+    // светящееся ядро на колонне
+    const coreGlow = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshBasicMaterial({
+      map: TEX.glow, color: 0x9ff2e0, transparent: true, opacity: 0.55,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    coreGlow.position.set(0, 2.08, -37.0);
+    coreGlow.raycast = function () {};
+    group.add(coreGlow);
+    // луч
+    const beamMat = new THREE.MeshBasicMaterial({
+      map: TEX.glow, color: 0x9ff2e0, transparent: true, opacity: 0.72,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 4.0), beamMat);
+    beam.position.set(0, 3.7, -37.0);
+    beam.rotation.y = Math.PI / 4;
+    scene.add(beam);
+    animated.rays.push(beam);
+    const beam2 = beam.clone();
+    beam2.rotation.y = -Math.PI / 4;
+    scene.add(beam2);
+    animated.rays.push(beam2);
+    // аварийный маяк на машине
+    const beaconMat = new THREE.MeshBasicMaterial({ color: 0xd94a2a, fog: true });
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 6), beaconMat);
+    beacon.position.set(1.30, 2.05, -36.20);
+    scene.add(beacon);
+    animated.beacons.push({ mesh: beacon, mat: beaconMat });
+    // красный блик на полу — уже запечён светом
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(3.4, 4.2, 3.4), M.proxy);
+        p.position.set(0, 2.0, -37.0);
+        group.add(p);
+        return p;
+      })(), 0, 2.0, -36.2,
+      'СТЕНД · C-33', 'Антимасс-спектрометр',
+      'Полноразмерный макет камеры C-33. Кольца вращаются вхолостую: источника образца внутри нет, кнопка запуска отсутствует. Пульт управления заперт, ключ — у смотрителя.'
+    );
+    ropeRing(0, -37.0, 3.8, 10);
+
+    // пульт управления: стойка, экраны, панель кнопок, кабели
+    addBox(1.20, 0.92, 0.50, 3.05, 0.46, -35.10, M.metalDark);
+    addBox(1.26, 0.045, 0.56, 3.05, 0.945, -35.10, M.metal);
+    addBox(1.18, 0.34, 0.18, 3.05, 1.06, -35.36, M.metalDark);
+    addBox(1.24, 0.03, 0.22, 3.05, 1.245, -35.36, M.metal);
+    const scrMat = new THREE.MeshBasicMaterial({ map: TEX.screen, fog: true });
+    [[-0.28, 0.30], [0.28, 0.26]].forEach(function (s2) {
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.24), scrMat);
+      q.position.set(3.05 + s2[0], 1.09, -35.269);
+      group.add(q);
+    });
+    addBoxRot(0.92, 0.035, 0.30, 3.05, 0.985, -34.99, M.metalDark, -0.20, 0, 0);
+    for (let i = 0; i < 10; i++) {
+      const c = i === 0 ? 0xd9553a : (i < 3 ? 0xc8a24a : 0x7c8a6a);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.016, 0.035), ledMat(c, i === 0 ? 1.8 : 0.8));
+      b.position.set(2.70 + (i % 5) * 0.12, 1.008, -34.94 + Math.floor(i / 5) * 0.07);
+      group.add(b);
+    }
+    addRod(3.10, 0.12, -35.32, 2.55, 0.10, -35.55, 0.018, M.pipe, 4);
+    addRod(2.55, 0.10, -35.55, 1.45, 0.09, -35.78, 0.018, M.pipe, 4);
+    addRod(3.40, 0.12, -35.32, 3.85, 0.10, -35.60, 0.016, M.pipe, 4);
+    addBox(2.9, 0.03, 0.14, 3.9, 0.015, -35.75, M.metalDark);
+    floorLabel('Антимасс-спектрометр', 'СТЕНД · C-33', 1.35, -32.55, 0);
+    // диорама в витрине слева
+    addBox(2.60, 1.02, 1.05, -6.40, 0.51, -33.20, M.metalDark);
+    addBox(2.66, 0.05, 1.11, -6.40, 1.045, -33.20, M.metal);
+    addBox(2.54, 0.05, 1.00, -6.40, 0.055, -33.20, M.metal);
+    // каркас витрины
+    [[-1.27, -0.51], [1.27, -0.51], [-1.27, 0.51], [1.27, 0.51]].forEach(function (c) {
+      addBox(0.035, 1.12, 0.035, -6.40 + c[0], 1.62, -33.20 + c[1], M.metalDark);
+    });
+    addBox(2.58, 0.035, 0.035, -6.40, 2.18, -32.69, M.metalDark);
+    addBox(2.58, 0.035, 0.035, -6.40, 2.18, -33.71, M.metalDark);
+    const diorama = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.10, 1.0), M.glass);
+    diorama.position.set(-6.40, 1.62, -33.20);
+    group.add(diorama);
+    // сцена: мостик с ограждением, две фигуры, пульты
+    addBox(1.55, 0.03, 0.24, -6.40, 1.17, -33.10, M.metal);
+    [-1, 1].forEach(function (e) {
+      addBox(0.04, 0.20, 0.04, -6.40 + e * 0.74, 1.27, -33.10, M.metalDark);
+    });
+    addRod(-7.12, 1.36, -33.10, -5.68, 1.36, -33.10, 0.012, M.metalDark, 4);
+    for (let i = -3; i <= 3; i++) {
+      addRod(-6.40 + i * 0.20, 1.17, -33.10, -6.40 + i * 0.20, 1.36, -33.10, 0.008, M.metalDark, 3);
+    }
+    function miniPerson(px, cloth) {
+      const cm = new THREE.MeshBasicMaterial({ color: cloth, fog: true });
+      addCyl(0.020, 0.024, 0.10, 6, px, 1.235, -32.98, cm);
+      addSphere(0.018, px, 1.30, -32.98, M.bone, 1, 1, 1, 6);
+      addRod(px - 0.012, 1.185, -32.98, px - 0.017, 1.152, -32.96, 0.006, M.metalDark, 3);
+      addRod(px + 0.012, 1.185, -32.98, px + 0.017, 1.152, -32.96, 0.006, M.metalDark, 3);
+    }
+    miniPerson(-6.72, 0xc06a28);
+    miniPerson(-6.12, 0xd8d4c4);
+    // мини-камера и луч
+    addCyl(0.36, 0.40, 0.10, 12, -6.40, 1.12, -33.30, M.metal);
+    addCyl(0.10, 0.10, 0.55, 8, -6.40, 1.45, -33.30, M.metalDark);
+    addSphere(0.09, -6.40, 1.20, -33.30, M.bone, 1.0, 1.0, 1.0, 7);
+    const miniBeam = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.72), beamMat);
+    miniBeam.position.set(-6.40, 1.72, -33.30);
+    miniBeam.rotation.y = Math.PI / 4;
+    group.add(miniBeam);
+    // мини-пульты
+    addBox(0.16, 0.08, 0.10, -7.02, 1.22, -33.32, M.metalDark);
+    addBox(0.10, 0.05, 0.02, -7.02, 1.25, -33.263, ledMat(0x9ff2e0, 1.0));
+    addBox(0.14, 0.07, 0.09, -5.86, 1.21, -33.34, M.metalDark);
+    // опоры под камерой
+    addBox(0.05, 0.30, 0.05, -5.70, 1.30, -33.20, M.metalDark);
+    addBox(0.05, 0.24, 0.05, -7.10, 1.27, -33.20, M.metalDark);
+    // блик на стекле
+    const dgl = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 1.0), new THREE.MeshBasicMaterial({
+      map: TEX.glow, color: 0xcfeae2, transparent: true, opacity: 0.12,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    dgl.position.set(-5.86, 1.64, -32.683);
+    dgl.rotation.z = 0.16;
+    group.add(dgl);
+    labelPlane('Камера C-33 · 1:50', 'ДИОРАМА · ПОД СТЕКЛОМ', -5.082, 0.78, -33.20, 0.62, 0.19, Math.PI / 2, 0);
+    colliders.push([-6.40, -33.20, 2.7, 1.15]);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.4, 1.3), M.proxy);
+        p.position.set(-6.40, 1.6, -33.20);
+        group.add(p);
+        return p;
+      })(), -6.40, 1.6, -33.20,
+      'ДИОРАМА', 'Камера C-33 · 1:50',
+      'Восстановлены платформа, луч и две фигуры на мостике. Стекло в витрине мутнеет изнутри — по заключению мастерской, «не подлежит чистке».'
+    );
+    // решётка/вентиляция и трубы
+    for (let i = 0; i < 3; i++) {
+      addCyl(0.10, 0.10, 17.6, 8, -8.30 + i * 0.32, 6.10 - i * 0.16, -36.0, M.pipe, 'z');
+    }
+    decal('x', R.x0, -31.8, -29.6, 4.65, 5.75, 1, M.vent);
+    decal('x', R.x1, -41.4, -39.2, 4.65, 5.75, -1, M.vent);
+    // ящики и стеллаж
+    addBox(0.95, 0.95, 0.95, 7.20, 0.475, -40.40, M.metalDark, 0.2);
+    addBox(0.95, 0.95, 0.95, 7.10, 1.425, -40.30, M.metalDark, -0.1);
+    addBox(0.80, 0.80, 0.80, 6.60, 0.40, -41.60, M.wood, 0.35);
+    colliders.push([7.1, -40.5, 1.1, 1.2]);
+    // аварийный щит
+    addBox(0.14, 0.50, 0.70, -8.92, 1.45, -30.30, M.signDanger);
+    // линия опасности у платформы
+    floorQ(-4.6, 4.6, -41.2, -40.9, 0.010, M.hazard, { su: 9, sv: 1, tileU: 0.55, tileV: 0.30 });
+    floorQ(-4.6, 4.6, -33.1, -32.8, 0.010, M.hazard, { su: 9, sv: 1, tileU: 0.55, tileV: 0.30 });
+    floorQ(-4.75, -4.45, -41.2, -32.8, 0.010, M.hazard, { su: 1, sv: 8, tileU: 0.30, tileV: 0.55 });
+    floorQ(4.45, 4.75, -41.2, -32.8, 0.010, M.hazard, { su: 1, sv: 8, tileU: 0.30, tileV: 0.55 });
+
+    /* ---------------- галерея героев ---------------- */
+    // лямбда на дальней стене
+    wallZ(H.z0 + 0.012, -3.6, 3.6, 0.85, 3.92, 1,
+      new THREE.MeshBasicMaterial({ color: 0x2a1c12, fog: true }),
+      { su: 1, sv: 1, tileU: 7.2, tileV: 3.1 });
+    wallZ(H.z0 + 0.02, -3.1, 3.1, 0.98, 3.84, 1, M.lambda,
+      { su: 1, sv: 1, tileU: 6.2, tileV: 2.86 });
+
+    // восемь портретов: слева — учёные и охрана, справа — остальные
+    const HEROES = [
+      {
+        tex: 'portraitGordon', title: 'Гордон Фримен', tag: 'ГЕРОЙ · ФИЗИК',
+        body: 'Физик-теоретик из лаборатории Black Mesa, выпускник MIT. В день каскадного резонанса оказался в центре событий и стал главным свидетелем вторжения. Почти всегда молчит — и почти всегда выживает.'
+      },
+      {
+        tex: 'portraitAlyx', title: 'Аликс Вэнс', tag: 'ГЕРОЙ · ИНЖЕНЕР',
+        body: 'Дочь Илая Вэнса, инженер и боец Сопротивления. Выросла в оккупированном Сити 17, собирает устройства из подручного и не раз выручала Фримена в самых безнадёжных переделках.'
+      },
+      {
+        tex: 'portraitEli', title: 'Илай Вэнс', tag: 'ГЕРОЙ · КСЕНОБИОЛОГ',
+        body: 'Один из ведущих учёных Black Mesa, специалист по ксенобиологии. Потерял ногу во время инцидента; позже возглавил Сопротивление и стал одним из самых уважаемых людей Сити 17.'
+      },
+      {
+        tex: 'portraitKleiner', title: 'Айзек Кляйнер', tag: 'ГЕРОЙ · ФИЗИК',
+        body: 'Профессор и коллега Фримена, исследователь телепортации. В Сити 17 укрывал Сопротивление и держал дома хедкраба по кличке Ламарр — исключительно в научных целях.'
+      },
+      {
+        tex: 'portraitBarney', title: 'Барни Кэлхун', tag: 'ГЕРОЙ · ОХРАНА',
+        body: 'Охранник Black Mesa и друг Фримена. В день инцидента выводил людей из комплекса, а позже работал в Сопротивлении под прикрытием — в форме патруля Альянса.'
+      },
+      {
+        tex: 'portraitGman', title: 'G-Man', tag: 'ГЕРОЙ · НАБЛЮДАТЕЛЬ',
+        body: 'Человек в сером костюме, появляющийся в ключевые моменты. Говорит с необъяснимыми паузами, никогда не отвечает прямо и явно работает на кого-то очень влиятельного.'
+      },
+      {
+        tex: 'portraitShephard', title: 'Эдриан Шепард', tag: 'ГЕРОЙ · HECU',
+        body: 'Капрал морской пехоты HECU. Его подразделение отправили в Black Mesa для «зачистки» объекта; после провала операции Шепард остался единственным выжившим из отряда.'
+      },
+      {
+        tex: 'portraitMossman', title: 'Джудит Моссман', tag: 'ГЕРОЙ · УЧЁНЫЙ',
+        body: 'Учёная Black Mesa, специалист по ксенобиологии. Работала вместе с Илаем Вэнсом; её поступки не раз ставили под сомнение, на чьей она стороне.'
+      }
+    ];
+    const hz = [-46.7, -49.9, -53.1, -56.3];
+    for (let i = 0; i < 4; i++) {
+      hangOnX(H.x0, hz[i], 2.04, 0.78, 1.04, HEROES[i].tex, 1,
+        HEROES[i].title, HEROES[i].tag, HEROES[i].body);
+      hangOnX(H.x1, hz[i], 2.04, 0.78, 1.04, HEROES[i + 4].tex, -1,
+        HEROES[i + 4].title, HEROES[i + 4].tag, HEROES[i + 4].body);
+    }
+
+    // скамьи лицом к портретам
+    bench(-2.7, -49.2, 2.4, true, -1);
+    bench(2.7, -49.2, 2.4, true, 1);
+
+    // витрина с ломом
+    const cbTop = glassCase(0, -55.0, 1.05, 1.05, 0.92, 1.06,
+      'Лом Гордона Фримена', 'ЭКСПОНАТ · H-01');
+    const cbY = cbTop + 0.02;
+    addBox(0.40, 0.03, 0.18, 0, cbY + 0.01, -55.0, M.metalDark);
+    addRod(-0.15, cbY + 0.03, -55.0, 0.08, cbY + 0.64, -55.0, 0.026, M.metal, 6);
+    addRod(0.08, cbY + 0.64, -55.0, 0.17, cbY + 0.73, -55.0, 0.026, M.metal, 5);
+    addRod(0.17, cbY + 0.73, -55.0, 0.11, cbY + 0.80, -55.0, 0.024, M.metal, 5);
+    addRod(-0.15, cbY + 0.03, -55.0, -0.24, cbY - 0.02, -55.0, 0.026, M.metal, 5);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.1, 1.25), M.proxy);
+        p.position.set(0, 1.5, -55.0);
+        group.add(p);
+        return p;
+      })(), 0, 1.5, -55.0,
+      'ЭКСПОНАТ H-01', 'Лом Гордона Фримена',
+      'Самый узнаваемый инструмент Чёрной Мезы. По легенде, этим ломом Фримен открыл не меньше дверей, чем сломал. Найден в подсобке; происхождение подтвердить не удалось.'
+    );
+
+    // указатели и подпись зала
+    decal('z', R.z0 + EPS, -1.25, 1.25, 3.35, 3.72, 1, M.zoneHeroes);
+    decal('z', H.z1 - EPS, -1.20, 1.20, 3.35, 3.70, -1, M.signExit);
+    floorLabel('Галерея героев', 'ЗАЛ · H', 2.35, -45.8, 0);
+
+    /* ------- карниз под потолком и ковровые дорожки ------- */
+    function cornice(hall) {
+      const y1 = hall.h - 0.30, y0 = y1 - 0.16, yb = y1 + 0.045;
+      const ofs = 0.012;
+      const band = { tile: 2.0, sv: 1 };
+      wallZ(hall.z0 + ofs, hall.x0, hall.x1, y0, y1, 1, M.metalDark, band);
+      wallZ(hall.z1 - ofs, hall.x0, hall.x1, y0, y1, -1, M.metalDark, band);
+      wallX(hall.x0 + ofs, hall.z0, hall.z1, y0, y1, 1, M.metalDark, band);
+      wallX(hall.x1 - ofs, hall.z0, hall.z1, y0, y1, -1, M.metalDark, band);
+      const line = { tileU: 2.0, tileV: 0.05, sv: 1 };
+      wallZ(hall.z0 + ofs, hall.x0, hall.x1, y1, yb, 1, M.brass, line);
+      wallZ(hall.z1 - ofs, hall.x0, hall.x1, y1, yb, -1, M.brass, line);
+      wallX(hall.x0 + ofs, hall.z0, hall.z1, y1, yb, 1, M.brass, line);
+      wallX(hall.x1 - ofs, hall.z0, hall.z1, y1, yb, -1, M.brass, line);
+    }
+    cornice(E); cornice(A); cornice(B); cornice(R); cornice(H);
+
+    /* ------- инженерные коммуникации под потолком ------- */
+    function pipeRun(hall, x, y, r) {
+      const z0 = hall.z0 + 0.45, z1 = hall.z1 - 0.45;
+      addRod(x, y, z0, x, y, z1, r, M.pipe, 8);
+      const n = Math.max(2, Math.round((z1 - z0) / 3.4));
+      for (let i = 0; i <= n; i++) {
+        const z = z0 + (z1 - z0) * i / n;
+        addRod(x, y + 0.015, z, x, hall.h - 0.02, z, 0.014, M.metalDark, 4);
+        addBox(0.16, 0.05, 0.10, x, y + 0.02, z, M.metalDark);
+      }
+    }
+    function ductRun(hall, x, y) {
+      const z0 = hall.z0 + 0.5, z1 = hall.z1 - 0.5, len = z1 - z0;
+      addBox(0.52, 0.32, len, x, y, (z0 + z1) / 2, M.metalDark);
+      const n = Math.max(2, Math.round(len / 4.2));
+      for (let i = 0; i <= n; i++) {
+        const z = z0 + len * i / n;
+        addBox(0.60, 0.40, 0.09, x, y, z, M.metal);
+      }
+      // решётки
+      for (let i = 0; i < n; i++) {
+        const z = z0 + len * (i + 0.5) / n;
+        addBox(0.40, 0.02, 0.42, x - 0.02, y - 0.17, z, M.vent);
+      }
+    }
+    pipeRun(E, -6.45, E.h - 0.30, 0.060);
+    pipeRun(E, -6.10, E.h - 0.38, 0.035);
+    ductRun(E, 6.35, E.h - 0.34);
+    pipeRun(A, -7.45, A.h - 0.32, 0.065);
+    pipeRun(A, -7.10, A.h - 0.40, 0.038);
+    ductRun(A, 7.40, A.h - 0.36);
+    pipeRun(B, -5.95, B.h - 0.30, 0.055);
+    ductRun(B, 5.90, B.h - 0.32);
+    pipeRun(R, -8.35, R.h - 0.42, 0.075);
+    pipeRun(R, -7.95, R.h - 0.50, 0.042);
+    ductRun(R, 8.30, R.h - 0.44);
+    pipeRun(H, -6.55, H.h - 0.32, 0.060);
+    ductRun(H, 6.50, H.h - 0.34);
+
+    /* ---------------- светильники ---------------- */
+    ceilingLight(0, 3.4, 1.9, 0.55, E.h);
+    ceilingLight(0, 8.6, 1.9, 0.55, E.h);
+    ceilingLight(0, -4.0, 2.0, 0.55, A.h);
+    ceilingLight(0, -12.0, 2.0, 0.55, A.h, true);
+    ceilingLight(0, -19.0, 1.5, 0.50, B.h);
+    ceilingLight(0, -24.5, 1.5, 0.50, B.h);
+    ceilingLight(-5.2, -31.0, 0.9, 0.30, R.h);
+    ceilingLight(5.2, -31.0, 0.9, 0.30, R.h);
+    ceilingLight(0, -47.6, 1.8, 0.55, H.h);
+    ceilingLight(0, -54.0, 1.8, 0.55, H.h);
+
+    // указатели выхода
+    decal('z', E.z1 - 0.004, -1.2, 1.2, 1.95, 2.35, -1, M.signExit);
+    decal('z', A.z0 + 0.004, 2.35, 3.95, 2.95, 3.22, 1, M.signExit);
+    decal('z', B.z0 + 0.004, -3.95, -2.35, 2.75, 3.02, 1, M.signExit);
+    decal('z', R.z1 - 0.004, -1.35, 1.35, 3.55, 3.95, -1, M.signExit);
+
+    return {
+      group: group,
+      doors: doors,
+      exhibits: exhibits,
+      colliders: colliders,
+      animated: animated,
+      flickerMats: flickerMats,
+      halls: HALLS,
+      start: { x: 0, z: 10.4, yaw: 0 },
+      probes: [
+        { x: 0, z: 10.4, yaw: 0 },
+        { x: 0, z: -6.0, yaw: 0 },
+        { x: 0, z: -12.0, yaw: 0 },
+        { x: 0, z: -22.0, yaw: 0 },
+        { x: 0, z: -33.0, yaw: 0 },
+        { x: 0, z: -51.0, yaw: 0 }
+      ]
+    };
+  }
+
+  window.MUSEUM = {
+    build: build,
+    HALLS: HALLS,
+    DOORS: DOORS
+  };
+})();

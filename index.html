@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLACK MESA · ARCHIVE</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: #000; cursor: crosshair;
+    -webkit-user-select: none; user-select: none;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  #stage {
+    position: fixed; inset: 0; background: #000;
+    display: grid; place-items: center;
+  }
+  body.locked, body.locked #stage, body.locked canvas { cursor: none; }
+  /* окно игры: 16:9, по умолчанию 75% экрана, оверлеи живут внутри него */
+  #view { position: relative; overflow: hidden; background: #000; }
+  #gl, #hud {
+    position: absolute; left: 0; top: 0;
+    width: 100%; height: 100%; display: block;
+    image-rendering: pixelated;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: crisp-edges;
+  }
+  #hud { pointer-events: none; }
+
+  #hint {
+    position: absolute; left: 50%; bottom: 6%;
+    transform: translateX(-50%);
+    color: #a99a72; font-size: 10px; letter-spacing: 0.18em;
+    text-transform: uppercase; text-align: center;
+    max-width: 94vw; line-height: 1.9;
+    opacity: 0.78; transition: opacity 1.6s ease;
+    text-shadow: 0 0 8px #000, 0 0 2px #000;
+    pointer-events: none;
+  }
+  #hint b { font-weight: 400; color: #d9c489; }
+
+  /* название зала при входе */
+  #zone {
+    position: absolute; left: 50%; top: 7%;
+    transform: translate(-50%, -6px);
+    color: #cbb77f; font-size: 11px; letter-spacing: 0.34em;
+    text-transform: uppercase; text-align: center; white-space: nowrap;
+    opacity: 0; transition: opacity 1.1s ease, transform 1.1s ease;
+    text-shadow: 0 0 14px #000, 0 0 3px #000;
+    pointer-events: none;
+  }
+  #zone.show { opacity: 0.92; transform: translate(-50%, 0); }
+  #zone small {
+    display: block; margin-top: 6px; font-size: 8px; letter-spacing: 0.42em;
+    color: #7f775c;
+  }
+
+  /* карточка экспоната */
+  #card {
+    position: absolute; left: 50%; bottom: 5.5%;
+    width: min(560px, 82%);
+    transform: translate(-50%, 14px);
+    background: linear-gradient(180deg, rgba(12,15,13,0.94), rgba(7,9,8,0.96));
+    border: 1px solid rgba(200,162,74,0.38);
+    border-left: 3px solid #c8a24a;
+    box-shadow: 0 24px 70px rgba(0,0,0,0.65), inset 0 0 60px rgba(0,0,0,0.35);
+    padding: 16px 22px 14px;
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    backdrop-filter: blur(2px);
+  }
+  #card::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(180deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 3px);
+  }
+  #card.show { opacity: 1; transform: translate(-50%, 0); }
+  #cardTag {
+    color: #8d825e; font-size: 9px; letter-spacing: 0.28em;
+    text-transform: uppercase; margin-bottom: 7px;
+  }
+  #cardTag::before { content: "▍ "; color: #c8a24a; }
+  #cardTitle {
+    color: #e0c688; font-size: 17px; letter-spacing: 0.06em;
+    margin: 0 0 8px; font-weight: 400;
+  }
+  #cardBody {
+    color: #bdb69c; font-size: 12.5px; line-height: 1.68;
+    letter-spacing: 0.012em; margin: 0;
+  }
+  #cardFoot {
+    margin-top: 11px; padding-top: 8px;
+    border-top: 1px solid rgba(200,162,74,0.14);
+    color: #6f6a55; font-size: 9px; letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  #cardFoot b { color: #b39a5e; font-weight: 400; }
+
+  #fail {
+    position: fixed; inset: 0; display: none; place-items: center;
+    color: #c8a24a; font-size: 13px; letter-spacing: .2em; text-align: center; padding: 30px;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="view">
+    <canvas id="gl"></canvas>
+    <canvas id="hud"></canvas>
+    <div id="zone">ВЕСТИБЮЛЬ<small>BLACK MESA · SECTOR C ARCHIVE</small></div>
+    <div id="card">
+      <div id="cardTag">ЭКСПОНАТ</div>
+      <h1 id="cardTitle"></h1>
+      <p id="cardBody"></p>
+      <div id="cardFoot"><b>E</b> — закрыть &nbsp;·&nbsp; <b>ESC</b> — вернуться к осмотру</div>
+    </div>
+    <div id="hint"><b>WASD</b> — идти &nbsp;·&nbsp; <b>Shift</b> — быстрее &nbsp;·&nbsp; <b>E</b> — осмотреть экспонат &nbsp;·&nbsp; <b>M</b> — звук<br><b>мышь</b> — обзор &nbsp;·&nbsp; <b>клик</b> — захват курсора (360°) &nbsp;·&nbsp; <b>esc</b> — отпустить</div>
+  </div>
+</div>
+<div id="fail">нужен браузер с WebGL</div>
+<pre id="err" style="display:none"></pre>
+
+<script>
+  window.__errs = [];
+  function __logErr(msg) {
+    window.__errs.push(msg);
+    var el = document.getElementById('err');
+    if (el) el.textContent = window.__errs.join('\n');
+  }
+  window.addEventListener('error', function (e) { __logErr('ERR ' + (e.message || '') + ' @ ' + (e.filename || '') + ':' + (e.lineno || '')); });
+  var __ce = console.error;
+  console.error = function () { __logErr('CONSOLE ' + Array.prototype.join.call(arguments, ' ')); __ce.apply(console, arguments); };
+</script>
+
+<script src="vendor/three.min.js"></script>
+<script src="src/textures.js"></script>
+<script src="src/portraits.js"></script>
+<script src="src/art.js"></script>
+<script src="src/museum.js"></script>
+<script src="src/main.js"></script>
+<script>
+  if (!window.THREE) {
+    document.getElementById('stage').style.display = 'none';
+    document.getElementById('fail').style.display = 'grid';
+  }
+</script>
+</body>
+</html>

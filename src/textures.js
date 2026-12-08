@@ -1,0 +1,583 @@
+/* ------------------------------------------------------------------
+   textures.js — все текстуры рисуются кодом (ни одного внешнего файла)
+   Стиль: 1998, 128x128, низкая палитра, грязь и потёки.
+   ------------------------------------------------------------------ */
+(function () {
+  'use strict';
+  const TEX = (window.TEX = {});
+
+  let _s = 987654321 >>> 0;
+  function rnd() { _s ^= _s << 13; _s >>>= 0; _s ^= _s >> 17; _s ^= _s << 5; _s >>>= 0; return _s / 4294967296; }
+  function rr(a, b) { return a + rnd() * (b - a); }
+
+  function blob(g, x, y, r, rgb, a) {
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, 'rgba(' + rgb + ',' + a + ')');
+    gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
+  }
+  function specks(g, w, h, n, rgb, a, maxs) {
+    maxs = maxs || 1;
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = 'rgba(' + rgb + ',' + (rnd() * a).toFixed(3) + ')';
+      const sz = 1 + Math.floor(rnd() * maxs);
+      g.fillRect(Math.floor(rnd() * w), Math.floor(rnd() * h), sz, sz);
+    }
+  }
+  function scuffs(g, w, h, n, rgb, a) {
+    for (let i = 0; i < n; i++) {
+      g.strokeStyle = 'rgba(' + rgb + ',' + (rnd() * a).toFixed(3) + ')';
+      g.lineWidth = rnd() < 0.75 ? 1 : 2;
+      const x = rnd() * w, y = rnd() * h, l = rr(4, 26), an = rr(0, 6.28);
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); g.stroke();
+    }
+  }
+  function posterize(g, w, h, levels) {
+    const img = g.getImageData(0, 0, w, h), d = img.data, st = 255 / (levels - 1);
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = Math.round(d[i] / st) * st;
+      d[i + 1] = Math.round(d[i + 1] / st) * st;
+      d[i + 2] = Math.round(d[i + 2] / st) * st;
+    }
+    g.putImageData(img, 0, 0);
+  }
+  function mk(w, h, draw, opts) {
+    opts = opts || {};
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    draw(g, w, h);
+    if (opts.post !== false) posterize(g, w, h, opts.levels || 7);
+    const t = new THREE.CanvasTexture(c);
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestMipmapLinearFilter;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 1;
+    return t;
+  }
+  function drawText(g, txt, cx, y, size, color, spacing) {
+    g.font = 'bold ' + size + 'px "Courier New", monospace';
+    g.textBaseline = 'middle';
+    let total = 0;
+    for (const ch of txt) total += g.measureText(ch).width + spacing;
+    total -= spacing;
+    let x = cx - total / 2;
+    g.fillStyle = color;
+    for (const ch of txt) { g.fillText(ch, x, y); x += g.measureText(ch).width + spacing; }
+  }
+
+  /* ---------------- бетон (верх стен / коридор) ---------------- */
+  TEX.wall = mk(128, 128, function (g, w, h) {
+    g.fillStyle = '#4b4c41'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 30; i++) blob(g, rr(0, w), rr(0, h), rr(8, 44), i % 3 ? '96,98,84' : '36,38,32', rr(0.05, 0.2));
+    // швы панелей
+    g.strokeStyle = 'rgba(26,28,22,0.6)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, 64.5); g.lineTo(w, 64.5); g.moveTo(64.5, 0); g.lineTo(64.5, h); g.stroke();
+    g.strokeStyle = 'rgba(160,162,142,0.16)';
+    g.beginPath(); g.moveTo(0, 63.5); g.lineTo(w, 63.5); g.stroke();
+    // трещина
+    g.strokeStyle = 'rgba(22,24,19,0.65)'; g.lineWidth = 1;
+    let x = rr(24, 60), y = 8;
+    g.beginPath(); g.moveTo(x, y);
+    for (let i = 0; i < 7; i++) { x += rr(-7, 11); y += rr(8, 17); g.lineTo(x, y); }
+    g.stroke();
+    specks(g, w, h, 900, '18,20,16', 0.35, 2);
+    specks(g, w, h, 500, '198,198,176', 0.12, 1);
+    scuffs(g, w, h, 26, '24,26,20', 0.28);
+  });
+
+  /* ---------------- панель-вагонка (низ стен) ---------------- */
+  TEX.lower = mk(128, 64, function (g, w, h) {
+    g.fillStyle = '#5f5a41'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 18; i++) blob(g, rr(0, w), rr(0, h), rr(6, 30), '124,116,84', rr(0.07, 0.22));
+    for (let i = 0; i < 18; i++) blob(g, rr(0, w), rr(0, h), rr(6, 26), '42,40,28', rr(0.06, 0.16));
+    // вертикальные швы и фаска
+    for (let x = 0; x <= w; x += 32) {
+      g.fillStyle = 'rgba(30,30,22,0.6)'; g.fillRect(x, 0, 1, h);
+      g.fillStyle = 'rgba(170,164,124,0.18)'; g.fillRect(x + 1, 0, 1, h);
+    }
+    // верхняя кромка
+    g.fillStyle = 'rgba(24,24,18,0.5)'; g.fillRect(0, 0, w, 2);
+    g.fillStyle = 'rgba(186,180,140,0.14)'; g.fillRect(0, 2, w, 1);
+    // грязь снизу
+    const gr = g.createLinearGradient(0, h * 0.45, 0, h);
+    gr.addColorStop(0, 'rgba(20,20,14,0)');
+    gr.addColorStop(1, 'rgba(16,16,12,0.6)');
+    g.fillStyle = gr; g.fillRect(0, h * 0.45, w, h * 0.55);
+    specks(g, w, h, 500, '20,20,14', 0.3, 2);
+    scuffs(g, w, h, 22, '16,16,12', 0.3);
+  });
+
+  /* ---------------- пол ---------------- */
+  TEX.floor = mk(128, 128, function (g, w, h) {
+    g.fillStyle = '#45463c'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 34; i++) {
+      const x = (i % 2) * 64, y = Math.floor(i / 2) * 64;
+      g.fillStyle = 'rgba(' + (i % 2 ? '92,94,82' : '80,82,72') + ',' + rr(0.1, 0.4) + ')';
+      g.fillRect(x, y, 64, 64);
+    }
+    g.strokeStyle = 'rgba(22,23,18,0.75)'; g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(0, 1); g.lineTo(w, 1); g.moveTo(0, 65); g.lineTo(w, 65);
+    g.moveTo(1, 0); g.lineTo(1, h); g.moveTo(65, 0); g.lineTo(65, h); g.stroke();
+    g.strokeStyle = 'rgba(150,152,132,0.1)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, 3); g.lineTo(w, 3); g.moveTo(3, 0); g.lineTo(3, h); g.stroke();
+    // пятна масла / воды
+    for (let i = 0; i < 14; i++) blob(g, rr(0, w), rr(0, h), rr(10, 50), '26,27,22', rr(0.1, 0.3));
+    for (let i = 0; i < 6; i++) blob(g, rr(0, w), rr(0, h), rr(6, 20), '14,16,14', rr(0.15, 0.4));
+    specks(g, w, h, 1200, '16,17,13', 0.35, 2);
+    scuffs(g, w, h, 40, '20,21,17', 0.3);
+  });
+
+  /* ---------------- потолок (плитка) ---------------- */
+  TEX.ceil = mk(128, 128, function (g, w, h) {
+    g.fillStyle = '#585a4e'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 16; i++) blob(g, rr(0, w), rr(0, h), rr(10, 40), '110,112,96', rr(0.05, 0.16));
+    g.strokeStyle = 'rgba(28,30,24,0.7)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, 64); g.lineTo(w, 64); g.moveTo(64, 0); g.lineTo(64, h); g.stroke();
+    g.strokeStyle = 'rgba(158,160,140,0.12)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, 66); g.lineTo(w, 66); g.stroke();
+    specks(g, w, h, 700, '30,32,26', 0.25, 3);
+    // подтёк
+    for (let i = 0; i < 3; i++) {
+      const x = rr(0, w);
+      const gr = g.createLinearGradient(x, 0, x + rr(6, 20), rr(20, 90));
+      gr.addColorStop(0, 'rgba(30,28,18,0.4)'); gr.addColorStop(1, 'rgba(30,28,18,0)');
+      g.fillStyle = gr; g.fillRect(x, 0, 18, h);
+    }
+  });
+
+  /* ---------------- лампа (эмиссив) ---------------- */
+  TEX.light = mk(64, 32, function (g, w, h) {
+    g.fillStyle = '#2b2c24'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fdf6d8'; g.fillRect(3, 3, w - 6, h - 6);
+    g.fillStyle = '#e8dfb2';
+    for (let i = 0; i < 4; i++) g.fillRect(5 + i * 14, 5, 10, h - 10);
+    g.fillStyle = 'rgba(255,255,240,0.85)';
+    for (let i = 0; i < 4; i++) g.fillRect(6 + i * 14, 6, 8, 3);
+  }, { post: false });
+
+  /* ---------------- металл ---------------- */
+  TEX.metal = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#4d534a'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = 'rgba(' + (i % 2 ? '108,114,104' : '40,44,38') + ',' + rr(0.04, 0.12) + ')';
+      g.fillRect(0, rr(0, h), w, rr(1, 3));
+    }
+    g.fillStyle = 'rgba(24,27,22,0.55)'; g.fillRect(0, 0, w, 2); g.fillRect(0, h - 2, w, 2);
+    // заклёпки
+    for (let x = 5; x < w; x += 12) {
+      for (const y of [7, h - 7]) {
+        g.fillStyle = 'rgba(140,146,132,0.5)'; g.fillRect(x, y, 2, 2);
+        g.fillStyle = 'rgba(20,22,18,0.6)'; g.fillRect(x, y + 2, 2, 1);
+      }
+    }
+    specks(g, w, h, 300, '20,22,18', 0.3, 2);
+    scuffs(g, w, h, 14, '26,29,24', 0.35);
+  });
+
+  TEX.metalDark = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#33372f'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 30; i++) {
+      g.fillStyle = 'rgba(' + (i % 2 ? '78,84,74' : '28,31,26') + ',' + rr(0.05, 0.14) + ')';
+      g.fillRect(0, rr(0, h), w, rr(1, 4));
+    }
+    g.strokeStyle = 'rgba(16,18,14,0.7)'; g.lineWidth = 1;
+    g.strokeRect(0.5, 0.5, w - 1, h - 1);
+    specks(g, w, h, 400, '16,18,14', 0.3, 2);
+  });
+
+  /* ---------------- дверь (комнатная, уезжает вверх) ---------------- */
+  TEX.door = mk(64, 128, function (g, w, h) {
+    g.fillStyle = '#5d6656'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 8) {
+      g.fillStyle = 'rgba(24,28,22,0.45)'; g.fillRect(x, 0, 1, h);
+      g.fillStyle = 'rgba(150,158,138,0.16)'; g.fillRect(x + 1, 0, 1, h);
+    }
+    // окно с матовым стеклом
+    g.fillStyle = '#1b1e1a'; g.fillRect(12, 26, w - 24, 46);
+    g.fillStyle = '#c3d2c4'; g.fillRect(14, 28, w - 28, 42);
+    g.fillStyle = '#a6bda9'; g.fillRect(14, 28, w - 28, 10);
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(16, 30, w - 32, 4);
+    g.fillStyle = 'rgba(20,26,22,0.85)'; g.fillRect(31, 28, 2, 42);
+    g.fillStyle = 'rgba(20,26,22,0.5)'; g.fillRect(14, 48, w - 28, 1);
+    // табличка
+    g.fillStyle = '#2a2f27'; g.fillRect(18, 82, 28, 9);
+    g.fillStyle = '#c9c3a0'; g.font = 'bold 7px "Courier New", monospace'; g.textBaseline = 'top';
+    g.fillText('C-18', 22, 83);
+    // нижняя полоса опасности
+    g.fillStyle = '#1e201a'; g.fillRect(0, h - 18, w, 18);
+    for (let x = -18; x < w + 18; x += 18) {
+      g.fillStyle = '#c4a43e';
+      g.beginPath(); g.moveTo(x, h); g.lineTo(x + 9, h - 18); g.lineTo(x + 18, h - 18); g.lineTo(x + 9, h); g.closePath(); g.fill();
+    }
+    g.fillStyle = 'rgba(20,22,18,0.35)'; g.fillRect(0, h - 19, w, 2);
+    specks(g, w, h, 400, '18,20,16', 0.3, 2);
+    scuffs(g, w, h, 18, '18,20,16', 0.35);
+  });
+
+  /* ---------------- тяжёлая дверь (конец коридора) ---------------- */
+  TEX.heavyDoor = mk(128, 128, function (g, w, h) {
+    g.fillStyle = '#4a5048'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 16) {
+      g.fillStyle = 'rgba(22,26,20,0.5)'; g.fillRect(x, 0, 2, h);
+      g.fillStyle = 'rgba(130,138,120,0.14)'; g.fillRect(x + 2, 0, 2, h);
+    }
+    g.fillStyle = '#2a2e27'; g.fillRect(6, 8, w - 12, 40);
+    g.fillStyle = '#3c4440'; g.fillRect(9, 11, w - 18, 34);
+    g.fillStyle = 'rgba(120,150,130,0.1)'; g.fillRect(10, 12, w - 20, 8);
+    // табличка
+    g.fillStyle = '#c9c3a0'; g.fillRect(38, 20, 52, 10);
+    g.fillStyle = '#2a2a22';
+    g.font = 'bold 8px "Courier New", monospace'; g.textBaseline = 'middle';
+    g.fillText('C - 17', 46, 25);
+    // траверса и болты
+    g.fillStyle = '#3a4038'; g.fillRect(0, 56, w, 12);
+    for (let x = 8; x < w; x += 14) { g.fillStyle = '#767c6e'; g.fillRect(x, 59, 3, 3); }
+    specks(g, w, h, 700, '18,20,16', 0.3, 2);
+    scuffs(g, w, h, 24, '16,18,14', 0.35);
+    for (let i = 0; i < 8; i++) blob(g, rr(0, w), rr(0, h), rr(8, 30), '58,36,22', rr(0.05, 0.16));
+  });
+
+  /* ---------------- ящик ---------------- */
+  TEX.crate = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#6a4c2f'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 16) {
+      g.fillStyle = 'rgba(' + (y % 32 ? '120,88,54' : '86,62,38') + ',0.75)';
+      g.fillRect(0, y + 1, w, 14);
+      g.fillStyle = 'rgba(38,26,16,0.6)'; g.fillRect(0, y, w, 1);
+      g.fillStyle = 'rgba(160,124,78,0.2)'; g.fillRect(0, y + 1, w, 1);
+    }
+    // металлические уголки
+    g.fillStyle = '#4a4a42';
+    g.fillRect(0, 0, 6, h); g.fillRect(w - 6, 0, 6, h);
+    g.fillRect(0, 0, w, 4); g.fillRect(0, h - 4, w, 4);
+    g.fillStyle = 'rgba(130,130,116,0.4)';
+    for (let y = 6; y < h; y += 10) { g.fillRect(1, y, 2, 2); g.fillRect(w - 3, y, 2, 2); }
+    // трафарет
+    g.strokeStyle = 'rgba(210,205,180,0.5)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(30, 34); g.lineTo(38, 22); g.lineTo(46, 34); g.moveTo(38, 22); g.lineTo(38, 44); g.stroke();
+    specks(g, w, h, 300, '30,20,12', 0.3, 2);
+  });
+
+  /* ---------------- труба ---------------- */
+  TEX.pipe = mk(32, 64, function (g, w, h) {
+    g.fillStyle = '#5a5c50'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x++) {
+      const v = 0.5 + 0.5 * Math.cos((x / w) * Math.PI * 2);
+      g.fillStyle = 'rgba(' + Math.round(30 + v * 110) + ',' + Math.round(32 + v * 108) + ',' + Math.round(26 + v * 92) + ',0.55)';
+      g.fillRect(x, 0, 1, h);
+    }
+    for (let i = 0; i < 10; i++) blob(g, rr(0, w), rr(0, h), rr(4, 14), '96,58,32', rr(0.1, 0.35));
+    for (let y = 0; y < h; y += 21) { g.fillStyle = 'rgba(20,22,18,0.55)'; g.fillRect(0, y, w, 3); }
+    specks(g, w, h, 200, '24,26,20', 0.3, 2);
+  });
+
+  /* ---------------- бочка ---------------- */
+  TEX.barrel = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#5c4432'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) blob(g, rr(0, w), rr(0, h), rr(4, 18), i % 2 ? '122,72,40' : '40,30,22', rr(0.08, 0.3));
+    g.fillStyle = 'rgba(26,22,18,0.7)'; g.fillRect(0, 10, w, 4); g.fillRect(0, h - 14, w, 4);
+    g.fillStyle = 'rgba(150,120,90,0.25)'; g.fillRect(0, 11, w, 1); g.fillRect(0, h - 13, w, 1);
+    g.fillStyle = 'rgba(200,180,60,0.55)'; g.fillRect(0, 26, w, 8);
+    g.fillStyle = '#2a2a22'; g.font = 'bold 7px "Courier New", monospace'; g.fillText('FLAMMABLE', 6, 33);
+    specks(g, w, h, 300, '22,18,14', 0.3, 2);
+  });
+
+  /* ---------------- решётка вентиляции ---------------- */
+  TEX.vent = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#2b2e28'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#4b5147'; g.fillRect(2, 2, w - 4, h - 4);
+    for (let y = 6; y < h - 4; y += 7) {
+      g.fillStyle = 'rgba(20,22,18,0.9)'; g.fillRect(5, y, w - 10, 3);
+      g.fillStyle = 'rgba(140,146,130,0.25)'; g.fillRect(5, y - 1, w - 10, 1);
+    }
+    g.strokeStyle = 'rgba(16,18,14,0.8)'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
+    specks(g, w, h, 250, '18,20,16', 0.35, 2);
+  });
+
+  /* ---------------- кровь (лужа на полу, альфа) ---------------- */
+  TEX.blood = mk(128, 128, function (g, w, h) {
+    const cx = w / 2, cy = h / 2;
+    // основное пятно — неровный контур
+    g.fillStyle = 'rgba(74,9,8,0.94)';
+    g.beginPath();
+    for (let a = 0; a < 6.2832; a += 0.16) {
+      const r = 27 + rnd() * 20 + Math.sin(a * 3 + 1.1) * 7 + Math.cos(a * 5) * 4;
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.88;
+      if (a === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.closePath(); g.fill();
+    // тёмное ядро и блики
+    blob(g, cx, cy, 33, '38,4,4', 0.9);
+    blob(g, cx - 9, cy - 7, 18, '110,18,14', 0.35);
+    blob(g, cx + 12, cy + 8, 14, '24,2,2', 0.55);
+    // брызги вокруг
+    for (let i = 0; i < 70; i++) {
+      const a = rr(0, 6.2832), d = rr(30, 60);
+      g.fillStyle = 'rgba(' + (52 + Math.floor(rnd() * 36)) + ',' + (3 + Math.floor(rnd() * 12)) + ',5,' + rr(0.45, 0.95).toFixed(2) + ')';
+      g.beginPath();
+      g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.92, rr(0.7, 3.4), 0, 6.2832);
+      g.fill();
+    }
+    // потёки
+    for (let i = 0; i < 9; i++) {
+      const x = cx + rr(-40, 40);
+      g.strokeStyle = 'rgba(60,6,6,' + rr(0.4, 0.8).toFixed(2) + ')';
+      g.lineWidth = rr(1, 2);
+      g.beginPath(); g.moveTo(x, cy + rr(-10, 10)); g.lineTo(x + rr(-4, 4), cy + rr(24, 50)); g.stroke();
+    }
+  }, { levels: 6 });
+
+  /* ---------------- кровь на стене (потёки вниз) ---------------- */
+  TEX.bloodWall = mk(128, 128, function (g, w, h) {
+    const cx = w / 2, cy = h * 0.32;
+    g.fillStyle = 'rgba(68,8,7,0.9)';
+    g.beginPath();
+    for (let a = 0; a < 6.2832; a += 0.2) {
+      const r = 16 + rnd() * 15 + Math.sin(a * 4) * 6;
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.8;
+      if (a === 0) g.moveTo(x, y); else g.lineTo(x, y);
+    }
+    g.closePath(); g.fill();
+    blob(g, cx, cy, 16, '34,3,3', 0.85);
+    // длинные потёки
+    for (let i = 0; i < 14; i++) {
+      const x = cx + rr(-18, 18), y0 = cy + rr(2, 14), len = rr(20, 74);
+      g.strokeStyle = 'rgba(' + (48 + Math.floor(rnd() * 26)) + ',4,4,' + rr(0.45, 0.85).toFixed(2) + ')';
+      g.lineWidth = rr(1, 2.6);
+      g.beginPath(); g.moveTo(x, y0);
+      g.quadraticCurveTo(x + rr(-4, 4), y0 + len * 0.5, x + rr(-3, 3), y0 + len);
+      g.stroke();
+    }
+    for (let i = 0; i < 34; i++) {
+      g.fillStyle = 'rgba(' + (50 + Math.floor(rnd() * 30)) + ',4,5,' + rr(0.5, 0.9).toFixed(2) + ')';
+      g.beginPath(); g.arc(cx + rr(-34, 34), cy + rr(-16, 30), rr(0.7, 2.6), 0, 6.2832); g.fill();
+    }
+  }, { levels: 6 });
+
+  /* ---------------- ткань / кожа (охранник) ---------------- */
+  TEX.guard = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#2c3c50'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = 'rgba(' + (i % 2 ? '68,88,116' : '22,30,44') + ',' + rr(0.05, 0.16).toFixed(2) + ')';
+      g.fillRect(rr(0, w), rr(0, h), rr(2, 8), rr(1, 4));
+    }
+    // швы и складки
+    g.strokeStyle = 'rgba(16,22,32,0.6)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, 12.5); g.lineTo(w, 12.5); g.moveTo(0, 44.5); g.lineTo(w, 44.5); g.stroke();
+    g.strokeStyle = 'rgba(110,132,160,0.16)';
+    g.beginPath(); g.moveTo(0, 11.5); g.lineTo(w, 11.5); g.stroke();
+    specks(g, w, h, 160, '14,20,30', 0.3, 2);
+  });
+
+  TEX.skin = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#a97f64'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 34; i++) blob(g, rr(0, w), rr(0, h), rr(3, 16), i % 2 ? '196,152,120' : '128,90,70', rr(0.08, 0.2));
+    specks(g, w, h, 90, '90,60,44', 0.28, 2);
+  });
+
+  /* ---------------- зомби: гнилая кожа, пальто, штаны ---------------- */
+  TEX.zSkin = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#6f7a52'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 34; i++) blob(g, rr(0, w), rr(0, h), rr(4, 18), i % 2 ? '150,158,116' : '74,84,54', rr(0.10, 0.24));
+    // вздутые вены и трупные пятна
+    g.strokeStyle = 'rgba(52,48,40,0.55)'; g.lineWidth = 1;
+    for (let i = 0; i < 9; i++) {
+      let x = rr(0, w), y = rr(0, h);
+      g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 4; k++) { x += rr(-7, 7); y += rr(3, 9); g.lineTo(x, y); }
+      g.stroke();
+    }
+    for (let i = 0; i < 7; i++) blob(g, rr(0, w), rr(0, h), rr(3, 8), '96,20,16', rr(0.20, 0.45));
+    specks(g, w, h, 120, '44,44,34', 0.35, 2);
+  }, { levels: 6 });
+
+  TEX.zCoat = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#96917f'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 46; i++) {
+      g.fillStyle = 'rgba(' + (i % 3 ? '182,177,158' : '92,88,74') + ',' + rr(0.05, 0.17).toFixed(2) + ')';
+      g.fillRect(rr(0, w), rr(0, h), rr(2, 10), rr(1, 5));
+    }
+    // шов и складки
+    g.strokeStyle = 'rgba(58,55,46,0.55)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(32.5, 0); g.lineTo(32.5, h); g.moveTo(0, 20.5); g.lineTo(w, 20.5); g.stroke();
+    // прорехи
+    for (let i = 0; i < 5; i++) {
+      const x = rr(4, w - 8), y = rr(4, h - 14);
+      g.fillStyle = 'rgba(30,28,22,0.85)';
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + rr(4, 9), y + rr(2, 6)); g.lineTo(x + rr(1, 6), y + rr(9, 16)); g.closePath(); g.fill();
+    }
+    // кровь
+    for (let i = 0; i < 6; i++) blob(g, rr(0, w), rr(0, h), rr(3, 12), '104,16,12', rr(0.25, 0.6));
+    specks(g, w, h, 180, '46,44,36', 0.3, 2);
+  }, { levels: 6 });
+
+  TEX.zPants = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#313a42'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = 'rgba(' + (i % 2 ? '74,84,94' : '22,28,34') + ',' + rr(0.05, 0.16).toFixed(2) + ')';
+      g.fillRect(rr(0, w), rr(0, h), rr(1, 5), rr(2, 10));
+    }
+    g.strokeStyle = 'rgba(16,20,26,0.6)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, 31.5); g.lineTo(w, 31.5); g.stroke();
+    for (let i = 0; i < 5; i++) blob(g, rr(0, w), rr(0, h), rr(3, 10), '52,44,30', rr(0.15, 0.35));
+    specks(g, w, h, 120, '14,18,22', 0.3, 2);
+  }, { levels: 6 });
+
+  /* ---------------- пистолет ---------------- */
+  TEX.gun = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#3b4045'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 34; i++) {
+      g.fillStyle = 'rgba(' + (i % 2 ? '108,116,124' : '22,25,29') + ',' + rr(0.05, 0.15).toFixed(2) + ')';
+      g.fillRect(0, rr(0, h), w, rr(1, 2));
+    }
+    g.fillStyle = 'rgba(150,160,168,0.28)'; g.fillRect(0, 6, w, 1);
+    scuffs(g, w, h, 12, '14,16,20', 0.4);
+    specks(g, w, h, 160, '12,14,18', 0.35, 2);
+  });
+
+  /* ---------------- пистолет в руке: воронёная сталь, рукоять, перчатка ---------------- */
+  TEX.vmSteel = mk(128, 128, function (g, w, h) {
+    g.fillStyle = '#858c92'; g.fillRect(0, 0, w, h);
+    // вертикальная шлифовка
+    for (let i = 0; i < 190; i++) {
+      g.fillStyle = 'rgba(' + (i % 3 ? '172,180,188' : '46,50,56') + ',' + rr(0.05, 0.20).toFixed(2) + ')';
+      g.fillRect(Math.floor(rnd() * w), 0, 1, h);
+    }
+    // потёртости по краям и мелкие царапины
+    for (let i = 0; i < 16; i++) {
+      const y = rr(0, h);
+      g.fillStyle = 'rgba(214,222,230,' + rr(0.06, 0.20).toFixed(2) + ')';
+      g.fillRect(rr(0, w), y, rr(4, 22), rr(1, 2));
+    }
+    scuffs(g, w, h, 22, '20,23,27', 0.55);
+    specks(g, w, h, 240, '22,25,30', 0.35, 2);
+    // тёмный низ и светлый верх — объём
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, 'rgba(180,190,198,0.20)');
+    gr.addColorStop(0.45, 'rgba(0,0,0,0)');
+    gr.addColorStop(1, 'rgba(0,0,0,0.35)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  }, { levels: 9 });
+
+  TEX.vmGrip = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#26221e'; g.fillRect(0, 0, w, h);
+    // насечка «ромбиком»
+    g.strokeStyle = 'rgba(96,88,76,0.55)'; g.lineWidth = 1;
+    for (let i = -h; i < w + h; i += 4) {
+      g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke();
+      g.beginPath(); g.moveTo(i, 0); g.lineTo(i - h, h); g.stroke();
+    }
+    g.strokeStyle = 'rgba(10,9,8,0.65)';
+    for (let i = -h; i < w + h; i += 8) {
+      g.beginPath(); g.moveTo(i, 0); g.lineTo(i + h, h); g.stroke();
+    }
+    specks(g, w, h, 120, '12,11,10', 0.4, 2);
+  }, { levels: 8 });
+
+  TEX.vmGlove = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#4c3d2e'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) {
+      g.fillStyle = 'rgba(' + (i % 2 ? '104,86,64' : '38,30,22') + ',' + rr(0.05, 0.2).toFixed(2) + ')';
+      g.fillRect(rr(0, w), rr(0, h), rr(1, 6), rr(1, 3));
+    }
+    // шов
+    g.strokeStyle = 'rgba(28,22,16,0.7)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(4, 20.5); g.lineTo(w - 4, 20.5); g.stroke();
+    g.strokeStyle = 'rgba(126,104,78,0.45)';
+    for (let x = 5; x < w - 4; x += 4) { g.beginPath(); g.moveTo(x, 19); g.lineTo(x + 2, 22); g.stroke(); }
+    scuffs(g, w, h, 16, '24,19,14', 0.5);
+    specks(g, w, h, 200, '26,20,15', 0.35, 2);
+  }, { levels: 8 });
+
+  TEX.vmSleeve = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#25404a'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 120; i++) {
+      g.fillStyle = 'rgba(' + (i % 2 ? '72,104,116' : '18,30,36') + ',' + rr(0.06, 0.22).toFixed(2) + ')';
+      g.fillRect(rr(0, w), rr(0, h), 1, rr(2, 7));
+    }
+    // манжета
+    g.fillStyle = 'rgba(12,22,27,0.75)'; g.fillRect(0, 0, w, 9);
+    g.fillStyle = 'rgba(120,150,162,0.22)'; g.fillRect(0, 9, w, 2);
+    specks(g, w, h, 160, '14,24,29', 0.35, 2);
+  }, { levels: 8 });
+
+  /* ---------------- мягкое свечение (ореол подбираемого предмета) ---------------- */
+  TEX.glow = mk(64, 64, function (g, w, h) {
+    const cx = w / 2, cy = h / 2;
+    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, cx);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.28, 'rgba(255,255,255,0.55)');
+    gr.addColorStop(0.62, 'rgba(255,255,255,0.14)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  }, { post: false });
+
+  /* ---------------- кость (череп на ящиках) ---------------- */
+  TEX.bone = mk(64, 64, function (g, w, h) {
+    g.fillStyle = '#c8bc9c'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 42; i++) blob(g, rr(0, w), rr(0, h), rr(3, 15), '234,224,197', rr(0.10, 0.30));
+    for (let i = 0; i < 26; i++) blob(g, rr(0, w), rr(0, h), rr(4, 17), '92,80,58', rr(0.06, 0.18));
+    // трещинки и швы
+    g.strokeStyle = 'rgba(58,50,36,0.5)'; g.lineWidth = 1;
+    for (let i = 0; i < 11; i++) {
+      let x = rr(0, w), y = rr(0, h);
+      g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 4; k++) { x += rr(-9, 9); y += rr(3, 9); g.lineTo(x, y); }
+      g.stroke();
+    }
+    for (let i = 0; i < 5; i++) blob(g, rr(0, w), rr(0, h), rr(2, 6), '58,50,36', rr(0.25, 0.5));
+    specks(g, w, h, 240, '60,54,40', 0.35, 1);
+  }, { levels: 6 });
+
+  /* ---------------- полосы опасности ---------------- */
+  TEX.hazard = mk(64, 32, function (g, w, h) {
+    g.fillStyle = '#b79a34'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#22241e';
+    for (let x = -32; x < w + 32; x += 24) {
+      g.beginPath(); g.moveTo(x, h); g.lineTo(x + 12, 0); g.lineTo(x + 24, 0); g.lineTo(x + 12, h); g.closePath(); g.fill();
+    }
+    for (let i = 0; i < 8; i++) blob(g, rr(0, w), rr(0, h), rr(6, 26), '30,30,24', rr(0.06, 0.22));
+    specks(g, w, h, 300, '24,24,18', 0.3, 2);
+    scuffs(g, w, h, 16, '24,24,18', 0.35);
+  });
+
+  /* ---------------- монитор ---------------- */
+  TEX.screen = mk(64, 48, function (g, w, h) {
+    g.fillStyle = '#0b140d'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(120,240,140,0.10)'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#8de09a'; g.font = '7px "Courier New", monospace'; g.textBaseline = 'top';
+    const lines = ['> RUN DIAG', 'SECTOR C .... OK', 'PRESSURE 101.3', 'DOOR C-17  OK', '> _'];
+    for (let i = 0; i < lines.length; i++) g.fillText(lines[i], 3, 3 + i * 8);
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    for (let y = 0; y < h; y += 2) g.fillRect(0, y, w, 1);
+  }, { post: false });
+
+  /* ---------------- таблички ---------------- */
+  function signPlate(title, sub, accent) {
+    return mk(256, 64, function (g, w, h) {
+      g.fillStyle = '#23251d'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#2e3126'; g.fillRect(3, 3, w - 6, h - 6);
+      g.strokeStyle = accent || '#7d7a5e'; g.lineWidth = 2; g.strokeRect(4, 4, w - 8, h - 8);
+      drawText(g, title, w / 2, sub ? 24 : 33, sub ? 22 : 26, accent || '#d6d2b4', 1);
+      if (sub) drawText(g, sub, w / 2, 47, 11, '#8f8c72', 1);
+      for (let i = 0; i < 6; i++) blob(g, rr(0, w), rr(0, h), rr(6, 26), '18,19,15', rr(0.05, 0.2));
+      specks(g, w, h, 300, '16,17,13', 0.25, 2);
+      scuffs(g, w, h, 10, '16,17,13', 0.3);
+    });
+  }
+  TEX.signSector = signPlate('SECTOR C', 'ANOMALOUS MATERIALS');
+  TEX.signExit = signPlate('EXIT', '', '#b79a34');
+  TEX.signDanger = signPlate('DANGER', 'HIGH VOLTAGE', '#b04a32');
+  TEX.signDoNotEnter = signPlate('NO ENTRY', 'AUTHORIZED ONLY', '#b04a32');
+  TEX.signArrow = mk(128, 64, function (g, w, h) {
+    g.fillStyle = '#23251d'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#6f6c52'; g.lineWidth = 2; g.strokeRect(3, 3, w - 6, h - 6);
+    g.fillStyle = '#c9c5a8';
+    g.beginPath(); g.moveTo(30, 22); g.lineTo(74, 22); g.lineTo(74, 14); g.lineTo(100, 32);
+    g.lineTo(74, 50); g.lineTo(74, 42); g.lineTo(30, 42); g.closePath(); g.fill();
+    for (let i = 0; i < 4; i++) blob(g, rr(0, w), rr(0, h), rr(6, 22), '18,19,15', rr(0.06, 0.2));
+  });
+})();

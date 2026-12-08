@@ -1,0 +1,945 @@
+/* ------------------------------------------------------------------
+   main.js — музей «Black Mesa Archive».
+   Рендер в 640x360 (16:9) с апскейлом и пост-обработкой (дизеринг,
+   скан-линии, виньетка), ходьба WASD, автоматические двери, осмотр.
+   ------------------------------------------------------------------ */
+(function () {
+  'use strict';
+
+  const W = 640, H = 360;   // 16:9, внутреннее разрешение кадра
+  const params = new URLSearchParams(location.search);
+
+  const viewEl = document.getElementById('view');
+  const glCanvas = document.getElementById('gl');
+  const hudCanvas = document.getElementById('hud');
+  const hintEl = document.getElementById('hint');
+  const zoneEl = document.getElementById('zone');
+  const cardEl = document.getElementById('card');
+  const cardTag = document.getElementById('cardTag');
+  const cardTitle = document.getElementById('cardTitle');
+  const cardBody = document.getElementById('cardBody');
+  hudCanvas.width = W; hudCanvas.height = H;
+  const hx = hudCanvas.getContext('2d');
+
+  /* ------------------------- рендер ------------------------- */
+  const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(1);
+  renderer.setSize(W, H, false);
+  renderer.setClearColor(0x000000, 1);
+
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x0c1110, 7.0, 40);
+
+  const camera = new THREE.PerspectiveCamera(62, W / H, 0.05, 70);
+  camera.rotation.order = 'YXZ';
+  if (params.get('nofog')) scene.fog = null;
+
+  const level = MUSEUM.build(scene);
+  window.__scene = scene;
+  window.__cam = camera;
+  const doors = level.doors;
+  const exhibits = level.exhibits;
+  const proxies = exhibits.map(function (e) { return e.proxy; });
+  const animated = level.animated;
+
+  /* --------------------- пылинки в воздухе --------------------- */
+  const dust = (function () {
+    const HS = [level.halls.entry, level.halls.art, level.halls.bio, level.halls.res, level.halls.heroes];
+    const areas = HS.map(function (h) { return (h.x1 - h.x0) * (h.z1 - h.z0); });
+    const total = areas.reduce(function (a, b) { return a + b; }, 0);
+    const N = 480;
+    const pos = new Float32Array(N * 3);
+    const base = new Float32Array(N * 3);
+    const phase = new Float32Array(N);
+    let n = 0;
+    for (let hi = 0; hi < HS.length; hi++) {
+      const h = HS[hi];
+      const cnt = hi === HS.length - 1 ? N - n
+        : Math.round(N * areas[hi] / total);
+      for (let k = 0; k < cnt && n < N; k++, n++) {
+        const x = h.x0 + 0.6 + Math.random() * (h.x1 - h.x0 - 1.2);
+        const z = h.z0 + 0.6 + Math.random() * (h.z1 - h.z0 - 1.2);
+        const y = 0.35 + Math.random() * Math.min(3.2, h.h - 0.9);
+        base[n * 3] = x; base[n * 3 + 1] = y; base[n * 3 + 2] = z;
+        pos[n * 3] = x; pos[n * 3 + 1] = y; pos[n * 3 + 2] = z;
+        phase[n] = Math.random() * Math.PI * 2;
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({
+      map: window.TEX.glow, color: 0xffe9c6,
+      size: 0.018, sizeAttenuation: true,
+      transparent: true, opacity: 0.22, depthWrite: false,
+      blending: THREE.AdditiveBlending, fog: true
+    });
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    pts.raycast = function () {};      // пыль не должна перекрывать луч наведения
+    scene.add(pts);
+    return { pts: pts, base: base, phase: phase, count: N };
+  })();
+
+  /* --------------------- пост-обработка --------------------- */
+  const rt = new THREE.WebGLRenderTarget(W, H, {
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    depthBuffer: true,
+    stencilBuffer: false,
+    samples: renderer.capabilities.isWebGL2 ? 4 : 0   // сглаживание внутри кадра
+  });
+
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const bd = new Uint8Array(16 * 4);
+  for (let i = 0; i < 16; i++) {
+    const v = Math.round((BAYER[i] + 0.5) / 16 * 255);
+    bd[i * 4] = v; bd[i * 4 + 1] = v; bd[i * 4 + 2] = v; bd[i * 4 + 3] = 255;
+  }
+  const bayerTex = new THREE.DataTexture(bd, 4, 4, THREE.RGBAFormat, THREE.UnsignedByteType);
+  bayerTex.magFilter = THREE.NearestFilter;
+  bayerTex.minFilter = THREE.NearestFilter;
+  bayerTex.needsUpdate = true;
+
+  const postScene = new THREE.Scene();
+  const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const postMat = new THREE.ShaderMaterial({
+    uniforms: {
+      tDiffuse: { value: rt.texture },
+      uBayer: { value: bayerTex },
+      uTime: { value: 0 },
+      uRes: { value: new THREE.Vector2(W, H) },
+      uFade: { value: 1 },
+      uGain: { value: 1 },
+      uVig: { value: 1 },
+      uBloom: { value: 1 }
+    },
+    vertexShader: [
+      'varying vec2 vUv;',
+      'void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }'
+    ].join('\n'),
+    fragmentShader: [
+      'precision mediump float;',
+      'uniform sampler2D tDiffuse;',
+      'uniform sampler2D uBayer;',
+      'uniform float uTime;',
+      'uniform vec2 uRes;',
+      'uniform float uFade;',
+      'uniform float uGain;',
+      'uniform float uVig;',
+      'uniform float uBloom;',
+      'varying vec2 vUv;',
+      'void main(){',
+      '  vec2 uv = vUv;',
+      '  vec2 tx = 1.0 / uRes;',
+      '  vec3 c = texture2D(tDiffuse, uv).rgb * uGain;',
+      // мягкое повышение резкости (unsharp): края читаются чётче
+      '  vec3 nb = (texture2D(tDiffuse, uv + vec2(tx.x, 0.0)).rgb',
+      '          + texture2D(tDiffuse, uv - vec2(tx.x, 0.0)).rgb',
+      '          + texture2D(tDiffuse, uv + vec2(0.0, tx.y)).rgb',
+      '          + texture2D(tDiffuse, uv - vec2(0.0, tx.y)).rgb) * 0.25 * uGain;',
+      '  c += (c - nb) * 0.15;',
+      // дешёвый «bloom»: два кольца выборок, только яркие пиксели —
+      // лампы, экраны и указатели начинают светиться
+      '  vec3 gl = vec3(0.0);',
+      '  gl += max(texture2D(tDiffuse, uv + vec2( 3.0, 0.0) * tx).rgb * uGain - 0.72, 0.0);',
+      '  gl += max(texture2D(tDiffuse, uv + vec2(-3.0, 0.0) * tx).rgb * uGain - 0.72, 0.0);',
+      '  gl += max(texture2D(tDiffuse, uv + vec2( 0.0, 3.0) * tx).rgb * uGain - 0.72, 0.0);',
+      '  gl += max(texture2D(tDiffuse, uv + vec2( 0.0,-3.0) * tx).rgb * uGain - 0.72, 0.0);',
+      '  vec3 go = vec3(0.0);',
+      '  go += max(texture2D(tDiffuse, uv + vec2( 6.0, 3.0) * tx).rgb * uGain - 0.72, 0.0);',
+      '  go += max(texture2D(tDiffuse, uv + vec2(-6.0, 3.0) * tx).rgb * uGain - 0.72, 0.0);',
+      '  go += max(texture2D(tDiffuse, uv + vec2( 6.0,-3.0) * tx).rgb * uGain - 0.72, 0.0);',
+      '  go += max(texture2D(tDiffuse, uv + vec2(-6.0,-3.0) * tx).rgb * uGain - 0.72, 0.0);',
+      '  go += max(texture2D(tDiffuse, uv + vec2( 3.0, 6.0) * tx).rgb * uGain - 0.72, 0.0);',
+      '  go += max(texture2D(tDiffuse, uv + vec2(-3.0, 6.0) * tx).rgb * uGain - 0.72, 0.0);',
+      '  go += max(texture2D(tDiffuse, uv + vec2( 3.0,-6.0) * tx).rgb * uGain - 0.72, 0.0);',
+      '  go += max(texture2D(tDiffuse, uv + vec2(-3.0,-6.0) * tx).rgb * uGain - 0.72, 0.0);',
+      '  c += (gl * 0.075 + go * 0.045) * vec3(1.0, 0.94, 0.82) * uBloom;',
+      // лёгкий цветовой сдвиг: тёплые света, холодные тени
+      '  c = c * vec3(1.025, 1.0, 0.965) + vec3(0.004, 0.006, 0.010);',
+      '  vec2 px = floor(uv * uRes);',
+      '  float d = texture2D(uBayer, (floor(mod(px, 4.0)) + 0.5) / 4.0).r - 0.5;',
+      '  float levels = 30.0;',
+      '  c = floor(c * levels + d * 1.05) / levels;',
+      '  c *= 1.0 - 0.030 * mod(px.y, 2.0);',
+      '  vec2 v = (uv - 0.5) * vec2(1.0, 1.3);',
+      '  c *= 1.0 - uVig * 0.33 * dot(v, v);',
+      '  float n = fract(sin(dot(px + uTime * vec2(13.0, 7.0), vec2(12.9898, 78.233))) * 43758.5453);',
+      '  c += (n - 0.5) * 0.012;',
+      '  c = mix(c, vec3(0.0), uFade);',
+      '  gl_FragColor = vec4(c, 1.0);',
+      '}'
+    ].join('\n'),
+    depthTest: false,
+    depthWrite: false
+  });
+  postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat));
+
+  /* ------------------------- состояние ------------------------- */
+  const EYE = 1.80;   // линия взгляда выше: картины не приходится задирать
+  const BODY = 0.28;
+  const WALK = 2.55, RUN = 4.35;
+  const ACCEL = 12;
+  const STEP = 0.64;
+  const USE_RANGE = 3.7;
+
+  const start = level.start;
+  let px = start.x, pz = start.z;
+  let vx = 0, vz = 0;
+  let yaw = start.yaw, pitch = 0;
+  let bobDist = 0, lastStepIdx = 0, lastStepAt = 0;
+  let elapsed = 0;
+  let fade = params.get('still') ? 0 : 1;
+  let hintDone = false;
+  let activeEx = null, cardOpen = false;
+  let hovered = null;
+  let hoverT = 0;
+  let nextClank = 14 + Math.random() * 12;
+  let zoneTag = '';
+
+  const keys = { fwd: 0, back: 0, left: 0, right: 0, run: 0 };
+  let dragging = false, dragX = 0, dragY = 0, clickDrag = 0;
+
+  if (params.get('x') !== null) px = parseFloat(params.get('x')) || 0;
+  if (params.get('z') !== null) pz = parseFloat(params.get('z')) || 0;
+  if (params.get('d') !== null) pz = start.z - (parseFloat(params.get('d')) || 0);
+  if (params.get('yaw')) yaw = wrapAngle(parseFloat(params.get('yaw')) * Math.PI / 180);
+  if (params.get('pitch')) pitch = Math.max(-1.15, Math.min(1.15, parseFloat(params.get('pitch')) * Math.PI / 180));
+  postMat.uniforms.uGain.value = parseFloat(params.get('gain') || '1');
+  postMat.uniforms.uVig.value = params.get('novig') ? 0 : 1;
+  postMat.uniforms.uBloom.value = params.get('nobloom') ? 0 : 1;
+
+  // окно игры: 16:9, по умолчанию 75% экрана (?scale=1 — на весь экран)
+  const SCALE = (function () {
+    const s = parseFloat(params.get('scale'));
+    if (!isFinite(s) || s <= 0.2) return 0.75;
+    return Math.min(1, s);
+  })();
+
+  /* --------------------- столкновения --------------------- */
+  const HALLS = level.halls;
+  const COLL = level.colliders;
+
+  function inRect(x, z, x0, x1, z0, z1, r) {
+    return x > x0 + r && x < x1 - r && z > z0 + r && z < z1 - r;
+  }
+  function hitProp(x, z) {
+    for (let i = 0; i < COLL.length; i++) {
+      const p = COLL[i];
+      if (x > p[0] - p[2] / 2 - BODY && x < p[0] + p[2] / 2 + BODY &&
+          z > p[1] - p[3] / 2 - BODY && z < p[1] + p[3] / 2 + BODY) return true;
+    }
+    return false;
+  }
+  function doorAt(z) {
+    for (let i = 0; i < doors.length; i++) {
+      if (Math.abs(doors[i].z - z) < 0.001) return doors[i];
+    }
+    return null;
+  }
+  function walkable(x, z) {
+    if (hitProp(x, z)) return false;
+    if (inRect(x, z, HALLS.entry.x0, HALLS.entry.x1, HALLS.entry.z0, HALLS.entry.z1, BODY)) return true;
+    if (inRect(x, z, HALLS.art.x0, HALLS.art.x1, HALLS.art.z0, HALLS.art.z1, BODY)) return true;
+    if (inRect(x, z, HALLS.bio.x0, HALLS.bio.x1, HALLS.bio.z0, HALLS.bio.z1, BODY)) return true;
+    if (inRect(x, z, HALLS.res.x0, HALLS.res.x1, HALLS.res.z0, HALLS.res.z1, BODY)) return true;
+    if (inRect(x, z, HALLS.heroes.x0, HALLS.heroes.x1, HALLS.heroes.z0, HALLS.heroes.z1, BODY)) return true;
+    // проёмы: пускают, только когда створки распахнуты
+    for (let i = 0; i < doors.length; i++) {
+      const d = doors[i];
+      if (Math.abs(x) < d.w / 2 - BODY && z > d.z - 1.05 && z < d.z + 1.05) return d.open > 0.8;
+    }
+    return false;
+  }
+
+  /* ------------------------- звук ------------------------- */
+  const Snd = {
+    ctx: null, master: null, noise: null, muted: false,
+    init: function () {
+      if (this.ctx !== null) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { this.ctx = false; return; }
+      try {
+        const ctx = new AC();
+        this.ctx = ctx;
+        const master = ctx.createGain();
+        master.gain.value = 0.5;
+        master.connect(ctx.destination);
+        this.master = master;
+
+        const len = Math.floor(ctx.sampleRate * 2);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len * 0.2);
+        this.noise = buf;
+
+        // низкий гул вентиляции — в музее тише, чем в коридоре
+        const rum = ctx.createBufferSource(); rum.buffer = buf; rum.loop = true;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 210; lp.Q.value = 0.6;
+        const rg = ctx.createGain(); rg.gain.value = 0.14;
+        rum.connect(lp).connect(rg).connect(master); rum.start();
+
+        // ровный «воздух» зала
+        const air = ctx.createBufferSource(); air.buffer = buf; air.loop = true;
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.4;
+        const ag = ctx.createGain(); ag.gain.value = 0.026;
+        air.connect(bp).connect(ag).connect(master); air.start();
+
+        // трансформатор
+        const o1 = ctx.createOscillator(); o1.type = 'sine'; o1.frequency.value = 49;
+        const g1 = ctx.createGain(); g1.gain.value = 0.030;
+        o1.connect(g1).connect(master); o1.start();
+        const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 98.5;
+        const g2 = ctx.createGain(); g2.gain.value = 0.007;
+        o2.connect(g2).connect(master); o2.start();
+
+        // далёкий писк лампы
+        const buzz = ctx.createOscillator(); buzz.type = 'sawtooth'; buzz.frequency.value = 121;
+        const bpf = ctx.createBiquadFilter(); bpf.type = 'bandpass'; bpf.frequency.value = 2600; bpf.Q.value = 7;
+        const g3 = ctx.createGain(); g3.gain.value = 0.006;
+        buzz.connect(bpf).connect(g3).connect(master); buzz.start();
+      } catch (e) { this.ctx = false; }
+    },
+    step: function () {
+      const ctx = this.ctx; if (!ctx) return;
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource(); src.buffer = this.noise;
+      src.playbackRate.value = 0.85 + Math.random() * 0.3;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+      bp.frequency.value = 520 + Math.random() * 320; bp.Q.value = 1.0;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.095, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+      src.connect(bp).connect(g).connect(this.master);
+      src.start(t); src.stop(t + 0.18);
+      const o = ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(92, t);
+      o.frequency.exponentialRampToValueAtTime(44, t + 0.12);
+      const og = ctx.createGain();
+      og.gain.setValueAtTime(0.055, t);
+      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+      o.connect(og).connect(this.master); o.start(t); o.stop(t + 0.18);
+    },
+    door: function (heavy) {
+      const ctx = this.ctx; if (!ctx) return;
+      const t = ctx.currentTime;
+      const dur = heavy ? 1.6 : 1.15;
+      const src = ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.9;
+      bp.frequency.setValueAtTime(heavy ? 210 : 380, t);
+      bp.frequency.linearRampToValueAtTime(heavy ? 900 : 1700, t + 0.45);
+      bp.frequency.linearRampToValueAtTime(heavy ? 300 : 600, t + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(heavy ? 0.10 : 0.06, t + 0.18);
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      src.connect(bp).connect(g).connect(this.master);
+      src.start(t); src.stop(t + dur + 0.1);
+      const o = ctx.createOscillator(); o.type = 'sawtooth';
+      o.frequency.setValueAtTime(heavy ? 44 : 66, t);
+      o.frequency.linearRampToValueAtTime(heavy ? 70 : 104, t + dur);
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = heavy ? 240 : 340;
+      const og = ctx.createGain();
+      og.gain.setValueAtTime(0.0001, t);
+      og.gain.linearRampToValueAtTime(heavy ? 0.06 : 0.03, t + 0.25);
+      og.gain.linearRampToValueAtTime(0.0001, t + dur);
+      o.connect(lp).connect(og).connect(this.master);
+      o.start(t); o.stop(t + dur + 0.05);
+    },
+    beep: function () {
+      const ctx = this.ctx; if (!ctx) return;
+      const t = ctx.currentTime;
+      [0, 0.14].forEach(function (k, i) {
+        const o = ctx.createOscillator(); o.type = 'sine';
+        o.frequency.setValueAtTime(i ? 660 : 880, t + k);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t + k);
+        g.gain.linearRampToValueAtTime(0.035, t + k + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + k + 0.11);
+        o.connect(g).connect(ctx.destination);
+        o.start(t + k); o.stop(t + k + 0.13);
+      });
+    },
+    close: function () {
+      const ctx = this.ctx; if (!ctx) return;
+      const t = ctx.currentTime;
+      const o = ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(420, t);
+      o.frequency.exponentialRampToValueAtTime(300, t + 0.16);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.022, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.connect(g).connect(this.master); o.start(t); o.stop(t + 0.2);
+    },
+    shut: function (heavy) {
+      const ctx = this.ctx; if (!ctx) return;
+      const t = ctx.currentTime;
+      // скольжение створки
+      const src = ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+      bp.frequency.setValueAtTime(heavy ? 260 : 520, t);
+      bp.frequency.linearRampToValueAtTime(heavy ? 700 : 1200, t + 0.5);
+      bp.frequency.linearRampToValueAtTime(heavy ? 220 : 400, t + 0.9);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(heavy ? 0.075 : 0.045, t + 0.12);
+      g.gain.linearRampToValueAtTime(0.0001, t + 0.9);
+      src.connect(bp).connect(g).connect(this.master);
+      src.start(t); src.stop(t + 1.0);
+      // удар створки о раму
+      const o = ctx.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(heavy ? 62 : 96, t + 0.82);
+      o.frequency.exponentialRampToValueAtTime(heavy ? 34 : 52, t + 1.12);
+      const og = ctx.createGain();
+      og.gain.setValueAtTime(0.0001, t + 0.82);
+      og.gain.linearRampToValueAtTime(heavy ? 0.10 : 0.055, t + 0.86);
+      og.gain.exponentialRampToValueAtTime(0.0001, t + 1.16);
+      o.connect(og).connect(this.master); o.start(t + 0.82); o.stop(t + 1.2);
+    },
+    clank: function () {
+      const ctx = this.ctx; if (!ctx) return;
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource(); src.buffer = this.noise;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+      bp.frequency.value = 900 + Math.random() * 900; bp.Q.value = 12;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.04, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      src.connect(bp).connect(g).connect(this.master);
+      src.start(t); src.stop(t + 0.6);
+    }
+  };
+
+  function audioOn() {
+    if (params.get('still')) return;
+    Snd.init();
+    if (Snd.ctx && Snd.ctx.state === 'suspended') Snd.ctx.resume();
+  }
+
+  /* --------------------- осмотр экспонатов --------------------- */
+  const raycaster = new THREE.Raycaster();
+  const centerNdc = new THREE.Vector2(0, 0);
+  const SKIP_MATS = { glass: 1, glassTint: 1, caseLight: 1, proxy: 1, glow: 1, crystal: 1, halo: 1, sheen: 1 };
+
+  function pickExhibit() {
+    camera.position.set(px, EYE, pz);
+    camera.rotation.set(pitch, yaw, 0);
+    camera.updateMatrixWorld();
+    raycaster.setFromCamera(centerNdc, camera);
+    raycaster.far = USE_RANGE;
+    const hits = raycaster.intersectObjects(proxies, false);
+    let best = null;
+    for (let i = 0; i < hits.length; i++) {
+      const ex = hits[i].object.userData.exhibit;
+      if (!ex) continue;
+      // проверка перекрытия: ближайшая сплошная геометрия не должна быть раньше
+      raycaster.far = hits[i].distance - 0.03;
+      const blockers = raycaster.intersectObjects(scene.children, true);
+      let blocked = false;
+      for (let k = 0; k < blockers.length; k++) {
+        const nm = blockers[k].object.material && blockers[k].object.material.name;
+        if (nm && SKIP_MATS[nm]) continue;
+        if (blockers[k].distance < hits[i].distance - 0.05) { blocked = true; break; }
+      }
+      if (!blocked) { best = ex; break; }
+    }
+    return best;
+  }
+
+  function openCard(ex) {
+    activeEx = ex;
+    cardOpen = true;
+    cardTag.textContent = ex.tag;
+    cardTitle.textContent = ex.title;
+    cardBody.textContent = ex.body;
+    cardEl.classList.add('show');
+    Snd.beep();
+  }
+  function closeCard() {
+    if (!cardOpen) return;
+    cardOpen = false;
+    activeEx = null;
+    cardEl.classList.remove('show');
+    Snd.close();
+  }
+  function useAtCrosshair() {
+    if (cardOpen) { closeCard(); return; }
+    const ex = pickExhibit();
+    if (ex) { openCard(ex); hideHint(); }
+  }
+
+  /* блик-подсказка у экспоната, на который смотрим */
+  const hoverGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.9, 0.9),
+    new THREE.MeshBasicMaterial({
+      map: TEX.glow, transparent: true, opacity: 0, color: 0xffcf8a,
+      blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false
+    })
+  );
+  hoverGlow.renderOrder = 5;
+  hoverGlow.visible = false;
+  scene.add(hoverGlow);
+
+  /* ------------------------- залы по z ------------------------- */
+  const ZONES = [
+    { min: 0, tag: 'ВЕСТИБЮЛЬ', sub: 'BLACK MESA · SECTOR C ARCHIVE' },
+    { min: -16, tag: 'АНОМАЛЬНЫЕ МАТЕРИАЛЫ', sub: 'ГАЛЕРЕЯ I' },
+    { min: -28, tag: 'КСЕНОБИОЛОГИЯ', sub: 'ГАЛЕРЕЯ II' },
+    { min: -44, tag: 'ЗАЛ РЕЗОНАНСА', sub: 'КРИТИЧЕСКАЯ ЗОНА · C-33' },
+    { min: -Infinity, tag: 'ГАЛЕРЕЯ ГЕРОЕВ', sub: 'HALL OF HEROES · BLACK MESA' }
+  ];
+  function zoneFor(z) {
+    for (let i = 0; i < ZONES.length; i++) if (z > ZONES[i].min) return ZONES[i];
+    return ZONES[ZONES.length - 1];
+  }
+  let zoneShownAt = -99;
+  function updateZone() {
+    const zn = zoneFor(pz);
+    if (zn.tag !== zoneTag) {
+      zoneTag = zn.tag;
+      zoneEl.innerHTML = zn.tag + '<small>' + zn.sub + '</small>';
+      zoneEl.classList.add('show');
+      zoneShownAt = elapsed;
+    } else if (elapsed - zoneShownAt > 3.4) {
+      zoneEl.classList.remove('show');
+    }
+  }
+
+  /* ------------------------- HUD ------------------------- */
+  function drawHud() {
+    hx.clearRect(0, 0, W, H);
+    const amber = '#c8a24a';
+
+    // прицел — маленький крест
+    hx.fillStyle = 'rgba(214,178,96,0.72)';
+    hx.fillRect(W / 2 - 4, H / 2, 3, 1);
+    hx.fillRect(W / 2 + 2, H / 2, 3, 1);
+    hx.fillRect(W / 2, H / 2 - 4, 1, 3);
+    hx.fillRect(W / 2, H / 2 + 2, 1, 3);
+
+    if (hovered && !cardOpen) {
+      const a = 0.55 + 0.35 * Math.min(1, hoverT / 0.5);
+      hx.font = '7px "Courier New", monospace';
+      hx.textAlign = 'center';
+      hx.textBaseline = 'top';
+      const label = 'E — ОСМОТРЕТЬ';
+      hx.fillStyle = 'rgba(0,0,0,0.75)';
+      hx.fillText(label, W / 2 + 1, H / 2 + 13);
+      hx.fillStyle = 'rgba(216,178,92,' + a.toFixed(2) + ')';
+      hx.fillText(label, W / 2, H / 2 + 12);
+      hx.font = '6px "Courier New", monospace';
+      hx.fillStyle = 'rgba(150,140,110,0.85)';
+      hx.fillText(hovered.tag, W / 2, H / 2 + 22);
+      hx.textAlign = 'left';
+    }
+
+    // подпись зала — почти незаметная, в углу
+    hx.font = '6px "Courier New", monospace';
+    hx.textAlign = 'left';
+    hx.textBaseline = 'bottom';
+    hx.fillStyle = 'rgba(180,168,132,0.32)';
+    hx.fillText('BLACK MESA · ARCHIVE', 10, H - 8);
+    hx.textAlign = 'right';
+    hx.fillText(zoneTag, W - 10, H - 8);
+
+    // подсказка у экспоната гаснет через пару секунд
+    if (hintEl && !hintDone && elapsed > 9.0) {
+      hintDone = true;
+      hintEl.style.opacity = '0.28';
+    }
+  }
+
+  /* ------------------------- ввод ------------------------- */
+  const KEYMAP = {
+    KeyW: 'fwd', ArrowUp: 'fwd',
+    KeyS: 'back', ArrowDown: 'back',
+    KeyA: 'left', ArrowLeft: 'left',
+    KeyD: 'right', ArrowRight: 'right',
+    ShiftLeft: 'run', ShiftRight: 'run'
+  };
+
+  window.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    audioOn(); hideHint();
+  }, { passive: false });
+
+  window.addEventListener('keydown', function (e) {
+    const k = KEYMAP[e.code];
+    if (k) { keys[k] = 1; e.preventDefault(); audioOn(); hideHint(); lockMouse(); return; }
+    if (e.code === 'KeyE') { audioOn(); hideHint(); lockMouse(); useAtCrosshair(); return; }
+    if (e.code === 'Escape') { closeCard(); return; }
+    if (e.code === 'KeyM') {
+      audioOn();
+      if (Snd.master) {
+        Snd.muted = !Snd.muted;
+        Snd.master.gain.value = Snd.muted ? 0 : 0.5;
+      }
+    }
+  });
+
+  window.addEventListener('keyup', function (e) {
+    const k = KEYMAP[e.code];
+    if (k) { keys[k] = 0; e.preventDefault(); }
+  });
+
+  window.addEventListener('blur', function () {
+    keys.fwd = keys.back = keys.left = keys.right = keys.run = 0;
+  });
+
+  const SENS = 0.0030;
+
+  function lockMouse() {
+    if (document.pointerLockElement === glCanvas) return;
+    if (!glCanvas.requestPointerLock) return;
+    try {
+      const r = glCanvas.requestPointerLock();
+      if (r && r.catch) r.catch(function () {});
+    } catch (e) { /* браузер не дал — останется обзор движением мыши */ }
+  }
+  function wrapAngle(a) {
+    const t = Math.PI * 2;
+    return ((a + Math.PI) % t + t) % t - Math.PI;
+  }
+  function rotateView(dx, dy) {
+    yaw = wrapAngle(yaw - dx * SENS);
+    pitch -= dy * SENS;
+    pitch = Math.max(-1.15, Math.min(1.15, pitch));
+  }
+  function hideHint() {
+    if (hintEl) hintEl.style.opacity = '0';
+    hintDone = true;
+  }
+
+  glCanvas.addEventListener('click', function (e) {
+    audioOn();
+    hideHint();
+    if (clickDrag > 8) return;
+    if (document.pointerLockElement === glCanvas) return;
+    lockMouse();
+  });
+
+  document.addEventListener('mousemove', function (e) {
+    if (document.pointerLockElement !== glCanvas &&
+        e.target !== glCanvas && e.target !== hudCanvas) return;
+    const dx = e.movementX || 0, dy = e.movementY || 0;
+    if (dx || dy) rotateView(dx, dy);
+  });
+
+  document.addEventListener('pointerlockchange', function () {
+    const locked = document.pointerLockElement === glCanvas;
+    document.body.classList.toggle('locked', locked);
+    if (locked) hideHint();
+    else if (hintEl) { hintEl.style.opacity = '0.5'; hintDone = true; }
+  });
+
+  glCanvas.addEventListener('pointerdown', function (e) {
+    audioOn();
+    hideHint();
+    clickDrag = 0;
+    if (document.pointerLockElement === glCanvas) return;
+    if (e.pointerType === 'mouse') return;
+    dragging = true; dragX = e.clientX; dragY = e.clientY;
+    try { glCanvas.setPointerCapture(e.pointerId); } catch (err) { /* синтетическое событие */ }
+  });
+  glCanvas.addEventListener('pointermove', function (e) {
+    if (!dragging || document.pointerLockElement === glCanvas) return;
+    const dx = e.clientX - dragX, dy = e.clientY - dragY;
+    dragX = e.clientX; dragY = e.clientY;
+    clickDrag += Math.abs(dx) + Math.abs(dy);
+    rotateView(dx, dy);
+  });
+  window.addEventListener('pointerup', function () { dragging = false; });
+
+  /* ------------------------- размер ------------------------- */
+  function resize() {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    // окно 16:9, вписанное в SCALE от экрана (по умолчанию 75%)
+    let cw = Math.round(vw * SCALE);
+    let ch = Math.round(cw * H / W);
+    if (ch > vh * SCALE) { ch = Math.round(vh * SCALE); cw = Math.round(ch * W / H); }
+    viewEl.style.width = cw + 'px';
+    viewEl.style.height = ch + 'px';
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  /* ------------------------- цикл ------------------------- */
+  const clock = new THREE.Clock();
+  const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+
+  function frame() {
+    requestAnimationFrame(frame);
+    let dt = Math.min(clock.getDelta(), 0.1);
+    elapsed += dt;
+
+    // ---------- ходьба ----------
+    let fwd = 0, strafe = 0;
+    if (!cardOpen) {
+      if (keys.fwd) fwd += 1;
+      if (keys.back) fwd -= 1;
+      if (keys.right) strafe += 1;
+      if (keys.left) strafe -= 1;
+    }
+    const ilen = Math.hypot(fwd, strafe);
+    if (ilen > 0) { fwd /= ilen; strafe /= ilen; }
+    const spdMax = keys.run ? RUN : WALK;
+    const sy = Math.sin(yaw), cy = Math.cos(yaw);
+    const wantVX = (-sy * fwd + cy * strafe) * spdMax;
+    const wantVZ = (-cy * fwd - sy * strafe) * spdMax;
+    const acc = 1 - Math.exp(-dt * (ilen > 0 ? ACCEL : ACCEL * 1.7));
+    vx += (wantVX - vx) * acc;
+    vz += (wantVZ - vz) * acc;
+    if (Math.abs(vx) < 0.02) vx = 0;
+    if (Math.abs(vz) < 0.02) vz = 0;
+
+    const oldX = px, oldZ = pz;
+    if (walkable(px + vx * dt, pz)) px += vx * dt; else vx = 0;
+    if (walkable(px, pz + vz * dt)) pz += vz * dt; else vz = 0;
+    const moved = Math.hypot(px - oldX, pz - oldZ);
+    bobDist += moved;
+
+    const spd = moved / Math.max(dt, 1e-4);
+    const walkBlend = Math.min(1, spd / 1.6);
+    const phase = (bobDist / STEP) * Math.PI;
+    const bobY = Math.sin(phase) * 0.024 * walkBlend;
+    const bobX = Math.cos(phase * 0.5) * 0.013 * walkBlend;
+    const roll = Math.cos(phase * 0.5) * 0.005 * walkBlend;
+
+    camera.position.set(px + bobX, EYE + bobY, pz);
+    camera.rotation.set(pitch, yaw, roll);
+
+    // шаги
+    const k = Math.floor(bobDist / STEP + 0.0001);
+    if (k !== lastStepIdx) {
+      if (moved > 0.0005 && elapsed - lastStepAt > 0.20) {
+        Snd.step();
+        lastStepAt = elapsed;
+      }
+      lastStepIdx = k;
+    }
+
+    // ---------- двери: раздвигаются при подходе, закрываются с задержкой ----------
+    for (let i = 0; i < doors.length; i++) {
+      const d = doors[i];
+      // расстояние до проёма по прямой (не по каждой оси отдельно),
+      // чтобы дверь не хлопала, когда проходишь мимо
+      const dx = Math.max(0, Math.abs(px) - d.w / 2);
+      const dz = Math.max(0, Math.abs(pz - d.z) - 0.9);
+      const dist = Math.hypot(dx, dz);
+      const near = dist < 3.5;
+      if (near) {
+        d.hold = 1.0;
+        if (d.target !== 1) { d.target = 1; Snd.door(d.h > 3.1); }
+      } else if (d.hold > 0) {
+        d.hold -= dt;
+        if (d.hold <= 0) { d.hold = 0; d.target = 0; Snd.shut(d.h > 3.1); }
+      }
+      // не даём закрыться, если игрок стоит в проёме
+      if (Math.abs(pz - d.z) < 1.4 && Math.abs(px) < d.w / 2 + 0.5) d.target = 1;
+      const rate = d.target === 1 ? 5.5 : 5.5;
+      d.open += (d.target - d.open) * (1 - Math.exp(-dt * rate));
+      if (d.target === 1 && d.open > 0.998) d.open = 1;
+      if (d.target === 0 && d.open < 0.002) d.open = 0;
+      for (let j = 0; j < d.leaves.length; j++) {
+        const lf = d.leaves[j];
+        lf.group.position.x = lf.side * lf.travel * d.open;
+        // когда створка полностью ушла в стену — не рисуем её вовсе:
+        // никаких выглядывающих кромок и просветов на стыке плоскостей
+        if (!window.__forceLeaves) lf.group.visible = d.open < 0.965;
+      }
+    }
+
+    // ---------- экспонаты: наведение ----------
+    const hover = cardOpen ? null : pickExhibit();
+    if (hover) {
+      if (hover !== hovered) hoverT = 0;
+      hoverT += dt;
+      hovered = hover;
+      hoverGlow.visible = true;
+      hoverGlow.position.set(hover.x, hover.y, hover.z);
+      hoverGlow.quaternion.copy(camera.quaternion);
+      hoverGlow.material.opacity = 0.10 + 0.05 * Math.sin(elapsed * 3.4);
+      hoverGlow.scale.setScalar(0.9 + 0.08 * Math.sin(elapsed * 2.1));
+    } else {
+      hovered = null;
+      hoverGlow.visible = false;
+    }
+    if (cardOpen && activeEx) {
+      if (Math.hypot(px - activeEx.x, pz - activeEx.z) > 5.0) closeCard();
+    }
+
+    // ---------- анимация экспонатов ----------
+    for (let i = 0; i < animated.crystals.length; i++) {
+      const c = animated.crystals[i];
+      if (c.group) {
+        c.group.rotation.y = elapsed * 0.22;
+        if (c.halo) {
+          c.group.getWorldQuaternion(_q1);
+          _q2.copy(_q1).invert().multiply(camera.quaternion);
+          c.halo.quaternion.copy(_q2);
+          c.halo.material.opacity = 0.42 + Math.sin(elapsed * 1.8) * 0.12;
+        }
+      } else if (c.mesh) {
+        c.mesh.rotation.x += dt * c.sp * 0.6;
+        c.mesh.rotation.y += dt * c.sp;
+      }
+    }
+    for (let i = 0; i < animated.rings.length; i++) {
+      const r = animated.rings[i];
+      r.group.rotation.y = elapsed * 0.16;
+      r.meshB.rotation.z = 0.35 + Math.sin(elapsed * 0.5) * 0.22;
+    }
+    for (let i = 0; i < animated.beacons.length; i++) {
+      const b = animated.beacons[i];
+      const f = 0.55 + 0.45 * Math.pow(Math.max(0, Math.sin(elapsed * 2.2)), 3);
+      b.mat.color.setRGB(0.85 * f, 0.28 * f, 0.16 * f);
+    }
+    for (let i = 0; i < animated.rays.length; i++) {
+      const ray = animated.rays[i];
+      ray.material.opacity = 0.45 + 0.20 * Math.sin(elapsed * 1.6 + i);
+      ray.quaternion.copy(camera.quaternion);
+    }
+
+    // мигающая лампа в галерее
+    for (let i = 0; i < level.flickerMats.length; i++) {
+      const mat = level.flickerMats[i];
+      const n = Math.sin(elapsed * 31.0) * Math.sin(elapsed * 7.3) + Math.sin(elapsed * 2.1) * 0.4;
+      let v = 1.0;
+      if (n < -0.55 && (Math.sin(elapsed * 91.0) > 0.2)) v = 0.12;
+      else if (n < -0.25) v = 0.55 + Math.random() * 0.2;
+      mat.color.setScalar(v);
+    }
+    if (level.flickerMats.length) {
+      // свет лампы запечён — мигает только сама панель, этого достаточно
+    }
+
+    // редкий дальний лязг
+    if (elapsed > nextClank) {
+      Snd.clank();
+      nextClank = elapsed + 16 + Math.random() * 20;
+    }
+
+    updateZone();
+
+    if (fade > 0) {
+      fade -= dt * 0.9;
+      if (fade < 0) fade = 0;
+    }
+
+    // пылинки медленно плавают
+    if (dust) {
+      const arr = dust.pts.geometry.attributes.position.array;
+      const bs = dust.base, ph = dust.phase;
+      for (let i = 0; i < dust.count; i++) {
+        const p = ph[i];
+        const i3 = i * 3;
+        arr[i3] = bs[i3] + Math.sin(elapsed * 0.17 + p) * 0.14;
+        arr[i3 + 1] = bs[i3 + 1] + Math.sin(elapsed * 0.23 + p * 1.7) * 0.20;
+        arr[i3 + 2] = bs[i3 + 2] + Math.cos(elapsed * 0.13 + p) * 0.14;
+      }
+      dust.pts.geometry.attributes.position.needsUpdate = true;
+    }
+
+    postMat.uniforms.uTime.value = elapsed;
+    postMat.uniforms.uFade.value = fade;
+
+    drawHud();
+
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(postScene, postCam);
+  }
+
+  /* ------------------------- отладка ------------------------- */
+  window.__dbg = function () {
+    return {
+      x: +px.toFixed(3), z: +pz.toFixed(3),
+      yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3),
+      hall: zoneTag,
+      hovered: hovered ? hovered.title : null,
+      card: cardOpen ? (activeEx ? activeEx.title : true) : false,
+      doors: doors.map(function (d) { return { z: d.z, open: +d.open.toFixed(2) }; }),
+      exhibits: exhibits.length,
+      errs: window.__errs.length
+    };
+  };
+  window.__look = function (deg, pdeg) {
+    yaw = wrapAngle(deg * Math.PI / 180);
+    if (pdeg !== undefined) pitch = Math.max(-1.15, Math.min(1.15, pdeg * Math.PI / 180));
+  };
+  window.__go = function (x, z, deg) {
+    px = x; pz = z; vx = 0; vz = 0;
+    if (deg !== undefined) yaw = wrapAngle(deg * Math.PI / 180);
+  };
+  window.__exhibits = function () {
+    return exhibits.map(function (e) {
+      return { tag: e.tag, title: e.title, x: e.x, y: e.y, z: e.z };
+    });
+  };
+  window.__stats = function () {
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    const buf = new Uint8Array(W * H * 4);
+    renderer.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+    let sum = 0, nz = 0, max = 0;
+    const hist = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < buf.length; i += 4) {
+      const l = (buf[i] * 0.299 + buf[i + 1] * 0.587 + buf[i + 2] * 0.114) / 255;
+      sum += l; if (l > 0.02) nz++; if (l > max) max = l;
+      hist[Math.min(7, Math.floor(l * 8))]++;
+    }
+    const n = W * H;
+    let csum = 0;
+    for (let y = H / 2 - 2; y <= H / 2 + 2; y++) {
+      for (let x = W / 2 - 2; x <= W / 2 + 2; x++) {
+        const i = ((y | 0) * W + (x | 0)) * 4;
+        csum += (buf[i] * 0.299 + buf[i + 1] * 0.587 + buf[i + 2] * 0.114) / 255;
+      }
+    }
+    return {
+      mean: +(sum / n).toFixed(4),
+      center: +(csum / 25).toFixed(4),
+      lit: +(nz / n).toFixed(3),
+      max: +max.toFixed(3),
+      hist: hist.map(function (v) { return +(v / n).toFixed(3); })
+    };
+  };
+  window.__openNear = function () {
+    const ex = pickExhibit();
+    if (!ex) return null;
+    openCard(ex);
+    return ex.title;
+  };
+  window.__hoverTest = function () {
+    const ex = pickExhibit();
+    return ex ? ex.title : null;
+  };
+  window.__ray = function (far) {
+    camera.position.set(px, EYE, pz);
+    camera.rotation.set(pitch, yaw, 0);
+    camera.updateMatrixWorld();
+    const rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2(0, 0), camera);
+    rc.far = far || 40;
+    return rc.intersectObjects(scene.children, true).slice(0, 8).map(function (h) {
+      const m = h.object.material;
+      return {
+        d: +h.distance.toFixed(2),
+        mat: m ? m.name : null,
+        type: h.object.type,
+        tr: !!(m && m.transparent),
+        p: [+h.object.position.x.toFixed(1), +h.object.position.y.toFixed(1), +h.object.position.z.toFixed(1)]
+      };
+    });
+  };
+  window.__closeCard = closeCard;
+  window.__click = function () { useAtCrosshair(); };
+  window.__ready = true;
+
+  frame();
+})();
