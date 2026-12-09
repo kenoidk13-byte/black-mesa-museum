@@ -19,13 +19,14 @@ python3 -m http.server 8123
 Настоящие модели грузятся из `assets/models/headcrab.glb`,
 `assets/models/crowbar.glb`, `assets/models/barnacle.glb`,
 `assets/models/freeman.glb`, `assets/models/zombie.glb`,
-`assets/models/nihilanth.glb`, `assets/models/vortigaunt.glb` и
-`assets/models/tentacle.glb`; при открытии
+`assets/models/nihilanth.glb`, `assets/models/vortigaunt.glb`,
+`assets/models/tentacle.glb` и `assets/models/xen-crystal.glb`; при открытии
 по `file://`, где браузер не отдаёт бинарные файлы, те же GLB подключаются
 из data-URL (`src/headcrab_data.js`, `src/crowbar_data.js`,
 `src/barnacle_data.js`, `src/freeman_data.js`, `src/zombie_data.js`,
 `src/nihilanth_data.js`, `src/vortigaunt_data.js`, `src/tentacle_data.js`,
-генерируются одноимёнными скриптами в `tools/`). Запасные модели
+`src/xen_crystal_data.js`, генерируются одноимёнными скриптами в `tools/`).
+Запасные модели
 из примитивов остаются только на случай, если GLB вообще не загрузился.
 
 ## Управление
@@ -58,16 +59,16 @@ python3 -m http.server 8123
 2. **Галерея I «Галерея кристалла»** — 6 настоящих портретов из общественного
    достояния, по одному человеку на полотно, как в галерее героев: Ньютон,
    Эйнштейн, Мария Кюри, Максвелл, Планк и Тесла. В центре — Кристалл
-   Ксена: один высокий гранёный шпиль с двумя сростками у основания, без
-   свиты из осколков, колец и эмиттеров. Свет считается от зала и
-   прожектора сбоку-сверху: грани, обращённые к свету, светлые, теневые
-   уходят в тёмную глубину, а внутри каждой грани идут три-четыре
-   продольные полосы — линии роста настоящего камня. Светящихся контуров,
-   ореолов и вспышек нет: камень только медленно поворачивается, и
-   фасетки играют сами. Из латунного гнезда на плиту ложится слабое
-   зелёное пятно, как от прожектора. Подиум окружён ограждением из
-   бархатных канатов — сквозь
-   канаты не пройти.
+   Ксена: настоящая сканированная модель (`assets/models/xen-crystal.glb`,
+   сжата с 64 МБ до 2,4 МБ без потери силуэта) в латунном гнезде на
+   подиуме, без свиты из осколков, колец и эмиттеров. Камень освещён
+   собственными лампами зала — тёплым ключевым светом сбоку-сверху,
+   холодным контровым и мягкой подсветкой снизу, поэтому грани читаются
+   объёмно. Вокруг камня — слабое тёплое свечение: маленький ореол за
+   спиной и едва заметный свет изнутри минерала; вспышек и пульсации нет,
+   камень только медленно поворачивается. Из гнезда на плиту ложится
+   тёплое пятно, как от прожектора. Подиум окружён ограждением из
+   бархатных канатов — сквозь канаты не пройти.
 3. **Галерея II «Ксенобиология»** — зал вытянут, по сторонам от прохода
    стоят четыре ряда витрин. На левой линии ближе ко входу — Нихилант
    (настоящая 3D-модель в высокой камере: парит в воздухе без опоры и
@@ -189,7 +190,7 @@ python3 -m http.server 8123
 index.html          страница, DOM-оверлеи (подсказка, название зала, карточка)
 src/textures.js     текстуры окружения (стены, металл, пол, знаки) — из коридора
 src/art.js          «картины», баннер, таблички, лямбда, стекло, дерево, латунь
-assets/models/      headcrab.glb, crowbar.glb, barnacle.glb, freeman.glb, zombie.glb, nihilanth.glb, vortigaunt.glb, tentacle.glb — модели экспонатов (сжаты gltf-transform)
+assets/models/      headcrab.glb, crowbar.glb, barnacle.glb, freeman.glb, zombie.glb, nihilanth.glb, vortigaunt.glb, tentacle.glb, xen-crystal.glb — модели экспонатов (сжаты gltf-transform)
 src/headcrab_data.js  тот же GLB в data-URL для открытия по file:// (генерируется)
 src/crowbar_data.js   лом в data-URL для открытия по file:// (генерируется)
 src/barnacle_data.js  барнакл в data-URL для открытия по file:// (генерируется)
@@ -198,6 +199,7 @@ src/zombie_data.js    зомби в data-URL для file:// (генерируе�
 src/nihilanth_data.js Нихилант в data-URL для file:// (генерируется)
 src/vortigaunt_data.js вортигонт в data-URL для file:// (генерируется)
 src/tentacle_data.js   тентакл в data-URL для file:// (генерируется)
+src/xen_crystal_data.js  кристалл в data-URL для file:// (генерируется)
 src/portraits.js    портреты героев (data-URL, собраны tools/make_portraits.py)
 src/galleryart.js   полотна Галереи I (data-URL, собраны tools/make_gallery_art.py)
 src/reception_tv_data.js  ролик для кинескопа в вестибюле в data-URL для file:// (генерируется)
@@ -218,6 +220,7 @@ tools/make_zombie_data.py    зомби: GLB → data-URL src/zombie_data.js
 tools/make_nihilanth_data.py Нихилант: GLB → data-URL src/nihilanth_data.js
 tools/make_vortigaunt_data.py вортигонт: GLB → data-URL src/vortigaunt_data.js
 tools/make_tentacle_data.py   тентакл: GLB → data-URL src/tentacle_data.js
+tools/make_xen_crystal_data.py кристалл: GLB → data-URL src/xen_crystal_data.js
 tools/make_reception_tv.py    ролик кинескопа: MP4 → data-URL src/reception_tv_data.js
 tools/preview.py    текстовый предпросмотр скриншота (ASCII + цветовая сетка)
 tools/eval.mjs      выполнить JS в запущенной headless-странице

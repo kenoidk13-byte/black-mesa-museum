@@ -1691,10 +1691,13 @@
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     return g;
   }
-  /* кристалл на подиуме: латунное гнездо, камень и пятно света от прожектора */
+  /* кристалл на подиуме: латунное гнездо, настоящий камень (GLB) и мягкое
+     тепло вокруг него. Камень — скан с текстурами, поэтому он освещается
+     собственными лампами (остальной музей запечён и ламп не замечает).
+     Если модель не загрузилась, в гнезде остаётся прежний процедурный
+     шпиль: экран никогда не пустует. */
   function buildCrystal(x, y, z) {
     const top = y - 0.52;            // верхняя плита подиума (мировые координаты)
-    const base = -0.52;              // она же в координатах группы камня
     const gemMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
 
     /* ---- гнездо: тёмная оправа с латунным ободом, из неё растёт камень ---- */
@@ -1702,9 +1705,9 @@
     addCyl(0.434, 0.434, 0.012, 28, x, top + 0.032, z, M.brass);
     addCyl(0.292, 0.360, 0.052, 28, x, top + 0.060, z, M.metal);
 
-    /* ---- пятно света на плите: как от прожектора сверху, без магии ---- */
+    /* ---- пятно света на плите: тёплое, под цвет камня ---- */
     const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshBasicMaterial({
-      map: TEX.glow, color: 0x3fbfa8, transparent: true, opacity: 0.13,
+      map: TEX.glow, color: 0xb07c2e, transparent: true, opacity: 0.12,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     }));
     pool.rotation.x = -Math.PI / 2;
@@ -1712,24 +1715,127 @@
     pool.raycast = function () {};
     group.add(pool);
 
-    /* ---- сам камень: один высокий шпиль и два сростка у основания ---- */
+    /* ---- корень камня стоит на плите, внутри него вращается сам камень ---- */
+    const root = new THREE.Group();
+    root.name = 'xen-crystal-root';
+    root.position.set(x, top, z);
+    group.add(root);
+
     const grp = new THREE.Group();
     grp.name = 'xen-crystal';
-    grp.position.set(x, y, z);
+    root.add(grp);
 
+    /* ---- запасной процедурный камень (виден, пока модель не пришла) ---- */
+    const fallback = new THREE.Group();
     function shard(rad, hgt, sides, seed, px, py, pz, rx, rz) {
       const m = new THREE.Mesh(crystalGeometry(rad, hgt, sides, seed), gemMat);
       m.position.set(px, py, pz);
       m.rotation.set(rx || 0, 0, rz || 0);
       m.raycast = function () {};
       m.frustumCulled = false;
-      grp.add(m);
+      fallback.add(m);
       return m;
     }
-    shard(0.250, 1.46, 7, 7, 0, base, 0, 0.030, 0.018);                 // главный шпиль
-    shard(0.098, 0.46, 5, 11, 0.196, base - 0.014, 0.062, 0.10, -0.30); // сростки
-    shard(0.074, 0.34, 5, 14, -0.190, base - 0.014, -0.086, -0.14, 0.32);
-    group.add(grp);
+    shard(0.250, 1.46, 7, 7, 0, 0, 0, 0.030, 0.018);                 // главный шпиль
+    shard(0.098, 0.46, 5, 11, 0.196, -0.014, 0.062, 0.10, -0.30);    // сростки
+    shard(0.074, 0.34, 5, 14, -0.190, -0.014, -0.086, -0.14, 0.32);
+    grp.add(fallback);
+
+    /* ---- лампы для сканированного камня: тёплый ключевой, холодный
+       контровой, мягкая подсветка снизу и общий заполняющий свет ---- */
+    const key = new THREE.PointLight(0xffeedd, 1.05, 3.4, 2);
+    key.position.set(0.58, 0.98, 0.78);
+    const rim = new THREE.PointLight(0x9cc3e8, 0.50, 3.2, 2);
+    rim.position.set(-0.66, 0.86, -0.72);
+    const fill = new THREE.PointLight(0xffd9b0, 0.32, 2.6, 2);
+    fill.position.set(0.10, 0.32, 0.92);
+    const topL = new THREE.PointLight(0xfff0d8, 0.55, 2.2, 2);
+    topL.position.set(0, 1.95, 0.16);
+    const amb = new THREE.AmbientLight(0x4a4034, 0.30);
+    [key, rim, fill, topL, amb].forEach(function (l) { root.add(l); });
+
+    /* ---- небольшое свечение: тёплый ореол за камнем и слабый свет
+       изнутри самого минерала (без вспышек и пульсации) ---- */
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: TEX.glow, color: 0xffb45c, transparent: true, opacity: 0.17,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    halo.scale.set(1.02, 1.50, 1);
+    halo.position.set(0, 0.58, -0.24);
+    root.add(halo);
+
+    window.__crystal = 'loading';
+    function applyModel(gltf) {
+      const model = gltf.scene;
+      model.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.raycast = function () {};        // наведение идёт по прокси подиума
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) {
+          // metallic=1 без карты окружения уводит скан в чёрное, а
+          // sRGB-декодирование делает его светлее остального музея
+          m.metalness = 0.0;
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 8; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 8; }
+          if (m.metalnessMap) m.metalnessMap = null;
+          m.emissive = new THREE.Color(0x1a0c03);
+          m.emissiveIntensity = 0.8;
+          m.needsUpdate = true;
+        });
+      });
+      model.updateMatrixWorld(true);
+      // подгоняем по высоте: камень должен читаться, но не упираться в потолок
+      let box = new THREE.Box3().setFromObject(model);
+      const h = box.getSize(new THREE.Vector3()).y || 1;
+      model.scale.setScalar(1.24 / h);
+      model.updateMatrixWorld(true);
+      box = new THREE.Box3().setFromObject(model);
+      model.position.set(
+        -(box.min.x + box.max.x) / 2,
+        -box.min.y,
+        -(box.min.z + box.max.z) / 2
+      );
+      grp.remove(fallback);
+      grp.add(model);
+      window.__crystal = 'ok';
+    }
+
+    // По file:// браузер не отдаёт .glb — там модель берётся из data-URL
+    // (src/xen_crystal_data.js, генерируется tools/make_xen_crystal_data.py).
+    function loadInline() {
+      try {
+        const bin = atob(window.XEN_CRYSTAL_GLB);
+        const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+          window.__crystal = 'failed';
+        });
+      } catch (e) {
+        window.__crystal = 'failed';
+        if (window.console) console.warn('crystal data:', e);
+      }
+    }
+    function loadFile() {
+      if (window.XEN_CRYSTAL_GLB) { loadInline(); return; }
+      const tag = document.createElement('script');
+      tag.src = 'src/xen_crystal_data.js';
+      tag.onload = loadInline;
+      tag.onerror = function () { window.__crystal = 'failed'; };
+      document.head.appendChild(tag);
+    }
+
+    if (!THREE.GLTFLoader) {
+      window.__crystal = 'no-loader';
+      animated.crystals.push({ group: grp });
+      return grp;
+    }
+    if (location.protocol === 'file:') { loadFile(); }
+    else {
+      new THREE.GLTFLoader().load('assets/models/xen-crystal.glb', applyModel, undefined, function () {
+        loadFile();
+      });
+    }
 
     animated.crystals.push({ group: grp });
     return grp;
