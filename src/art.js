@@ -378,9 +378,9 @@
     }, { levels: 8, linear: true, aniso: 8 });
   }
   // Все шильды залов — один в один: та же рамка, тот же размер букв, тот же
-  // холодный голубой акцент. Отличается только надпись: она называет зал,
-  // к которому ведёт дверь.
-  const ZONE_ACCENT = '#8fb7d6';
+  // золотистый акцент (как у латуни и баннера в вестибюле). Отличается только
+  // надпись: она называет зал, к которому ведёт дверь.
+  const ZONE_ACCENT = '#c8a24a';
   TEX.zoneEntry = zonePlate('ENTRANCE HALL', 'ВЕСТИБЮЛЬ', ZONE_ACCENT);
   TEX.zoneGallery = zonePlate('GALLERY I', 'ЛИКИ ФИЗИКИ', ZONE_ACCENT);
   TEX.zoneBio = zonePlate('GALLERY II', 'КСЕНОБИОЛОГИЯ', ZONE_ACCENT);
