@@ -283,7 +283,7 @@
     g.font = 'bold 7px "Courier New", monospace';
     g.fillStyle = 'rgba(201,189,146,0.6)';
     g.fillText('ЭКСПОЗИЦИЯ', 36, 250);
-    const names = ['ВЕСТИБЮЛЬ · ВХОД', 'ГАЛЕРЕЯ I · ФИЗИКА', 'КСЕНОБИОЛОГИЯ',
+    const names = ['ВЕСТИБЮЛЬ · ВХОД', 'ГАЛЕРЕЯ I · КРИСТАЛЛ', 'КСЕНОБИОЛОГИЯ',
                    'ЗАЛ РЕЗОНАНСА', 'ГАЛЕРЕЯ ГЕРОЕВ'];
     for (let i = 0; i < names.length; i++) {
       const y = 266 + i * 13;
@@ -382,7 +382,7 @@
   // надпись: она называет зал, к которому ведёт дверь.
   const ZONE_ACCENT = '#c8a24a';
   TEX.zoneEntry = zonePlate('ENTRANCE HALL', 'ВЕСТИБЮЛЬ', ZONE_ACCENT);
-  TEX.zoneGallery = zonePlate('GALLERY I', 'ЛИКИ ФИЗИКИ', ZONE_ACCENT);
+  TEX.zoneGallery = zonePlate('CRYSTAL GALLERY', 'ГАЛЕРЕЯ КРИСТАЛЛА', ZONE_ACCENT);
   TEX.zoneBio = zonePlate('GALLERY II', 'КСЕНОБИОЛОГИЯ', ZONE_ACCENT);
   TEX.zoneRes = zonePlate('RESONANCE CHAMBER', 'ЗАЛ РЕЗОНАНСА', ZONE_ACCENT);
   TEX.zoneHeroes = zonePlate('HALL OF HEROES', 'ГАЛЕРЕЯ ГЕРОЕВ', ZONE_ACCENT);

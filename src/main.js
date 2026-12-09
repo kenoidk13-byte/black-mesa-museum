@@ -531,7 +531,7 @@
   /* ------------------------- залы по z ------------------------- */
   const ZONES = [
     { min: 0, tag: 'ВЕСТИБЮЛЬ', sub: 'BLACK MESA · SECTOR C ARCHIVE' },
-    { min: -16, tag: 'ЛИКИ ФИЗИКИ', sub: 'ГАЛЕРЕЯ I' },
+    { min: -16, tag: 'ГАЛЕРЕЯ КРИСТАЛЛА', sub: 'GALLERY I · КРИСТАЛЛ КСЕНА' },
     { min: -31, tag: 'КСЕНОБИОЛОГИЯ', sub: 'ГАЛЕРЕЯ II' },
     { min: -44, tag: 'ЗАЛ РЕЗОНАНСА', sub: 'КРИТИЧЕСКАЯ ЗОНА · C-33' },
     { min: -Infinity, tag: 'ГАЛЕРЕЯ ГЕРОЕВ', sub: 'HALL OF HEROES · BLACK MESA' }
