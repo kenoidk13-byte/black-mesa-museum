@@ -223,6 +223,15 @@
   TEX.zoneRes = zonePlate('RESONANCE CHAMBER', 'ЗАЛ РЕЗОНАНСА', '#c2794a');
   TEX.zoneHeroes = zonePlate('HALL OF HEROES', 'ГЕРОИ BLACK MESA', '#8fb7d6');
 
+  TEX.backDoorSign = mk(256, 72, function (g, w, h) {
+    g.fillStyle = '#1d1f1a'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#2a2d24'; g.fillRect(3, 3, w - 6, h - 6);
+    g.strokeStyle = '#b04a32'; g.lineWidth = 2; g.strokeRect(5, 5, w - 10, h - 10);
+    drawText(g, 'ВХОД ЗАКРЫТ', w / 2, 28, 22, '#d7c9a8', 2);
+    drawText(g, 'СЛУЖЕБНЫЙ ВЫХОД', w / 2, 52, 10, '#8f8c72', 2);
+    specks(g, w, h, 220, '12,13,10', 0.25, 2);
+  }, { levels: 8 });
+
   /* ================================================================
      КАРТИНЫ
      ================================================================ */
@@ -535,6 +544,22 @@
   Object.keys(HERO_TEX).forEach(function (texName) {
     const key = HERO_TEX[texName];
     const src = (window.HERO_IMG || {})[key];
+    if (!src) return;
+    const t = new THREE.TextureLoader().load(src);
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestMipmapLinearFilter;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.anisotropy = 1;
+    TEX[texName] = t;
+  });
+
+  /* ---------- полотна Галереи I ---------- */
+  /* Настоящие произведения искусства из общественного достояния
+     (У. Тёрнер, Дж. Мартин, Дж. Райт, Э. Геккель, Леонардо, Я. Вермер,
+     Ю. Сустерманс), скачанные с Wikimedia Commons и приведённые к палитре
+     музея скриптом tools/make_gallery_art.py. Тоже data-URL. */
+  Object.keys(window.GALLERY_ART || {}).forEach(function (texName) {
+    const src = window.GALLERY_ART[texName];
     if (!src) return;
     const t = new THREE.TextureLoader().load(src);
     t.magFilter = THREE.NearestFilter;

@@ -58,6 +58,8 @@ async function main() {
   const shots = [
     { name: '01_vestibule', go: [0, 9.2, 0] },
     { name: '02_vestibule_desk', go: [3.0, 9.6, -34] },
+    { name: '01b_vestibule_back', go: [0, 8.6, 180] },
+    { name: '01c_vestibule_back_close', go: [0, 10.2, 180] },
     { name: '03_door1_closed', go: [0, 6.5, 0], wait: 300 },
     { name: '03b_door1_open', go: [0, 2.5, 0], wait: 1400 },
     { name: '03c_door1_open_side', go: [3.1, 2.3, 142], wait: 1400 },

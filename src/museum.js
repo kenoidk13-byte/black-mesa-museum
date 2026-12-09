@@ -405,26 +405,26 @@
     return new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, fog: true });
   }
   const ART = [
-    { tex: 'paintTest',     title: 'Испытательная камера C-33', tag: 'ПОЛОТНО I' },
-    { tex: 'paintXen',      title: 'Небо Ксена',                tag: 'ПОЛОТНО II' },
-    { tex: 'paintCascade',  title: 'Резонансный каскад',        tag: 'ПОЛОТНО III' },
-    { tex: 'paintSpecimen', title: 'Образец 07 · таблица',      tag: 'ПОЛОТНО IV' },
-    { tex: 'paintBlueprint',title: 'Антимасс-спектрометр',      tag: 'ЧЕРТЁЖ' },
-    { tex: 'paintLambda',   title: 'Лямбда',                    tag: 'ПЛАКАТ' },
-    { tex: 'paintPortrait', title: 'Портрет сотрудника',        tag: 'ПОЛОТНО V' }
+    { tex: 'paintTest',     title: 'Философ у оррерия',        tag: 'ДЖ. РАЙТ · 1766' },
+    { tex: 'paintXen',      title: 'Извержение Везувия',       tag: 'У. ТЁРНЕР · 1817' },
+    { tex: 'paintCascade',  title: 'Великий день гнева',       tag: 'ДЖ. МАРТИН · 1851' },
+    { tex: 'paintSpecimen', title: 'Дискомедузы',              tag: 'Э. ГЕККЕЛЬ · 1904' },
+    { tex: 'paintBlueprint',title: 'Лист 153r · механизмы',    tag: 'ЛЕОНАРДО · КОДЕКС' },
+    { tex: 'paintLambda',   title: 'Астроном',                 tag: 'Я. ВЕРМЕР · 1668' },
+    { tex: 'paintPortrait', title: 'Галилео Галилей',          tag: 'Ю. СУСТЕРМАНС · 1636' }
   ];
   const ART_TEXT = [
-    'Масло, 1968. Камера, в которой провели первый запуск антимасс-спектрометра. Художник писал по памяти: свидетелей не осталось.',
-    'Этюд по материалам экспедиции. Оранжевое свечение у горизонта — не закат, а плотный слой спор. Холст держится на решётке: краска продолжает сохнуть.',
-    'Абстракция. Изображён момент рассогласования, длившийся 0,7 секунды. Светлое ядро — не свет, а след излучения на сетчатке наблюдателя.',
-    'Ботаническая таблица. Существо зафиксировано на сетке, приманочные клешни помечены как CLAW. Подпись «SPECIMEN 07» нанесена до инцидента.',
-    'Чертёж установки, версия 03. Кольца ускорителя показаны в разрезе, масштаб указан в лямбдах. Правый нижний штамп «APPROVED» проставлен без фамилии.',
-    'Плакат отдела кадров, печать 1996 года. На стене камеры C-33 он висел до последнего запуска — и остался единственным целым предметом в помещении.',
-    'Портрет неизвестного сотрудника: имя на табличке закрашено. По инвентарной книге — первый дежурный спектрометра, по легенде — единственный, кто вышел.'
+    'Джозеф Райт из Дерби, «Философ, читающий лекцию об оррерии» (1766). Настоящее полотно эпохи Просвещения: лампа в центре заменяет Солнце. Общественное достояние.',
+    'Дж. М. У. Тёрнер, «Извержение Везувия» (1817). Оранжевое небо и дым над заливом — та самая палитра, которой в Black Mesa описывали закат на Ксене. Общественное достояние.',
+    'Джон Мартин, «Великий день Его гнева» (1851). Апокалиптический пейзаж: скалы и города, рушащиеся в огонь. Общественное достояние.',
+    'Эрнст Геккель, таблица «Discomedusae» из «Kunstformen der Natur» (1904). Научная иллюстрация, ставшая искусством. Общественное достояние.',
+    'Леонардо да Винчи, лист 153r Атлантического кодекса. Механизмы, передачи и зарисовки на полях рукописи. Общественное достояние.',
+    'Ян Вермер, «Астроном» (1668). Учёный у глобуса и небесных таблиц — самый тихий портрет исследователя в истории живописи. Общественное достояние.',
+    'Юстус Сустерманс, «Портрет Галилео Галилея» (1636). Астроном с телескопом в руке; оригинал хранится в Уффици. Общественное достояние.'
   ];
 
   function hangOnX(x, z, y, w, h, tex, facing, title, tag, body, bright) {
-    const photo = tex.indexOf('portrait') === 0;
+    const photo = tex.indexOf('portrait') === 0 || !!(window.GALLERY_ART || {})[tex];
     const mul = bright || (photo ? 1.28 : 2.15);
     const m = new THREE.MeshBasicMaterial({ map: TEX[tex], vertexColors: true, fog: true, color: new THREE.Color(mul, mul * 0.99, mul * 0.96) });
     m.name = 'art_' + tex;
@@ -464,7 +464,7 @@
     addExhibit(proxy, x + facing * 0.34, y, z, tag, title, body);
   }
   function hangOnZ(z, x, y, w, h, tex, facing, title, tag, body, bright) {
-    const photo = tex.indexOf('portrait') === 0;
+    const photo = tex.indexOf('portrait') === 0 || !!(window.GALLERY_ART || {})[tex];
     const mul = bright || (photo ? 1.28 : 2.15);
     const m = new THREE.MeshBasicMaterial({ map: TEX[tex], vertexColors: true, fog: true, color: new THREE.Color(mul, mul * 0.99, mul * 0.96) });
     m.name = 'art_' + tex;
@@ -496,11 +496,11 @@
     group.add(proxy);
     addExhibit(proxy, x, y, z + facing * 0.34, tag, title, body);
   }
-  function paintOnX(x, z, y, w, h, tex, facing, artIndex) {
-    hangOnX(x, z, y, w, h, tex, facing, ART[artIndex].title, ART[artIndex].tag, ART_TEXT[artIndex]);
+  function paintOnX(x, z, y, w, h, tex, facing, artIndex, bright) {
+    hangOnX(x, z, y, w, h, tex, facing, ART[artIndex].title, ART[artIndex].tag, ART_TEXT[artIndex], bright);
   }
-  function paintOnZ(z, x, y, w, h, tex, facing, artIndex) {
-    hangOnZ(z, x, y, w, h, tex, facing, ART[artIndex].title, ART[artIndex].tag, ART_TEXT[artIndex]);
+  function paintOnZ(z, x, y, w, h, tex, facing, artIndex, bright) {
+    hangOnZ(z, x, y, w, h, tex, facing, ART[artIndex].title, ART[artIndex].tag, ART_TEXT[artIndex], bright);
   }
 
   /* ---------------- экспонаты ---------------- */
@@ -840,22 +840,67 @@
 
   /* ---------------- картины по стенам ---------------- */
   function galleryPaintings() {
-    const y = 1.98, w = 1.30, h = 1.00;
+    const y = 1.98;
     const left = [-3.8, -8.0, -12.2];
     const right = [-3.8, -8.0, -12.2];
     // левая стена: смотрит в +X
-    paintOnX(HALLS.art.x0, left[0], y, w, h, 'paintXen', 1, 1);
-    paintOnX(HALLS.art.x0, left[1], y, w, h, 'paintLambda', 1, 5);
-    paintOnX(HALLS.art.x0, left[2], y, w, h, 'paintPortrait', 1, 6);
+    // рамки по пропорциям самих полотен — как в настоящей развеске
+    paintOnX(HALLS.art.x0, left[0], y, 1.26, 0.91, 'paintXen', 1, 1, 1.26);
+    paintOnX(HALLS.art.x0, left[1], y, 1.00, 1.14, 'paintLambda', 1, 5, 1.30);
+    paintOnX(HALLS.art.x0, left[2], y, 0.96, 1.22, 'paintPortrait', 1, 6, 1.28);
     // правая стена: смотрит в -X
-    paintOnX(HALLS.art.x1, right[0], y, w, h, 'paintTest', -1, 0);
-    paintOnX(HALLS.art.x1, right[1], y, w, h, 'paintCascade', -1, 2);
-    paintOnX(HALLS.art.x1, right[2], y, w, h, 'paintSpecimen', -1, 3);
+    paintOnX(HALLS.art.x1, right[0], y, 1.24, 0.92, 'paintTest', -1, 0, 1.30);
+    paintOnX(HALLS.art.x1, right[1], y, 1.30, 0.84, 'paintCascade', -1, 2, 1.26);
+    paintOnX(HALLS.art.x1, right[2], y, 0.92, 1.32, 'paintSpecimen', -1, 3, 1.06);
     // чертёж — на торцевой стене галереи, справа от прохода
-    paintOnZ(-16.0, 4.20, 1.98, 1.10, 0.84, 'paintBlueprint', 1, 4);
+    paintOnZ(-16.0, 4.20, 1.98, 1.10, 0.79, 'paintBlueprint', 1, 4, 0.92);
   }
 
   /* ---------------- двери ---------------- */
+  function buildClosedDoor(door, frameMat) {
+    const z = door.z, w = door.w, h = door.h;
+    const frame = frameMat || M.metalDark;
+    // рама
+    addBox(0.18, h + 0.22, 0.34, -w / 2 - 0.09, (h + 0.22) / 2, z, frame);
+    addBox(0.18, h + 0.22, 0.34, w / 2 + 0.09, (h + 0.22) / 2, z, frame);
+    addBox(w + 0.36, 0.18, 0.34, 0, h + 0.09, z, frame);
+    addBox(w + 0.62, 0.26, 0.36, 0, h + 0.09, z, frame);
+    addBox(w + 0.46, 0.05, 0.40, 0, h - 0.05, z, M.metalDark);
+    // две закрытые створки (без механики, без проёма)
+    const leafW = w / 2 - 0.01;
+    [-1, 1].forEach(function (side) {
+      const g = new THREE.Group();
+      g.position.set(0, 0, z);
+      group.add(g);
+      const cx = side * leafW / 2;
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.12, h - 0.26, 0.008), M.glass);
+      pane.position.set(cx, h / 2, 0);
+      g.add(pane);
+      const fm = M.metalFlat;
+      function bar(bw, bh, bd, bx, by, bz) {
+        const mm = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), fm);
+        mm.position.set(bx, by, bz);
+        g.add(mm);
+      }
+      bar(0.06, h - 0.10, 0.010, side * 0.02, h / 2, 0);
+      bar(0.06, h - 0.10, 0.010, side * (leafW - 0.02), h / 2, 0);
+      bar(leafW, 0.06, 0.010, cx, h - 0.05, 0);
+      bar(leafW, 0.06, 0.010, cx, 0.06, 0);
+      bar(leafW + 0.04, 0.08, 0.014, cx, h + 0.11, 0);
+      bar(leafW - 0.30, 0.10, 0.008, cx, h * 0.54, 0);
+    });
+    // порог: цельная металлическая полоса — без тайловой «смазки» на стыке
+    floorQ(-w / 2 - 0.08, w / 2 + 0.08, z - 0.38, z + 0.38, 0.012, M.metalDark,
+      { su: 1, sv: 1, tileU: 0.9, tileV: 0.9 });
+    addBox(w + 0.22, 0.012, 0.055, 0, 0.012, z - 0.36, M.metal);
+    addBox(w + 0.22, 0.012, 0.055, 0, 0.012, z + 0.36, M.metal);
+    // табличка "служебный вход / вход закрыт"
+    addBox(0.62, 0.22, 0.03, 0, h * 0.56, z - 0.03, M.metalDark);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.16), matLit(TEX.backDoorSign));
+    plate.position.set(0, h * 0.56, z - 0.046);
+    plate.rotation.y = Math.PI;
+    group.add(plate);
+  }
   function buildDoor(door, frameMat) {
     const z = door.z, w = door.w, h = door.h;
     const frame = frameMat || M.metalDark;
@@ -902,9 +947,11 @@
       }
       leaves.push({ group: g, side: side, travel: travel });
     });
-    // полоса на полу
-    floorQ(-w / 2, w / 2, z - 0.34, z + 0.34, 0.008, M.hazard,
-      { su: 5, sv: 1, tileU: 0.5, tileV: 0.68 });
+    // порог: цельная металлическая полоса — без тайловой «смазки» на стыке
+    floorQ(-w / 2 - 0.08, w / 2 + 0.08, z - 0.38, z + 0.38, 0.012, M.metalDark,
+      { su: 1, sv: 1, tileU: 0.9, tileV: 0.9 });
+    addBox(w + 0.22, 0.012, 0.055, 0, 0.012, z - 0.36, M.metal);
+    addBox(w + 0.22, 0.012, 0.055, 0, 0.012, z + 0.36, M.metal);
     doors.push({
       z: z, w: w, h: h, leaves: leaves, open: 0, target: 0, hold: 0,
       tag: door.tag
@@ -991,7 +1038,13 @@
 
     /* ---------------- стены ---------------- */
     // вестибюль
-    wallZ(E.z1, E.x0, E.x1, 0, E.h, -1, M.wall, { tile: 2.0 });
+    // задняя стена (за спиной игрока): закрытые двери, откуда он пришёл
+    const Dback = { w: 3.4, h: 3.00 };
+    wallZ(E.z1 - EPS, E.x0, -Dback.w / 2, 0, E.h, -1, M.wall, { tile: 2.0 });
+    wallZ(E.z1 - EPS, Dback.w / 2, E.x1, 0, E.h, -1, M.wall, { tile: 2.0 });
+    wallZ(E.z1 - EPS, -Dback.w / 2, Dback.w / 2, Dback.h, E.h, -1, M.wall, { tile: 2.0 });
+    // закрытая створка (выход наружу, не открывается)
+    buildClosedDoor({ z: E.z1 - EPS, w: Dback.w, h: Dback.h }, M.metalDark);
     wallX(E.x0, E.z0, E.z1, 0, E.h, 1, M.wall, { tile: 2.0 });
     wallX(E.x1, E.z0, E.z1, 0, E.h, -1, M.wall, { tile: 2.0 });
     // передняя стена вестибюля (нормаль +Z) с проёмом 3.4
@@ -1053,11 +1106,6 @@
     /* ---------------- вестибюль: наполнение ---------------- */
     // коврик у входа
     floorQ(-1.15, 1.15, 9.55, 11.45, 0.006, M.mat, { su: 1, sv: 1, tileU: 2.3, tileV: 1.9 });
-    // баннер над проходом
-    wallZ(0.02, -1.8, 1.8, 3.10, 4.06, 1, M.banner, { su: 1, sv: 1, tileU: 3.6, tileV: 0.96 });
-    // таблички залов
-    decal('z', E.z0, 2.35, 3.95, 2.30, 2.56, 1, M.zoneGallery);
-    decal('z', E.z0, -3.95, -2.35, 2.30, 2.56, 1, M.zoneEntry);
     // стойка смотрителя: тумба с ящиками, столешница, приборы
     addBox(1.90, 0.98, 0.66, 4.55, 0.49, 8.10, M.metalDark);
     addBox(2.00, 0.06, 0.76, 4.55, 1.01, 8.10, M.metal);
@@ -1157,18 +1205,12 @@
       'Пять залов по прямой: вестибюль, галерея, ксенобиология, зал резонанса и галерея героев. Выход только через вестибюль. Служебные помещения на плане заштрихованы.'
     );
     bench(-4.1, 7.4, 2.2, true, 1);
-    decal('x', E.x0, 8.6, 9.8, 1.60, 2.10, 1, M.signExit);
-    decal('x', E.x1, 4.5, 5.6, 1.60, 1.88, -1, M.signDanger);
-    decal('z', E.z1, -5.2, -3.4, 1.55, 2.05, -1, M.vent);
     // урна
     addCyl(0.22, 0.26, 0.62, 8, -5.9, 0.31, 9.9, M.metalDark);
     // стопка ящиков у стены — чёрный ход
     addBox(0.72, 0.72, 0.72, 6.30, 0.36, 2.10, M.wood, 0.14);
     addBox(0.62, 0.62, 0.62, 6.36, 0.98, 2.02, M.wood, -0.08);
     colliders.push([6.3, 2.1, 0.8, 0.8]);
-    // настенные часы-табло
-    addBox(0.62, 0.30, 0.10, 0.0, 3.10, E.z1 - 0.06, M.metalDark);
-    wallZ(E.z1 - 0.115, -0.27, 0.27, 3.02, 3.18, -1, M.screen, { su: 1, sv: 1, tileU: 0.54, tileV: 0.16 });
 
     /* ---------------- галерея ---------------- */
     galleryPaintings();
