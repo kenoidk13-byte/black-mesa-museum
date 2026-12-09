@@ -341,44 +341,61 @@
         const g3 = ctx.createGain(); g3.gain.value = 0.0025;
         buzz.connect(bpf).connect(g3).connect(master); buzz.start();
 
-        // короткий щелчок кнопки для карточки экспоната (assets/audio/button3.mp3).
-        // По http сэмпл декодируется в WebAudio и идёт через общий мастер-гейн,
-        // по file:// fetch запрещён — там играем тем же файлом через <audio>.
-        this.sample = null;
-        this.sampleEl = null;
+        // короткие сэмплы из assets/audio: щелчок карточки и ход створок двери.
+        // По http они декодируются в WebAudio и идут через общий мастер-гейн,
+        // по file:// fetch запрещён — там те же файлы играются через <audio>.
+        this.samples = {};
+        this.sampleEls = {};
         const self = this;
+        const SAMPLE_FILES = [['card', 'assets/audio/button3.mp3', 0.55],
+                              ['door', 'assets/audio/doormove5.mp3', 0.50]];
         if (location.protocol === 'file:') {
-          try {
-            const el = new Audio('assets/audio/button3.mp3');
-            el.preload = 'auto';
-            el.volume = 0.55;
-            self.sampleEl = el;
-          } catch (e2) { self.sampleEl = null; }
+          SAMPLE_FILES.forEach(function (s) {
+            try {
+              const el = new Audio(s[1]);
+              el.preload = 'auto';
+              el.volume = s[2];
+              self.sampleEls[s[0]] = el;
+            } catch (e2) {}
+          });
         } else {
-          fetch('assets/audio/button3.mp3')
-            .then(function (r) { return r.arrayBuffer(); })
-            .then(function (b) { return ctx.decodeAudioData(b); })
-            .then(function (buf) { self.sample = buf; })
-            .catch(function () { self.sample = null; });
+          SAMPLE_FILES.forEach(function (s) {
+            fetch(s[1])
+              .then(function (r) { return r.arrayBuffer(); })
+              .then(function (b) { return ctx.decodeAudioData(b); })
+              .then(function (buf) { self.samples[s[0]] = buf; })
+              .catch(function () {});
+          });
         }
       } catch (e) { this.ctx = false; }
     },
-    /* звук открытия описания экспоната — только на открытие, на закрытие молчит */
-    card: function () {
+    /* проиграть сэмпл по имени; true — если звук реально пошёл */
+    playSample: function (key, vol) {
       const ctx = this.ctx;
-      if (this.sample && ctx) {
+      if (this.samples && this.samples[key] && ctx) {
         const src = ctx.createBufferSource();
-        src.buffer = this.sample;
+        src.buffer = this.samples[key];
         const g = ctx.createGain();
-        g.gain.value = 0.85;
+        g.gain.value = vol === undefined ? 0.85 : vol;
         src.connect(g).connect(this.master);
         src.start();
-        return;
+        return true;
       }
-      if (this.sampleEl && !this.muted) {
-        try { this.sampleEl.currentTime = 0; this.sampleEl.play(); return; } catch (e) {}
+      const el = this.sampleEls && this.sampleEls[key];
+      if (el && !this.muted) {
+        try { el.currentTime = 0; el.play(); return true; } catch (e) {}
       }
-      if (ctx && !this.sampleEl) this.beep();
+      return false;
+    },
+    /* звук открытия описания экспоната — только на открытие, на закрытие молчит */
+    card: function () {
+      if (this.playSample('card', 0.85)) return;
+      if (this.ctx) this.beep();
+    },
+    /* створки двери трогаются с места; без файла — прежний синтез */
+    doorOpen: function (heavy) {
+      if (this.playSample('door', 0.6)) return;
+      this.door(heavy);
     },
     step: function () {
       const ctx = this.ctx; if (!ctx) return;
@@ -824,7 +841,7 @@
       const near = dist < 2.5;
       if (near) {
         d.hold = 1.0;
-        if (d.target !== 1) { d.target = 1; Snd.door(d.h > 3.1); }
+        if (d.target !== 1) { d.target = 1; Snd.doorOpen(d.h > 3.1); }
       } else if (d.hold > 0) {
         d.hold -= dt;
         if (d.hold <= 0) { d.hold = 0; d.target = 0; Snd.shut(d.h > 3.1); }
