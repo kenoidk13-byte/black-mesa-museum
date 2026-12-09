@@ -778,11 +778,12 @@
     for (let i = 0; i < doors.length; i++) {
       const d = doors[i];
       // расстояние до проёма по прямой (не по каждой оси отдельно),
-      // чтобы дверь не хлопала, когда проходишь мимо
+      // чтобы дверь не хлопала, когда проходишь мимо.
+      // Створки трогаются не раньше чем за 2,5 м до проёма.
       const dx = Math.max(0, Math.abs(px) - d.w / 2);
-      const dz = Math.max(0, Math.abs(pz - d.z) - 0.9);
+      const dz = Math.abs(pz - d.z);
       const dist = Math.hypot(dx, dz);
-      const near = dist < 3.5;
+      const near = dist < 2.5;
       if (near) {
         d.hold = 1.0;
         if (d.target !== 1) { d.target = 1; Snd.door(d.h > 3.1); }
