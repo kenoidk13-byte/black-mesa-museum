@@ -554,18 +554,90 @@
     scuffs(g, w, h, 16, '24,24,18', 0.35);
   });
 
-  /* ---------------- монитор ---------------- */
-  TEX.screen = mk(64, 48, function (g, w, h) {
-    g.fillStyle = '#0b140d'; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(120,240,140,0.10)'; g.fillRect(0, 0, w, h);
-    // монитор — единственное место, где остаётся моноширинный: это
-    // терминал на экране, а не вывеска
-    g.fillStyle = '#8de09a'; g.font = '7px "Courier New", monospace'; g.textBaseline = 'top';
-    const lines = ['> RUN DIAG', 'SECTOR C .... OK', 'PRESSURE 101.3', 'DOOR C-17  OK', '> _'];
-    for (let i = 0; i < lines.length; i++) g.fillText(lines[i], 3, 3 + i * 8);
-    g.fillStyle = 'rgba(0,0,0,0.35)';
+  /* ---------------- мониторы: живые зелёные терминалы ---------------- */
+  // Экран — единственное место, где остаётся моноширинный шрифт: это
+  // терминал, а не вывеска. Содержимое перерисовывается ~10 раз в
+  // секунду: журнал ползёт вверх, код сеанса меняется, курсор мигает,
+  // по кинескопу идёт строка развёртки.
+  const SCR_W = 64, SCR_H = 48;
+  const screenStates = [];
+  const SCR_LOG = [
+    'DIAG OK', 'PRES 101.3', 'TEMP 21.4', 'DOOR C-17 OK', 'CORE IDLE',
+    'FLUX 0.02', 'SCAN CH-3', 'NO FAULT', 'PURGE 0.0', 'LINK C-33',
+    'AMPS 12.6', 'SECTOR C OK', 'COOLANT OK', 'FIELD 0.0', 'LOG 00-31'
+  ];
+  // детерминированный «шум»: одно и то же время даёт одну и ту же картинку,
+  // поэтому кадры не дёргаются при перерисовке
+  function scrHash(n) {
+    n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) >>> 0;
+    n ^= n >>> 12;
+    n = Math.imul(n, 0x297a2d39) >>> 0;
+    n ^= n >>> 15;
+    return (n >>> 0) / 4294967296;
+  }
+  function drawScreen(st, time) {
+    const g = st.g, w = SCR_W, h = SCR_H;
+    const step = Math.floor(time / 1.35) + st.seed * 17;
+    g.fillStyle = '#0a130c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(110,230,135,0.055)'; g.fillRect(0, 0, w, h);
+    g.font = '7px "Courier New", monospace';
+    g.textBaseline = 'top';
+    // шапка: код сеанса меняется вместе с прокруткой журнала
+    const hex = '0123456789ABCDEF';
+    const code = hex[Math.floor(scrHash(step) * 16)] + hex[Math.floor(scrHash(step + 7) * 16)];
+    g.fillStyle = '#a8f0b2';
+    g.fillText('> DIAG ' + code, 3, 2);
+    // журнал: свежая строка снизу, старые уходят вверх и тускнеют
+    const rows = 3;
+    for (let i = 0; i < rows; i++) {
+      const n = step - (rows - 1 - i);
+      const msg = SCR_LOG[Math.floor(scrHash(n * 3 + st.seed * 101) * SCR_LOG.length)];
+      const a = 0.45 + 0.55 * (i + 1) / rows;
+      g.fillStyle = 'rgba(141,224,154,' + a.toFixed(2) + ')';
+      g.fillText(msg, 3, 11 + i * 9);
+    }
+    // приглашение с мигающим курсором
+    const on = Math.floor(time * 1.7) % 2 === 0;
+    g.fillStyle = '#8de09a';
+    g.fillText('>', 3, 38);
+    if (on) { g.fillStyle = '#b6ffc2'; g.fillRect(13, 38, 5, 7); }
+    // бегущая полоса развёртки
+    const band = Math.floor(((time * 15) % (h + 14)) - 7);
+    g.fillStyle = 'rgba(150,255,170,0.09)'; g.fillRect(0, band, w, 4);
+    // строки кинескопа
+    g.fillStyle = 'rgba(0,0,0,0.32)';
     for (let y = 0; y < h; y += 2) g.fillRect(0, y, w, 1);
-  }, { post: false });
+    // редкое мерцание всей картинки
+    if (scrHash(Math.floor(time * 7) + st.seed * 991) < 0.045) {
+      g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, 0, w, h);
+    }
+  }
+  function screenState(seed) {
+    const c = document.createElement('canvas');
+    c.width = SCR_W; c.height = SCR_H;
+    const g = c.getContext('2d');
+    const tex = new THREE.CanvasTexture(c);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    const st = { g: g, tex: tex, seed: seed || 1, next: 0 };
+    screenStates.push(st);
+    drawScreen(st, 0);
+    return st;
+  }
+  TEX.screenState = screenState;
+  TEX.screens = screenStates;
+  // вызывается из кадрового цикла: обновляем не чаще 11 раз в секунду
+  TEX.tickScreens = function (time) {
+    for (let i = 0; i < screenStates.length; i++) {
+      const st = screenStates[i];
+      if (time < st.next) continue;
+      st.next = time + 0.09;
+      drawScreen(st, time);
+      st.tex.needsUpdate = true;
+    }
+  };
+  TEX.screen = screenState(3).tex;
 
   /* ---------------- таблички ---------------- */
   function signPlate(title, sub, accent) {
