@@ -2290,8 +2290,8 @@
     // (образец X-07 остаётся в витрине ксенобиологии). Сидит неподвижно
     // и смотрит в зал, как человек, присевший на лавку.
     const benchCrabFrom = group.children.length;
-    buildHeadcrab(-4.10, 0.497, 6.00, 0.62);
-    mountHeadcrab(-4.10, 0.497, 6.00, 0.62, group.children.slice(benchCrabFrom),
+    buildHeadcrab(-4.02, 0.497, 6.00, 0.50);
+    mountHeadcrab(-4.02, 0.497, 6.00, 0.50, group.children.slice(benchCrabFrom),
       { still: true, yaw: 0, amb: false });
     // урна
     addCyl(0.22, 0.26, 0.62, 8, -5.9, 0.31, 9.9, M.metalDark);
