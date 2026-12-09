@@ -889,11 +889,9 @@
       bar(leafW + 0.04, 0.08, 0.014, cx, h + 0.11, 0);
       bar(leafW - 0.30, 0.10, 0.008, cx, h * 0.54, 0);
     });
-    // порог: цельная металлическая полоса — без тайловой «смазки» на стыке
-    floorQ(-w / 2 - 0.08, w / 2 + 0.08, z - 0.38, z + 0.38, 0.012, M.metalDark,
-      { su: 1, sv: 1, tileU: 0.9, tileV: 0.9 });
-    addBox(w + 0.22, 0.012, 0.055, 0, 0.012, z - 0.36, M.metal);
-    addBox(w + 0.22, 0.012, 0.055, 0, 0.012, z + 0.36, M.metal);
+    // аварийная полоса на полу
+    floorQ(-w / 2, w / 2, z - 0.34, z + 0.34, 0.008, M.hazard,
+      { su: 5, sv: 1, tileU: 0.5, tileV: 0.68 });
     // табличка "служебный вход / вход закрыт"
     addBox(0.62, 0.22, 0.03, 0, h * 0.56, z - 0.03, M.metalDark);
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.16), matLit(TEX.backDoorSign));
@@ -947,11 +945,9 @@
       }
       leaves.push({ group: g, side: side, travel: travel });
     });
-    // порог: цельная металлическая полоса — без тайловой «смазки» на стыке
-    floorQ(-w / 2 - 0.08, w / 2 + 0.08, z - 0.38, z + 0.38, 0.012, M.metalDark,
-      { su: 1, sv: 1, tileU: 0.9, tileV: 0.9 });
-    addBox(w + 0.22, 0.012, 0.055, 0, 0.012, z - 0.36, M.metal);
-    addBox(w + 0.22, 0.012, 0.055, 0, 0.012, z + 0.36, M.metal);
+    // аварийная полоса на полу
+    floorQ(-w / 2, w / 2, z - 0.34, z + 0.34, 0.008, M.hazard,
+      { su: 5, sv: 1, tileU: 0.5, tileV: 0.68 });
     doors.push({
       z: z, w: w, h: h, leaves: leaves, open: 0, target: 0, hold: 0,
       tag: door.tag
