@@ -742,16 +742,6 @@
   /* ================================================================
      МЕЛОЧИ
      ================================================================ */
-  /* коврик у входа: «BLACK MESA» */
-  TEX.mat = mk(128, 96, function (g, w, h) {
-    g.fillStyle = '#231f1a'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#2d2820'; g.fillRect(4, 4, w - 8, h - 8);
-    lambda(g, 26, 50, 18, '#8a7a4a', true);
-    drawText(g, 'BLACK MESA', 76, 38, 9, '#8a7a4a', 1);
-    drawText(g, 'ARCHIVE', 76, 54, 7, '#6a5f3c', 2);
-    specks(g, w, h, 300, '10,9,7', 0.35, 2);
-  }, { levels: 7 });
-
   /* музейная табличка с настоящим названием экспоната (читается вблизи) */
   TEX.label = function (title, code) {
     return mk(480, 160, function (g, w, h) {

@@ -79,7 +79,6 @@
       zoneBio: matLit(TEX.zoneBio),
       zoneRes: matLit(TEX.zoneRes),
       zoneHeroes: matLit(TEX.zoneHeroes),
-      mat: mat(TEX.mat),
       notice: matLit(TEX.notice),
       glass: new THREE.MeshBasicMaterial({
         map: TEX.glass, transparent: true, opacity: 1, side: THREE.DoubleSide,
@@ -2089,8 +2088,7 @@
     doorPlate(R.z0 + EPS, M.zoneHeroes);
 
     /* ---------------- вестибюль: наполнение ---------------- */
-    // коврик у входа
-    floorQ(-1.15, 1.15, 9.55, 11.45, 0.006, M.mat, { su: 1, sv: 1, tileU: 2.3, tileV: 1.9 });
+    // коврик у входа убран: пол у двери остаётся цельным мрамором
     // стойка смотрителя: тумба, столешница, фартук
     addBox(1.90, 0.98, 0.66, 4.55, 0.49, 8.10, M.metalDark);
     addBox(2.00, 0.06, 0.76, 4.55, 1.01, 8.10, M.metal);
