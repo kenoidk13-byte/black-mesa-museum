@@ -106,7 +106,7 @@
       }),
       sheen: new THREE.MeshBasicMaterial({
         map: TEX.glow, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending,
-        depthWrite: false, fog: false, color: 0xfff0da
+        depthWrite: false, fog: true, color: 0xfff0da
       })
     };
     Object.keys(M).forEach(function (k) { if (M[k]) M[k].name = k; });
@@ -176,7 +176,13 @@
         const z = p0.z + u.z * fu + w.z * fv;
         pos.push(x, y, z);
         nor.push(n.x, n.y, n.z);
-        uv.push(fu * lu / tileU + (opts.uo || 0), fv * lv / tileV + (opts.vo || 0));
+        if (opts.uvWorld) {
+          // UV от мировых координат: рисунок пола продолжается сквозь проём,
+          // а не начинается заново в каждом зале со своим масштабом
+          uv.push(x / tileU + (opts.uo || 0), z / tileV + (opts.vo || 0));
+        } else {
+          uv.push(fu * lu / tileU + (opts.uo || 0), fv * lv / tileV + (opts.vo || 0));
+        }
         shadeAt(x, y, z, n.x, n.y, n.z, c);
         col.push(c[0], c[1], c[2]);
       }
@@ -390,8 +396,9 @@
     halo.renderOrder = 3;
     halo.raycast = function () {};     // декоративные ореолы не ловят луч
     group.add(halo);
-    // отблеск на полированном полу
-    const sh = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.9, d * 6.0), M.sheen);
+    // отблеск на полированном полу: компактное пятно под лампой,
+    // а не длинная «размазня», выползающая в дверные проёмы
+    const sh = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.5, d * 3.4), M.sheen);
     sh.rotation.x = -Math.PI / 2;
     sh.position.set(x, 0.016, z);
     sh.renderOrder = 3;
@@ -1021,15 +1028,15 @@
 
     /* ---------------- полы и потолки ---------------- */
     const E = HALLS.entry, A = HALLS.art, B = HALLS.bio, R = HALLS.res, H = HALLS.heroes;
-    floorQ(E.x0, E.x1, E.z0, E.z1, 0, M.floor, { tile: 2.4 });
+    floorQ(E.x0, E.x1, E.z0, E.z1, 0, M.floor, { tile: 2.0, uvWorld: true });
     ceilQ(E.x0, E.x1, E.z0, E.z1, E.h, M.ceil, { tile: 2.0 });
-    floorQ(A.x0, A.x1, A.z0, A.z1, 0, M.floor, { tile: 2.0 });
+    floorQ(A.x0, A.x1, A.z0, A.z1, 0, M.floor, { tile: 2.0, uvWorld: true });
     ceilQ(A.x0, A.x1, A.z0, A.z1, A.h, M.ceil, { tile: 2.0 });
-    floorQ(B.x0, B.x1, B.z0, B.z1, 0, M.floor, { tile: 1.6 });
+    floorQ(B.x0, B.x1, B.z0, B.z1, 0, M.floor, { tile: 2.0, uvWorld: true });
     ceilQ(B.x0, B.x1, B.z0, B.z1, B.h, M.ceil, { tile: 1.6 });
-    floorQ(H.x0, H.x1, H.z0, H.z1, 0, M.floor, { tile: 2.0 });
+    floorQ(H.x0, H.x1, H.z0, H.z1, 0, M.floor, { tile: 2.0, uvWorld: true });
     ceilQ(H.x0, H.x1, H.z0, H.z1, H.h, M.ceil, { tile: 2.0 });
-    floorQ(R.x0, R.x1, R.z0, R.z1, 0, M.resFloor, { tile: 1.8 });
+    floorQ(R.x0, R.x1, R.z0, R.z1, 0, M.resFloor, { tile: 2.0, uvWorld: true });
     ceilQ(R.x0, R.x1, R.z0, R.z1, R.h, M.resCeil, { tile: 2.2 });
 
     /* ---------------- стены ---------------- */

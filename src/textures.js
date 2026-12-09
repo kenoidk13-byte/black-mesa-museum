@@ -53,7 +53,8 @@
     t.magFilter = THREE.NearestFilter;
     t.minFilter = THREE.NearestMipmapLinearFilter;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 1;
+    // анизотропия: пол под острым углом не смазывается в полосу
+    t.anisotropy = 4;
     return t;
   }
   function drawText(g, txt, cx, y, size, color, spacing) {

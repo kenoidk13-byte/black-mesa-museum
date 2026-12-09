@@ -103,6 +103,16 @@
   /* тёмный полированный камень: пол залов */
   TEX.marble = mk(128, 128, function (g, w, h) {
     g.fillStyle = '#20242a'; g.fillRect(0, 0, w, h);
+    // тон плит: соседние плиты чуть разной светлоты — рисунок читается
+    // и вдали, где мелкая фактура уже съедена мип-уровнями
+    const plateTone = [0.055, -0.070, -0.030, 0.040];
+    for (let py = 0; py < 2; py++) {
+      for (let px = 0; px < 2; px++) {
+        const t = plateTone[py * 2 + px];
+        g.fillStyle = 'rgba(' + (t > 0 ? '128,136,148' : '0,0,0') + ',' + Math.abs(t).toFixed(3) + ')';
+        g.fillRect(px * 64, py * 64, 64, 64);
+      }
+    }
     for (let i = 0; i < 34; i++) blob(g, rr(0, w), rr(0, h), rr(10, 52), i % 4 ? '38,44,52' : '12,14,18', rr(0.10, 0.34));
     // прожилки
     for (let i = 0; i < 9; i++) {
@@ -113,14 +123,16 @@
       for (let k = 0; k < 6; k++) { x += rr(-26, 26); y += rr(4, 22); g.lineTo(x, y); }
       g.stroke();
     }
-    // швы плит
-    g.fillStyle = 'rgba(6,7,10,0.85)';
-    g.fillRect(0, 63, w, 2); g.fillRect(63, 0, 2, h);
-    g.fillStyle = 'rgba(120,128,140,0.10)';
-    g.fillRect(0, 62, w, 1); g.fillRect(62, 0, 1, h);
+    // швы плит: заметные, чтобы пол не превращался в размытое пятно
+    g.fillStyle = 'rgba(5,6,9,0.94)';
+    g.fillRect(0, 63, w, 3); g.fillRect(63, 0, 3, h);
+    g.fillRect(0, 127, w, 2); g.fillRect(127, 0, 2, h);
+    g.fillStyle = 'rgba(132,140,152,0.13)';
+    g.fillRect(0, 61, w, 1); g.fillRect(61, 0, 1, h);
+    g.fillRect(0, 125, w, 1); g.fillRect(125, 0, 1, h);
     specks(g, w, h, 260, '120,126,136', 0.10, 2);
     scuffs(g, w, h, 22, '8,9,12', 0.35);
-  }, { levels: 10, grainAmt: 8 });
+  }, { levels: 10, grainAmt: 8, repeat: true });
 
   /* паркет/дерево для скамеек и рам */
   TEX.wood = mk(64, 64, function (g, w, h) {
