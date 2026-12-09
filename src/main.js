@@ -828,60 +828,28 @@
     for (let i = 0; i < animated.crystals.length; i++) {
       const c = animated.crystals[i];
       if (c.group) {
-        c.group.rotation.y = elapsed * 0.18;
+        // камень медленно поворачивается; ореолы всегда смотрят в камеру,
+        // а светящийся контур рёбер «дышит» — без свиты из осколков
+        c.group.rotation.y = elapsed * 0.16;
         c.group.getWorldQuaternion(_q1);
         _q2.copy(_q1).invert().multiply(camera.quaternion);
         if (c.halo) {
           c.halo.quaternion.copy(_q2);
-          c.halo.material.opacity = 0.24 + Math.sin(elapsed * 1.8) * 0.06;
+          c.halo.material.opacity = 0.20 + Math.sin(elapsed * 1.5) * 0.05;
         }
+        // раз в семь секунд по камню проходит короткая вспышка: рёбра,
+        // ядро и ореол у вершины вспыхивают вместе, будто камень «дышит»
+        const cyc = (elapsed % 7.0) / 7.0;
+        const flash = cyc < 0.14 ? Math.pow(1 - cyc / 0.14, 2) : 0;
         if (c.halo2) {
           c.halo2.quaternion.copy(_q2);
-          c.halo2.material.opacity = 0.24 + Math.sin(elapsed * 2.6 + 1.0) * 0.09;
+          c.halo2.material.opacity = 0.24 + Math.sin(elapsed * 2.2 + 1.0) * 0.07 + flash * 0.26;
         }
-        // осколки: медленный дрейф по кругу и кувыркание
-        for (let k = 0; k < c.floaters.length; k++) {
-          const f = c.floaters[k];
-          const ang = f.a + elapsed * f.sp;
-          f.mesh.position.set(Math.cos(ang) * f.r, f.y + Math.sin(elapsed * 0.9 + f.ph) * 0.022, Math.sin(ang) * f.r);
-          f.mesh.rotation.set(elapsed * f.spin * 0.7 + f.ph, elapsed * f.spin + f.ph, f.ph * 0.5);
+        if (c.core) {
+          c.core.material.opacity = 0.18 + 0.06 * Math.sin(elapsed * 0.9 + 0.4) + flash * 0.20;
         }
-        // искры на гранях мигают вразнобой
-        for (let k = 0; k < c.glints.length; k++) {
-          const g = c.glints[k];
-          if (!g.col) g.col = g.mesh.material.color.clone();
-          const n = 0.35 + 0.65 * Math.max(0, Math.sin(elapsed * 2.3 + g.ph));
-          g.mesh.material.color.copy(g.col).multiplyScalar(0.35 + n);
-          g.mesh.scale.setScalar(0.7 + n * 0.5);
-        }
-        // кольца поля покачиваются вокруг камня
-        for (let k = 0; k < c.rings.length; k++) {
-          const r = c.rings[k];
-          r.mesh.rotation.y = elapsed * r.sp * 0.5;
-          r.mesh.rotation.z = r.base + Math.sin(elapsed * 0.7 + k * 2.1) * 0.35;
-        }
-        // разряды поля: позиции пересчитываются каждый кадр
-        if (c.arcs) {
-          const P = c.arcPos;
-          const tmp = [0, 0, 0];
-          for (let a = 0; a < c.arcs.length; a++) {
-            const d = c.arcs[a];
-            for (let s = 0; s < 7; s++) {
-              const o = (a * 7 + s) * 6;
-              for (let e = 0; e < 2; e++) {
-                const f = (s + e) / 7;
-                const bow = Math.sin(f * Math.PI);
-                const w1 = Math.sin(f * 9.0 + elapsed * d.sp * 4.0 + d.ph);
-                const w2 = Math.cos(f * 7.0 - elapsed * d.sp * 3.0 + d.ph * 1.7);
-                tmp[0] = d.ax + (d.bx - d.ax) * f + (w1 * d.amp + (d.bz - d.az) * 0.30) * bow;
-                tmp[1] = d.ay + (d.by - d.ay) * f + w2 * d.amp * 0.8 * bow;
-                tmp[2] = d.az + (d.bz - d.az) * f + (w2 * d.amp - (d.bx - d.ax) * 0.30) * bow;
-                P[o + e * 3] = tmp[0]; P[o + e * 3 + 1] = tmp[1]; P[o + e * 3 + 2] = tmp[2];
-              }
-            }
-          }
-          c.arcGeo.attributes.position.needsUpdate = true;
-          c.arcLine.material.opacity = 0.26 + 0.16 * Math.max(0, Math.sin(elapsed * 6.7)) + 0.06 * Math.sin(elapsed * 23.0);
+        if (c.edgeMat) {
+          c.edgeMat.opacity = 0.48 + 0.09 * Math.sin(elapsed * 1.1) + 0.05 * Math.sin(elapsed * 4.3) + flash * 0.38;
         }
       } else if (c.mesh) {
         c.mesh.rotation.x += dt * c.sp * 0.6;
