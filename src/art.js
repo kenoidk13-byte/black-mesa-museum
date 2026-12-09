@@ -377,11 +377,15 @@
       specks(g, w, h, 1040, '12,13,10', 0.25, 2);
     }, { levels: 8, linear: true, aniso: 8 });
   }
-  TEX.zoneEntry = zonePlate('ENTRANCE HALL', 'ВЕСТИБЮЛЬ', '#c8a24a');
-  TEX.zoneGallery = zonePlate('GALLERY I', 'ЛИКИ ФИЗИКИ', '#b6a86a');
-  TEX.zoneBio = zonePlate('GALLERY II', 'КСЕНОБИОЛОГИЯ', '#7fae82');
-  TEX.zoneRes = zonePlate('RESONANCE CHAMBER', 'ЗАЛ РЕЗОНАНСА', '#c2794a');
-  TEX.zoneHeroes = zonePlate('HALL OF HEROES', 'ГЕРОИ BLACK MESA', '#8fb7d6');
+  // Все шильды залов — один в один: та же рамка, тот же размер букв, тот же
+  // холодный голубой акцент. Отличается только надпись: она называет зал,
+  // к которому ведёт дверь.
+  const ZONE_ACCENT = '#8fb7d6';
+  TEX.zoneEntry = zonePlate('ENTRANCE HALL', 'ВЕСТИБЮЛЬ', ZONE_ACCENT);
+  TEX.zoneGallery = zonePlate('GALLERY I', 'ЛИКИ ФИЗИКИ', ZONE_ACCENT);
+  TEX.zoneBio = zonePlate('GALLERY II', 'КСЕНОБИОЛОГИЯ', ZONE_ACCENT);
+  TEX.zoneRes = zonePlate('RESONANCE CHAMBER', 'ЗАЛ РЕЗОНАНСА', ZONE_ACCENT);
+  TEX.zoneHeroes = zonePlate('HALL OF HEROES', 'ГАЛЕРЕЯ ГЕРОЕВ', ZONE_ACCENT);
 
   /* ================================================================
      КАРТИНЫ
