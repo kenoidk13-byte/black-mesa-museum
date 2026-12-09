@@ -1124,6 +1124,7 @@
 
     /* ---- сам камень: главный шпиль, боковые, сросшиеся у основания ---- */
     const grp = new THREE.Group();
+    grp.name = 'xen-crystal';
     grp.position.set(x, y, z);
 
     function shard(rad, hgt, sides, seed, px, py, pz, rx, rz) {
