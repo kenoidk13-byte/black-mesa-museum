@@ -84,6 +84,16 @@ async function main() {
     if (st === 'ok' || st === 'failed') break;
     await sleep(200);
   }
+  for (let i = 0; i < 60; i++) {
+    const st = await evalJs('window.__vortigaunt || ""').catch(() => '');
+    if (st === 'ok' || st === 'failed') break;
+    await sleep(200);
+  }
+  for (let i = 0; i < 60; i++) {
+    const st = await evalJs('window.__tentacle || ""').catch(() => '');
+    if (st === 'ok' || st === 'failed') break;
+    await sleep(200);
+  }
   await sleep(800);
 
   const shots = [
@@ -108,8 +118,11 @@ async function main() {
     { name: '09d_bio_nihilant', go: [-1.9, -18.2, 90], pitch: 2 },
     { name: '10_bio_zombie', go: [-1.95, -24.25, 90], pitch: -2 },
     { name: '10_bio_jars', go: [2.1, -24.25, -90], pitch: -4 },
-    { name: '11_res_lambda', go: [0, -30.2, 0] },
-    { name: '11b_door3_open', go: [0, -26.4, 0], wait: 1600 },
+    { name: '10b_bio_vortigaunt', go: [-1.95, -27.55, 90], pitch: -1 },
+    { name: '10c_bio_tentacle', go: [1.95, -27.55, -90], pitch: 3 },
+    { name: '10d_bio_row4', go: [0, -25.6, 0] },
+    { name: '11_res_lambda', go: [0, -32.6, 0] },
+    { name: '11b_door3_open', go: [0, -29.4, 0], wait: 1600 },
     { name: '12_res_machine', go: [0, -33.0, 0] },
     { name: '13_res_machine_side', go: [-4.6, -34.2, -52] },
     { name: '14_look_back', go: [0, -19.0, 180] },
@@ -210,7 +223,11 @@ async function main() {
       zombie: await evalJs('window.__zombie || "none"'),
       zombieBox: await evalJs('window.__zombieBox || null'),
       nihilanth: await evalJs('window.__nihilanth || "none"'),
-      nihilanthBox: await evalJs('window.__nihilanthBox || null')
+      nihilanthBox: await evalJs('window.__nihilanthBox || null'),
+      vortigaunt: await evalJs('window.__vortigaunt || "none"'),
+      vortigauntBox: await evalJs('window.__vortigauntBox || null'),
+      tentacle: await evalJs('window.__tentacle || "none"'),
+      tentacleBox: await evalJs('window.__tentacleBox || null')
     },
     errs: await evalJs('window.__errs')
   };

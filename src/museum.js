@@ -11,15 +11,19 @@
   const HALLS = {
     entry: { x0: -7.0, x1: 7.0, z0: 0.0, z1: 12.0, h: 4.10 },
     art:   { x0: -8.0, x1: 8.0, z0: -16.0, z1: 0.0, h: 4.60 },
-    bio:   { x0: -6.5, x1: 6.5, z0: -28.0, z1: -16.0, h: 4.20 },
-    res:   { x0: -9.0, x1: 9.0, z0: -44.0, z1: -28.0, h: 6.40 },
+    // ксенобиология вытянута на 3 метра: в ней помещается четвёртый ряд
+    // витрин (вортигонт слева, тентакл справа). Зал резонанса начинается
+    // там же, где и раньше заканчивался его дальний край, поэтому глубина
+    // зала сократилась с 16 до 13 метров.
+    bio:   { x0: -6.5, x1: 6.5, z0: -31.0, z1: -16.0, h: 4.20 },
+    res:   { x0: -9.0, x1: 9.0, z0: -44.0, z1: -31.0, h: 6.40 },
     heroes:{ x0: -7.0, x1: 7.0, z0: -58.0, z1: -44.0, h: 4.40 }
   };
   // все проёмы одного размера и одной конструкции: стеклянные раздвижные створки
   const DOORS = [
     { z: 0.0,   w: 3.4, h: 3.00, style: 'glass', tag: 'ГАЛЕРЕЯ I' },
     { z: -16.0, w: 3.4, h: 3.00, style: 'glass', tag: 'ГАЛЕРЕЯ II' },
-    { z: -28.0, w: 3.4, h: 3.00, style: 'glass', tag: 'ЗАЛ РЕЗОНАНСА' },
+    { z: -31.0, w: 3.4, h: 3.00, style: 'glass', tag: 'ЗАЛ РЕЗОНАНСА' },
     { z: -44.0, w: 3.4, h: 3.00, style: 'glass', tag: 'ГЕРОИ BLACK MESA' }
   ];
 
@@ -1330,6 +1334,180 @@
       if (window.console) console.warn('barnacle.glb:', err);
     });
   }
+  /* Вортигонт (GLB) в стеклянной витрине ксенобиологии. Стоит на поворотном
+     диске, как зомби: модель настоящая, свет — только локальный. */
+  function mountVortigaunt(x, footY, z, s) {
+    const YAW = 0.62;
+    const rig = new THREE.Group();
+    rig.name = 'vortigaunt';
+    rig.position.set(x, footY, z);
+    group.add(rig);
+
+    const key = new THREE.PointLight(0xffe8cc, 1.90, 3.1, 2);
+    key.name = 'vortigaunt-key';
+    key.position.set(x + 0.58, footY + 1.30, z + 0.62);
+    const rim = new THREE.PointLight(0x9fffd2, 1.05, 2.9, 2);
+    rim.name = 'vortigaunt-rim';
+    rim.position.set(x - 0.62, footY + 1.36, z - 0.58);
+    const fill = new THREE.PointLight(0xffd9b0, 0.66, 2.3, 2);
+    fill.name = 'vortigaunt-fill';
+    fill.position.set(x + 0.04, footY + 0.42, z + 0.68);
+    [key, rim, fill].forEach(function (o) { group.add(o); });
+
+    window.__vortigaunt = 'loading';
+    if (!THREE.GLTFLoader) { window.__vortigaunt = 'no-loader'; return; }
+
+    function applyModel(gltf) {
+      const root = gltf.scene;
+      root.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.raycast = function () {};
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) {
+          m.metalness = 0.0;
+          m.roughness = 0.70;
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.metalnessMap) m.metalnessMap = null;
+          m.needsUpdate = true;
+        });
+      });
+      const box = new THREE.Box3().setFromObject(root);
+      const ctr = box.getCenter(new THREE.Vector3());
+      root.position.set(-ctr.x, -box.min.y, -ctr.z);
+      rig.add(root);
+      rig.scale.setScalar(s);
+      rig.rotation.y = YAW;
+      window.__vortigauntBox = [box.min.toArray(), box.max.toArray()];
+      animated.crabs.push({ rig: rig, y: footY, yaw: YAW, ph: Math.random() * 6.283 });
+      window.__vortigaunt = 'ok';
+    }
+
+    // По file:// браузер не отдаёт .glb — там модель берётся из data-URL
+    // (src/vortigaunt_data.js, генерируется tools/make_vortigaunt_data.py).
+    function loadInline() {
+      try {
+        const bin = atob(window.VORTIGAUNT_GLB);
+        const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+          window.__vortigaunt = 'failed';
+        });
+      } catch (e) {
+        window.__vortigaunt = 'failed';
+        if (window.console) console.warn('vortigaunt data:', e);
+      }
+    }
+
+    function loadFile() {
+      if (window.VORTIGAUNT_GLB) { loadInline(); return; }
+      const tag = document.createElement('script');
+      tag.src = 'src/vortigaunt_data.js';
+      tag.onload = loadInline;
+      tag.onerror = function () { window.__vortigaunt = 'failed'; };
+      document.head.appendChild(tag);
+    }
+
+    if (location.protocol === 'file:') { loadFile(); return; }
+    new THREE.GLTFLoader().load('assets/models/vortigaunt.glb', applyModel, undefined, function (err) {
+      if (err && err.target && err.target.status === 404) {
+        window.__vortigaunt = 'failed';
+      } else {
+        loadFile();
+      }
+      if (window.console) console.warn('vortigaunt.glb:', err);
+    });
+  }
+  /* Тентакл (GLB) в высокой камере напротив вортигонта. Щупальце слепое и
+     растёт снизу, поэтому стоит на поворотном диске и медленно оборачивается. */
+  function mountTentacle(x, footY, z, s) {
+    const YAW = -0.9;
+    const rig = new THREE.Group();
+    rig.name = 'tentacle';
+    rig.position.set(x, footY, z);
+    group.add(rig);
+
+    const key = new THREE.PointLight(0xffe4c2, 1.95, 3.2, 2);
+    key.name = 'tentacle-key';
+    key.position.set(x + 0.62, footY + 1.20, z + 0.66);
+    const rim = new THREE.PointLight(0x9fffd0, 1.15, 3.2, 2);
+    rim.name = 'tentacle-rim';
+    rim.position.set(x - 0.66, footY + 1.55, z - 0.60);
+    const fill = new THREE.PointLight(0xcdb6ff, 0.62, 2.2, 2);
+    fill.name = 'tentacle-fill';
+    fill.position.set(x + 0.02, footY + 0.30, z + 0.66);
+    [key, rim, fill].forEach(function (o) { group.add(o); });
+
+    window.__tentacle = 'loading';
+    if (!THREE.GLTFLoader) { window.__tentacle = 'no-loader'; return; }
+
+    function applyModel(gltf) {
+      const root = gltf.scene;
+      root.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.raycast = function () {};
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) {
+          m.metalness = 0.0;
+          m.roughness = 0.66;
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.metalnessMap) m.metalnessMap = null;
+          m.needsUpdate = true;
+        });
+      });
+      const box = new THREE.Box3().setFromObject(root);
+      const ctr = box.getCenter(new THREE.Vector3());
+      root.position.set(-ctr.x, -box.min.y, -ctr.z);
+      rig.add(root);
+      rig.scale.setScalar(s);
+      rig.rotation.y = YAW;
+      window.__tentacleBox = [box.min.toArray(), box.max.toArray()];
+      // тентакл растёт снизу: оборот медленнее, покачивание почти незаметное
+      animated.crabs.push({
+        rig: rig, y: footY, yaw: YAW, ph: Math.random() * 6.283,
+        bob: 0.003, speed: 0.55
+      });
+      window.__tentacle = 'ok';
+    }
+
+    // По file:// браузер не отдаёт .glb — там модель берётся из data-URL
+    // (src/tentacle_data.js, генерируется tools/make_tentacle_data.py).
+    function loadInline() {
+      try {
+        const bin = atob(window.TENTACLE_GLB);
+        const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+          window.__tentacle = 'failed';
+        });
+      } catch (e) {
+        window.__tentacle = 'failed';
+        if (window.console) console.warn('tentacle data:', e);
+      }
+    }
+
+    function loadFile() {
+      if (window.TENTACLE_GLB) { loadInline(); return; }
+      const tag = document.createElement('script');
+      tag.src = 'src/tentacle_data.js';
+      tag.onload = loadInline;
+      tag.onerror = function () { window.__tentacle = 'failed'; };
+      document.head.appendChild(tag);
+    }
+
+    if (location.protocol === 'file:') { loadFile(); return; }
+    new THREE.GLTFLoader().load('assets/models/tentacle.glb', applyModel, undefined, function (err) {
+      if (err && err.target && err.target.status === 404) {
+        window.__tentacle = 'failed';
+      } else {
+        loadFile();
+      }
+      if (window.console) console.warn('tentacle.glb:', err);
+    });
+  }
   /* банка с биомассой: стекло, жидкость, осадок, пузырьки, крышка, бирка */
   function specimenJar(x, y, z, s, tint) {
     s = s || 1;
@@ -1784,19 +1962,24 @@
     // ксенобиология
     addLight(0, 4.02, -19.0, 0.86, 0.98, 0.92, 1.45, 9.0, 0.22, 3.0);
     addLight(0, 4.02, -24.5, 0.86, 0.98, 0.92, 1.45, 9.0, 0.22, 3.0);
+    addLight(0, 4.02, -28.8, 0.86, 0.98, 0.92, 1.45, 9.0, 0.22, 3.0);
     addLight(-5.95, 3.10, -20.5, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
     addLight(-5.95, 3.10, -25.0, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
+    addLight(-5.95, 3.10, -28.7, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
     addLight(5.95, 3.10, -20.5, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
+    addLight(5.95, 3.10, -28.7, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
     addLight(-4.55, 1.55, -21.0, GREEN[0], GREEN[1], GREEN[2], 0.95, 3.2, 0, 0);
     addLight(4.55, 1.45, -24.25, GREEN[0], GREEN[1], GREEN[2], 0.85, 3.0, 0, 0);
     addLight(4.55, 1.45, -21.0, GREEN[0], GREEN[1], GREEN[2], 0.85, 3.0, 0, 0);
+    addLight(-4.55, 1.35, -27.55, GREEN[0], GREEN[1], GREEN[2], 0.90, 3.0, 0, 0);
+    addLight(4.55, 1.35, -27.55, GREEN[0], GREEN[1], GREEN[2], 0.90, 3.0, 0, 0);
     addLight(0, 3.10, -17.6, 1.0, 0.55, 0.35, 0.60, 3.4, 0, 0);          // красная лампа у прохода
 
     // зал резонанса
     addLight(0, 3.30, -37.0, 0.45, 0.92, 0.88, 2.70, 11.5, 0.25, 4.2);  // машина
     addLight(0, 3.60, -42.2, 1.0, 0.72, 0.45, 2.00, 9.0, 0.20, 3.0);    // лямбда на стене
-    addLight(-7.0, 5.4, -31.0, 0.72, 0.86, 1.0, 1.00, 7.0, 0.10, 2.4);
-    addLight(7.0, 5.4, -31.0, 0.72, 0.86, 1.0, 1.00, 7.0, 0.10, 2.4);
+    addLight(-7.0, 5.4, -32.7, 0.72, 0.86, 1.0, 1.00, 7.0, 0.10, 2.4);
+    addLight(7.0, 5.4, -32.7, 0.72, 0.86, 1.0, 1.00, 7.0, 0.10, 2.4);
     addLight(0, 5.6, -41.0, 1.0, 0.28, 0.18, 0.85, 6.0, 0, 0);           // аварийная
 
     // галерея героев
@@ -2218,6 +2401,45 @@
     // балка над проходом — осталась как деталь перекрытия
     addBox(9.0, 0.18, 0.22, 0, 4.02, -21.0, M.metalDark);
 
+    /* ---- четвёртый ряд витрин: вортигонт слева, тентакл справа ---- */
+    // Вортигонт стоит на поворотном диске в витрине того же размера, что у
+    // зомби: ряд продолжает левую линию «персонажей».
+    const vtX = -4.55, vtZ = -27.55;
+    const vtBase = glassCase(vtX, vtZ, 1.55, 1.55, 1.95, 0.50, 'Вортигонт', 'ОБРАЗЕЦ X-14');
+    addBox(1.61, 0.040, 1.61, vtX, 0.062, vtZ, M.hazard);
+    addCyl(0.46, 0.47, 0.030, 20, vtX, vtBase + 0.05 + 0.015, vtZ, M.metalDark);
+    addCyl(0.475, 0.475, 0.020, 24, vtX, vtBase + 0.05 + 0.037, vtZ, M.brass);
+    const vtFoot = vtBase + 0.05 + 0.048;
+    mountVortigaunt(vtX, vtFoot, vtZ, 1.58);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.15, 1.45), M.proxy);
+        p.position.set(vtX, 1.52, vtZ);
+        group.add(p);
+        return p;
+      })(), vtX, 1.52, vtZ,
+      'ОБРАЗЕЦ X-14', 'Вортигонт',
+      'Разумная раса с Ксена: единственный глаз, третий манипулятор на груди и «вортиэссенция» — общее поле, связывающее сородичей на расстоянии. При Нихиланте вортигонты были рабочей силой и солдатами; после падения Владыки стали союзниками людей. Экземпляр передан лаборатории C-33 добровольно — так, по крайней мере, сказано в сопроводительных бумагах.'
+    );
+
+    // Тентакл — в высокой камере напротив. Он растёт снизу, поэтому стоит
+    // прямо на дне камеры, без поворотного диска: только страховочный кант.
+    const tnX = 4.55, tnZ = -27.55;
+    const tnBase = glassCase(tnX, tnZ, 1.45, 1.45, 2.00, 0.45, 'Тентакл', 'ОБРАЗЕЦ X-16');
+    addBox(1.51, 0.036, 1.51, tnX, 0.058, tnZ, M.hazard);
+    const tnFoot = tnBase + 0.030;
+    mountTentacle(tnX, tnFoot, tnZ, 1.92);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.38, 2.05, 1.38), M.proxy);
+        p.position.set(tnX, 1.46, tnZ);
+        group.add(p);
+        return p;
+      })(), tnX, 1.46, tnZ,
+      'ОБРАЗЕЦ X-16', 'Тентакл',
+      'Слепое щупальце размером с водонапорную башню: глаз нет вовсе, зато есть слух — любой шаг в пределах слышимости для него приглашение. В Чёрной Мезе тентаклы росли из технологических колодцев и наверх не выбирались. Этот экземпляр выращен в лаборатории и держится на поворотном диске. В журнале наблюдений отмечено: «на свисток реагирует».'
+    );
+
     /* ---------------- зал резонанса ---------------- */
     // платформа машины
     addCyl(2.60, 2.80, 0.28, 22, 0, 0.14, -37.0, M.metalDark);
@@ -2421,9 +2643,9 @@
     );
     // решётка/вентиляция и трубы
     for (let i = 0; i < 3; i++) {
-      addCyl(0.10, 0.10, 17.6, 8, -8.30 + i * 0.32, 6.10 - i * 0.16, -36.0, M.pipe, 'z');
+      addCyl(0.10, 0.10, 12.0, 8, -8.30 + i * 0.32, 6.10 - i * 0.16, -37.4, M.pipe, 'z');
     }
-    decal('x', R.x0, -31.8, -29.6, 4.65, 5.75, 1, M.vent);
+    decal('x', R.x0, -35.8, -33.6, 4.65, 5.75, 1, M.vent);
     decal('x', R.x1, -41.4, -39.2, 4.65, 5.75, -1, M.vent);
     // ящики и стеллаж
     addBox(0.95, 0.95, 0.95, 7.20, 0.475, -40.40, M.metalDark, 0.2);
@@ -2431,7 +2653,7 @@
     addBox(0.80, 0.80, 0.80, 6.60, 0.40, -41.60, M.wood, 0.35);
     colliders.push([7.1, -40.5, 1.1, 1.2]);
     // аварийный щит
-    addBox(0.14, 0.50, 0.70, -8.92, 1.45, -30.30, M.metalDark);
+    addBox(0.14, 0.50, 0.70, -8.92, 1.45, -32.20, M.metalDark);
     // линия опасности у платформы
     floorQ(-4.6, 4.6, -41.2, -40.9, 0.010, M.hazard, { su: 9, sv: 1, tileU: 0.55, tileV: 0.30 });
     floorQ(-4.6, 4.6, -33.1, -32.8, 0.010, M.hazard, { su: 9, sv: 1, tileU: 0.55, tileV: 0.30 });
@@ -2613,8 +2835,9 @@
     ceilingLight(0, -12.0, 2.0, 0.55, A.h, true);
     ceilingLight(0, -19.0, 1.5, 0.50, B.h);
     ceilingLight(0, -24.5, 1.5, 0.50, B.h);
-    ceilingLight(-5.2, -31.0, 0.9, 0.30, R.h);
-    ceilingLight(5.2, -31.0, 0.9, 0.30, R.h);
+    ceilingLight(0, -28.6, 1.5, 0.50, B.h);
+    ceilingLight(-5.2, -32.7, 0.9, 0.30, R.h);
+    ceilingLight(5.2, -32.7, 0.9, 0.30, R.h);
     ceilingLight(0, -47.6, 1.8, 0.55, H.h);
     ceilingLight(0, -54.0, 1.8, 0.55, H.h);
 
