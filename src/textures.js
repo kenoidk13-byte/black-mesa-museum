@@ -571,7 +571,6 @@
   }
   TEX.signSector = signPlate('SECTOR C', 'ANOMALOUS MATERIALS');
   TEX.signExit = signPlate('EXIT', '', '#b79a34');
-  TEX.signDanger = signPlate('DANGER', 'HIGH VOLTAGE', '#b04a32');
   TEX.signDoNotEnter = signPlate('NO ENTRY', 'AUTHORIZED ONLY', '#b04a32');
   TEX.signArrow = mk(128, 64, function (g, w, h) {
     g.fillStyle = '#23251d'; g.fillRect(0, 0, w, h);

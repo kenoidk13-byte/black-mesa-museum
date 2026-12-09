@@ -263,7 +263,7 @@
 
   /* ------------------------- звук ------------------------- */
   const Snd = {
-    ctx: null, master: null, noise: null, muted: false,
+    ctx: null, master: null, noise: null, muted: false, verb: null, echo: null,
     init: function () {
       if (this.ctx !== null) return;
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -282,53 +282,84 @@
         for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len * 0.2);
         this.noise = buf;
 
-        // низкий гул вентиляции — в музее тише, чем в коридоре
+        // эхо зала: свёртка с синтезированным импульсом каменного помещения
+        const irLen = Math.floor(ctx.sampleRate * 2.0);
+        const ir = ctx.createBuffer(2, irLen, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = ir.getChannelData(ch);
+          for (let i = 0; i < irLen; i++) {
+            const tt = i / irLen;
+            const env = Math.pow(1 - tt, 2.6);
+            d[i] = (Math.random() * 2 - 1) * env * (i < 96 ? i / 96 : 1);
+          }
+        }
+        const conv = ctx.createConvolver(); conv.buffer = ir;
+        const send = ctx.createGain(); send.gain.value = 1;
+        const ret = ctx.createGain(); ret.gain.value = 0.85;
+        const damp = ctx.createBiquadFilter(); damp.type = 'lowpass'; damp.frequency.value = 2400;
+        send.connect(conv).connect(damp).connect(ret).connect(master);
+        this.verb = send;
+
+        // шлёп-эхо: короткий повтор от дальних стен, гаснет и глушится сам
+        const dl = ctx.createDelay(0.5); dl.delayTime.value = 0.115;
+        const fb = ctx.createGain(); fb.gain.value = 0.3;
+        const dlp = ctx.createBiquadFilter(); dlp.type = 'lowpass'; dlp.frequency.value = 1600;
+        const dsend = ctx.createGain(); dsend.gain.value = 0.62;
+        dsend.connect(dl); dl.connect(dlp); dlp.connect(fb); fb.connect(dl); dlp.connect(master);
+        this.echo = dsend;
+
+        // низкий гул вентиляции — приглушённый, «за стеной»
         const rum = ctx.createBufferSource(); rum.buffer = buf; rum.loop = true;
-        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 210; lp.Q.value = 0.6;
-        const rg = ctx.createGain(); rg.gain.value = 0.14;
+        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 165; lp.Q.value = 0.7;
+        const rg = ctx.createGain(); rg.gain.value = 0.068;
         rum.connect(lp).connect(rg).connect(master); rum.start();
 
-        // ровный «воздух» зала
+        // ровный «воздух» зала — тише и глуше
         const air = ctx.createBufferSource(); air.buffer = buf; air.loop = true;
-        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.4;
-        const ag = ctx.createGain(); ag.gain.value = 0.026;
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 620; bp.Q.value = 0.5;
+        const ag = ctx.createGain(); ag.gain.value = 0.012;
         air.connect(bp).connect(ag).connect(master); air.start();
 
         // трансформатор
         const o1 = ctx.createOscillator(); o1.type = 'sine'; o1.frequency.value = 49;
-        const g1 = ctx.createGain(); g1.gain.value = 0.030;
+        const g1 = ctx.createGain(); g1.gain.value = 0.014;
         o1.connect(g1).connect(master); o1.start();
         const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 98.5;
-        const g2 = ctx.createGain(); g2.gain.value = 0.007;
+        const g2 = ctx.createGain(); g2.gain.value = 0.0035;
         o2.connect(g2).connect(master); o2.start();
 
         // далёкий писк лампы
         const buzz = ctx.createOscillator(); buzz.type = 'sawtooth'; buzz.frequency.value = 121;
         const bpf = ctx.createBiquadFilter(); bpf.type = 'bandpass'; bpf.frequency.value = 2600; bpf.Q.value = 7;
-        const g3 = ctx.createGain(); g3.gain.value = 0.006;
+        const g3 = ctx.createGain(); g3.gain.value = 0.0025;
         buzz.connect(bpf).connect(g3).connect(master); buzz.start();
       } catch (e) { this.ctx = false; }
     },
     step: function () {
       const ctx = this.ctx; if (!ctx) return;
       const t = ctx.currentTime;
+      // шаг уходит и в сухой тракт, и в эхо: в зале слышно, как он отлетает от стен
+      const out = ctx.createGain(); out.gain.value = 0.95;
+      out.connect(this.master);
+      if (this.verb) out.connect(this.verb);
+      if (this.echo) out.connect(this.echo);
       const src = ctx.createBufferSource(); src.buffer = this.noise;
       src.playbackRate.value = 0.85 + Math.random() * 0.3;
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
       bp.frequency.value = 520 + Math.random() * 320; bp.Q.value = 1.0;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.095, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.135, t + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-      src.connect(bp).connect(g).connect(this.master);
+      src.connect(bp).connect(g).connect(out);
       src.start(t); src.stop(t + 0.18);
       const o = ctx.createOscillator(); o.type = 'sine';
       o.frequency.setValueAtTime(92, t);
       o.frequency.exponentialRampToValueAtTime(44, t + 0.12);
       const og = ctx.createGain();
-      og.gain.setValueAtTime(0.055, t);
+      og.gain.setValueAtTime(0.075, t);
       og.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-      o.connect(og).connect(this.master); o.start(t); o.stop(t + 0.18);
+      o.connect(og).connect(out); o.start(t); o.stop(t + 0.18);
     },
     door: function (heavy) {
       const ctx = this.ctx; if (!ctx) return;
@@ -495,7 +526,7 @@
   /* ------------------------- залы по z ------------------------- */
   const ZONES = [
     { min: 0, tag: 'ВЕСТИБЮЛЬ', sub: 'BLACK MESA · SECTOR C ARCHIVE' },
-    { min: -16, tag: 'АНОМАЛЬНЫЕ МАТЕРИАЛЫ', sub: 'ГАЛЕРЕЯ I' },
+    { min: -16, tag: 'ЛИКИ ФИЗИКИ', sub: 'ГАЛЕРЕЯ I' },
     { min: -28, tag: 'КСЕНОБИОЛОГИЯ', sub: 'ГАЛЕРЕЯ II' },
     { min: -44, tag: 'ЗАЛ РЕЗОНАНСА', sub: 'КРИТИЧЕСКАЯ ЗОНА · C-33' },
     { min: -Infinity, tag: 'ГАЛЕРЕЯ ГЕРОЕВ', sub: 'HALL OF HEROES · BLACK MESA' }
@@ -876,6 +907,8 @@
       errs: window.__errs.length
     };
   };
+  window.__snd = Snd;
+
   window.__look = function (deg, pdeg) {
     yaw = wrapAngle(deg * Math.PI / 180);
     if (pdeg !== undefined) pitch = Math.max(-1.15, Math.min(1.15, pdeg * Math.PI / 180));

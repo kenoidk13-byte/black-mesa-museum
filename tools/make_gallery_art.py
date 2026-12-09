@@ -1,11 +1,11 @@
-# tools/make_gallery_art.py — реальные полотна для Галереи I.
+# tools/make_gallery_art.py — реальные портреты физиков для Галереи I.
 #
 # Раньше картины в галерее рисовались кодом. Теперь это настоящие
-# произведения искусства из общественного достояния (Wikimedia Commons):
-# У. Тёрнер, Дж. Мартин, Дж. Райт, Э. Геккель, Леонардо, Я. Вермер,
-# Ю. Сустерманс. Скрипт скачивает их, приводит к палитре музея (низкая
-# палитра, зерно, виньетка), режет под рамки и вшивает в src/galleryart.js
-# как data-URL, чтобы страница работала и по file://.
+# изображения из общественного достояния (Wikimedia Commons): Ньютон,
+# Эйнштейн, Кюри, Бор, Максвелл и два Сольвеевских конгресса (1911, 1927).
+# Скрипт скачивает их, приводит к палитре музея (низкая палитра, зерно,
+# виньетка), режет под рамки и вшивает в src/galleryart.js как data-URL,
+# чтобы страница работала и по file://.
 #
 # Запуск: python3 tools/make_gallery_art.py
 import base64
@@ -31,26 +31,26 @@ UA = {'User-Agent': 'black-mesa-museum/1.0 (educational demo)'}
 # пропорции текстуры = пропорции рамки в museum.js (galleryPaintings)
 ITEMS = [
     ('paintTest',
-     'Joseph Wright of Derby - Philosopher giving a lecture on the orrery - Google Art Project.jpg',
-     320, 237, 0.50),
+     'Solvay conference 1927 Version2.jpg',
+     320, 237, 0.52),
     ('paintXen',
-     'Joseph Mallord William Turner - Vesuvius in Eruption - Google Art Project.jpg',
-     320, 231, 0.52),
+     'Niels Bohr Albert Einstein3 by Ehrenfest.jpg',
+     320, 231, 0.55),
     ('paintCascade',
-     'John Martin - The Great Day of His Wrath - Google Art Project.jpg',
-     320, 207, 0.48),
+     'First solvay conference updated.png',
+     320, 207, 0.50),
     ('paintSpecimen',
-     'Haeckel Discomedusae 8.jpg',
-     200, 287, 0.50),
+     'Marie Curie c. 1920s.jpg',
+     200, 287, 0.30),
     ('paintBlueprint',
-     'CAH 0153r.png',
-     300, 215, 0.50),
+     'James Clerk Maxwell, G.J. Stodart, 1890.jpg',
+     300, 215, 0.28),
     ('paintLambda',
-     'Johannes Vermeer - The Astronomer - 1668.jpg',
-     232, 265, 0.46),
+     'Albert Einstein 1921 by F Schmutzer.jpg',
+     232, 265, 0.26),
     ('paintPortrait',
-     'Justus Sustermans - Portrait of Galileo Galilei, 1636.jpg',
-     220, 280, 0.42),
+     'Portrait of Sir Isaac Newton, 1689.jpg',
+     220, 280, 0.24),
 ]
 
 LEVELS = 24
@@ -119,6 +119,24 @@ def grade(im):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
+def tone(im, target=0.24):
+    """Выровнять среднюю яркость гаммой: тёмные гравюры не тонут, светлые фото
+    не выжигаются — в отличие от умножения, гамма не срезает света."""
+    a = np.asarray(im).astype(np.float32) / 255.0
+    m = float(a.mean())
+    if m <= 0.002:
+        return im
+    lo, hi = 0.2, 3.0
+    for _ in range(40):
+        g = (lo + hi) * 0.5
+        if float((a ** g).mean()) > target:
+            lo = g
+        else:
+            hi = g
+    b = np.clip(a ** ((lo + hi) * 0.5), 0.0, 1.0)
+    return Image.fromarray((b * 255.0).round().astype(np.uint8))
+
+
 def vignette(im, power=1.6, strength=0.30):
     w, h = im.size
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
@@ -149,7 +167,7 @@ def main():
             time.sleep(4)
         im = Image.open(io.BytesIO(raw)).convert('RGB')
         im = cover(im, tw, th, bias)
-        im = vignette(grade(im))
+        im = tone(vignette(grade(im)))
         out_path = os.path.join(OUT, key + '.jpg')
         im.save(out_path, 'JPEG', quality=90, optimize=True)
         b64 = base64.b64encode(open(out_path, 'rb').read()).decode('ascii')

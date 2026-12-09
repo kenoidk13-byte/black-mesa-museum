@@ -230,7 +230,7 @@
     }, { levels: 8 });
   }
   TEX.zoneEntry = zonePlate('ENTRANCE HALL', 'ВЕСТИБЮЛЬ', '#c8a24a');
-  TEX.zoneGallery = zonePlate('GALLERY I', 'АНОМАЛЬНЫЕ МАТЕРИАЛЫ', '#b6a86a');
+  TEX.zoneGallery = zonePlate('GALLERY I', 'ЛИКИ ФИЗИКИ', '#b6a86a');
   TEX.zoneBio = zonePlate('GALLERY II', 'КСЕНОБИОЛОГИЯ', '#7fae82');
   TEX.zoneRes = zonePlate('RESONANCE CHAMBER', 'ЗАЛ РЕЗОНАНСА', '#c2794a');
   TEX.zoneHeroes = zonePlate('HALL OF HEROES', 'ГЕРОИ BLACK MESA', '#8fb7d6');
