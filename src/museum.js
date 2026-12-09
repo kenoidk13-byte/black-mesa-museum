@@ -807,8 +807,8 @@
           // а metallic=1 без окружения уводит модель в чёрное.
           m.metalness = 0.0;
           m.roughness = Math.min(1.0, m.roughness === undefined ? 1.0 : m.roughness);
-          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
-          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 8; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 8; }
           if (m.metalnessMap) m.metalnessMap = null;
           m.needsUpdate = true;
         });
@@ -902,8 +902,8 @@
           // уводит металл в чёрное, поэтому гасим металличность.
           m.metalness = 0.0;
           m.roughness = 0.50;
-          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
-          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 8; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 8; }
           if (m.metalnessMap) m.metalnessMap = null;
           m.needsUpdate = true;
         });
@@ -1009,8 +1009,8 @@
           // модель в чёрное, поэтому гасим металличность.
           m.metalness = 0.0;
           m.roughness = 0.62;
-          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
-          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 8; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 8; }
           if (m.metalnessMap) m.metalnessMap = null;
           m.needsUpdate = true;
         });
@@ -1101,8 +1101,8 @@
           // модель в чёрное, поэтому гасим металличность.
           m.metalness = 0.0;
           m.roughness = 0.72;
-          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
-          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 8; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 8; }
           if (m.metalnessMap) m.metalnessMap = null;
           m.needsUpdate = true;
         });
@@ -1194,8 +1194,8 @@
           // модель в чёрное, поэтому гасим металличность.
           m.metalness = 0.0;
           m.roughness = 0.72;
-          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
-          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 8; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 8; }
           if (m.metalnessMap) m.metalnessMap = null;
           m.needsUpdate = true;
         });
@@ -1293,8 +1293,8 @@
           // модель в чёрное, поэтому гасим металличность.
           m.metalness = 0.0;
           m.roughness = 0.66;
-          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
-          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 8; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 8; }
           if (m.metalnessMap) m.metalnessMap = null;
           m.needsUpdate = true;
         });
@@ -1386,8 +1386,8 @@
         mats.forEach(function (m) {
           m.metalness = 0.0;
           m.roughness = 0.70;
-          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
-          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 8; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 8; }
           if (m.metalnessMap) m.metalnessMap = null;
           m.needsUpdate = true;
         });
@@ -1471,8 +1471,8 @@
         mats.forEach(function (m) {
           m.metalness = 0.0;
           m.roughness = 0.66;
-          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
-          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 8; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 8; }
           if (m.metalnessMap) m.metalnessMap = null;
           m.needsUpdate = true;
         });

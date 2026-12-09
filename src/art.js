@@ -62,10 +62,13 @@
     if (opts.post !== false) posterize(g, w, h, opts.levels || 8);
     if (opts.grain !== false) grain(g, w, h, opts.grainAmt || 10, 0.05);
     const t = new THREE.CanvasTexture(c);
-    t.magFilter = THREE.NearestFilter;
-    t.minFilter = THREE.NearestMipmapLinearFilter;
+    // Таблички и крупные надписи рисуем с линейной фильтрацией: буквы
+    // остаются чёткими под углом и не «сыпятся» пикселями. Остальные
+    // текстуры остаются nearest — это и есть стиль 1998 года.
+    t.magFilter = opts.linear ? THREE.LinearFilter : THREE.NearestFilter;
+    t.minFilter = opts.linear ? THREE.LinearMipmapLinearFilter : THREE.NearestMipmapLinearFilter;
     t.wrapS = t.wrapT = opts.repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-    t.anisotropy = 1;
+    t.anisotropy = opts.linear ? (opts.aniso || 8) : 1;
     return t;
   }
   function drawText(g, txt, cx, y, size, color, spacing) {
@@ -220,14 +223,14 @@
      НАСТЕННЫЕ ТАБЛИЧКИ ЗАЛОВ
      ================================================================ */
   function zonePlate(en, ru, accent) {
-    return mk(256, 72, function (g, w, h) {
+    return mk(512, 144, function (g, w, h) {
       g.fillStyle = '#20231c'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#2a2d24'; g.fillRect(3, 3, w - 6, h - 6);
-      g.strokeStyle = accent; g.lineWidth = 1; g.strokeRect(5.5, 5.5, w - 11, h - 11);
-      drawText(g, en, w / 2, 27, 18, accent, 2);
-      drawText(g, ru, w / 2, 50, 10, '#9b9476', 2);
-      specks(g, w, h, 260, '12,13,10', 0.25, 2);
-    }, { levels: 8 });
+      g.fillStyle = '#2a2d24'; g.fillRect(6, 6, w - 12, h - 12);
+      g.strokeStyle = accent; g.lineWidth = 2; g.strokeRect(11, 11, w - 22, h - 22);
+      drawText(g, en, w / 2, 54, 36, accent, 4);
+      drawText(g, ru, w / 2, 100, 20, '#9b9476', 4);
+      specks(g, w, h, 1040, '12,13,10', 0.25, 2);
+    }, { levels: 8, linear: true, aniso: 8 });
   }
   TEX.zoneEntry = zonePlate('ENTRANCE HALL', 'ВЕСТИБЮЛЬ', '#c8a24a');
   TEX.zoneGallery = zonePlate('GALLERY I', 'ЛИКИ ФИЗИКИ', '#b6a86a');
@@ -235,14 +238,14 @@
   TEX.zoneRes = zonePlate('RESONANCE CHAMBER', 'ЗАЛ РЕЗОНАНСА', '#c2794a');
   TEX.zoneHeroes = zonePlate('HALL OF HEROES', 'ГЕРОИ BLACK MESA', '#8fb7d6');
 
-  TEX.backDoorSign = mk(256, 72, function (g, w, h) {
+  TEX.backDoorSign = mk(512, 144, function (g, w, h) {
     g.fillStyle = '#1d1f1a'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#2a2d24'; g.fillRect(3, 3, w - 6, h - 6);
-    g.strokeStyle = '#b04a32'; g.lineWidth = 2; g.strokeRect(5, 5, w - 10, h - 10);
-    drawText(g, 'ВХОД ЗАКРЫТ', w / 2, 28, 22, '#d7c9a8', 2);
-    drawText(g, 'СЛУЖЕБНЫЙ ВЫХОД', w / 2, 52, 10, '#8f8c72', 2);
-    specks(g, w, h, 220, '12,13,10', 0.25, 2);
-  }, { levels: 8 });
+    g.fillStyle = '#2a2d24'; g.fillRect(6, 6, w - 12, h - 12);
+    g.strokeStyle = '#b04a32'; g.lineWidth = 4; g.strokeRect(10, 10, w - 20, h - 20);
+    drawText(g, 'ВХОД ЗАКРЫТ', w / 2, 56, 44, '#d7c9a8', 4);
+    drawText(g, 'СЛУЖЕБНЫЙ ВЫХОД', w / 2, 104, 20, '#8f8c72', 4);
+    specks(g, w, h, 880, '12,13,10', 0.25, 2);
+  }, { levels: 8, linear: true, aniso: 8 });
 
   /* ================================================================
      КАРТИНЫ
@@ -607,24 +610,24 @@
 
   /* музейная табличка с настоящим названием экспоната (читается вблизи) */
   TEX.label = function (title, code) {
-    return mk(240, 80, function (g, w, h) {
+    return mk(480, 160, function (g, w, h) {
       // тёмная пластина в тонком латунном окладе
       g.fillStyle = '#0b0b0e'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#b99a52'; g.fillRect(2, 2, w - 4, h - 4);
-      g.fillStyle = '#141419'; g.fillRect(5, 5, w - 10, h - 10);
-      g.fillStyle = 'rgba(185,154,82,0.22)'; g.fillRect(5, 5, w - 10, 1);
+      g.fillStyle = '#b99a52'; g.fillRect(4, 4, w - 8, h - 8);
+      g.fillStyle = '#141419'; g.fillRect(10, 10, w - 20, h - 20);
+      g.fillStyle = 'rgba(185,154,82,0.22)'; g.fillRect(10, 10, w - 20, 2);
       // сколы и потёртости оклада
       g.fillStyle = 'rgba(0,0,0,0.45)';
-      g.fillRect(9, h - 9, 22, 2); g.fillRect(w - 34, 8, 14, 2);
-      drawText(g, String(title).toUpperCase(), w / 2, 33, 17, '#e4dcc2', 1.1);
-      if (code) drawText(g, code, w / 2, 57, 10, '#a2925f', 1.6);
+      g.fillRect(18, h - 18, 44, 4); g.fillRect(w - 68, 16, 28, 4);
+      drawText(g, String(title).toUpperCase(), w / 2, 66, 34, '#e4dcc2', 2.2);
+      if (code) drawText(g, code, w / 2, 114, 20, '#a2925f', 3.2);
       // винтики по углам
       g.fillStyle = '#8c7434';
-      [[11, 11], [w - 12, 11], [11, h - 12], [w - 12, h - 12]].forEach(function (p) {
-        g.fillRect(p[0] - 1, p[1] - 1, 3, 3);
+      [[22, 22], [w - 23, 22], [22, h - 23], [w - 23, h - 23]].forEach(function (p) {
+        g.fillRect(p[0] - 2, p[1] - 2, 6, 6);
       });
-      specks(g, w, h, 26, '220,210,180', 0.10, 1);
-    }, { levels: 10, grainAmt: 3 });
+      specks(g, w, h, 104, '220,210,180', 0.10, 2);
+    }, { levels: 10, grainAmt: 3, linear: true, aniso: 8 });
   };
 
   /* лист с объявлением (мелкий текст для настроения) */
