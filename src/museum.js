@@ -34,7 +34,7 @@
   const colliders = [];       // [x, z, w, d]
   const rings = [];          // [cx, cz, r] — ограждения из канатов, сквозь них не пройти
   const doors = [];           // автоматические створки
-  const animated = { crystals: [], rings: [], beacons: [], rays: [], crabs: [] };
+  const animated = { crystals: [], rings: [], beacons: [], rays: [], crabs: [], hangers: [] };
   const flickerMats = [];
 
   /* ---------------- материалы ---------------- */
@@ -943,6 +943,99 @@
       if (window.console) console.warn('crowbar.glb:', err);
     });
   }
+  /* Настоящий барнакл (GLB) под потолком. В модели он уже сориентирован
+     верно: широкий присос сверху, тело с пастью и свисающая нить снизу,
+     поэтому её остаётся только подвесить и осветить. */
+  function mountBarnacle(x, topY, z, s, placeholder) {
+    const YAW = 2.05;
+    const rig = new THREE.Group();
+    rig.name = 'barnacle';
+    rig.position.set(x, topY, z);
+    group.add(rig);
+
+    // Свет только для модели; все лампы точечные с ограниченным радиусом,
+    // иначе они подсветят витрины в других залах.
+    const key = new THREE.PointLight(0xffe9cc, 4.40, 2.8, 2);
+    key.name = 'barnacle-key';
+    key.position.set(x + 0.58, topY - 1.00, z + 0.78);
+    const rim = new THREE.PointLight(0x9cc3e8, 2.30, 2.4, 2);
+    rim.name = 'barnacle-rim';
+    rim.position.set(x - 0.72, topY - 0.58, z - 0.70);
+    const fill = new THREE.PointLight(0xffd9b0, 1.90, 1.8, 2);
+    fill.name = 'barnacle-fill';
+    fill.position.set(x + 0.05, topY - 1.18, z + 0.26);
+    [key, rim, fill].forEach(function (o) { group.add(o); });
+
+    window.__barnacle = 'loading';
+    if (!THREE.GLTFLoader) { window.__barnacle = 'no-loader'; return; }
+
+    function applyModel(gltf) {
+      const root = gltf.scene;
+      root.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.raycast = function () {};        // наведение идёт по прокси
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) {
+          // Гамма-коррекции в музее нет: metallic=1 без окружения уводит
+          // модель в чёрное, поэтому гасим металличность.
+          m.metalness = 0.0;
+          m.roughness = 0.66;
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.metalnessMap) m.metalnessMap = null;
+          m.needsUpdate = true;
+        });
+      });
+      // Присос прижимаем к анкеру, тело центрируем по оси подвеса.
+      const box = new THREE.Box3().setFromObject(root);
+      const ctr = box.getCenter(new THREE.Vector3());
+      root.position.set(-ctr.x, -box.max.y, -ctr.z);
+      rig.add(root);
+      rig.scale.setScalar(s);
+      rig.rotation.y = YAW;
+      window.__barnacleBox = [box.min.toArray(), box.max.toArray()];
+      if (placeholder) placeholder.forEach(function (m) { if (m) group.remove(m); });
+      // он не вращается, но чуть покачивается на присосе
+      animated.hangers.push({ rig: rig, y: topY, ph: Math.random() * 6.283 });
+      window.__barnacle = 'ok';
+    }
+
+    // По file:// браузер не отдаёт .glb — там модель берётся из data-URL
+    // (src/barnacle_data.js, генерируется tools/make_barnacle_data.py).
+    function loadInline() {
+      try {
+        const bin = atob(window.BARNACLE_GLB);
+        const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+          window.__barnacle = 'failed';
+        });
+      } catch (e) {
+        window.__barnacle = 'failed';
+        if (window.console) console.warn('barnacle data:', e);
+      }
+    }
+
+    function loadFile() {
+      if (window.BARNACLE_GLB) { loadInline(); return; }
+      const tag = document.createElement('script');
+      tag.src = 'src/barnacle_data.js';
+      tag.onload = loadInline;
+      tag.onerror = function () { window.__barnacle = 'failed'; };
+      document.head.appendChild(tag);
+    }
+
+    if (location.protocol === 'file:') { loadFile(); return; }
+    new THREE.GLTFLoader().load('assets/models/barnacle.glb', applyModel, undefined, function (err) {
+      if (err && err.target && err.target.status === 404) {
+        window.__barnacle = 'failed';
+      } else {
+        loadFile();
+      }
+      if (window.console) console.warn('barnacle.glb:', err);
+    });
+  }
   /* банка с биомассой: стекло, жидкость, осадок, пузырьки, крышка, бирка */
   function specimenJar(x, y, z, s, tint) {
     s = s || 1;
@@ -1767,26 +1860,25 @@
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
       addCyl(0.015, 0.015, 0.018, 6, bx + c[0] * 0.19, bTop - 0.128, bz + c[1] * 0.19, M.brass);
     });
-    // основание и мышечный тяж с кольцами
-    addCyl(0.20, 0.28, 0.18, 10, bx, bTop - 0.20, bz, M.metalDark);
-    addRod(bx, bTop - 0.26, bz, bx, 2.56, bz, 0.085, muscle, 9);
+    // настоящий барнакл свисает с анкера; пока GLB грузится (или если его
+    // нет), под потолком висит собранный из примитивов
+    const bFallback = [];
+    bFallback.push(addCyl(0.20, 0.28, 0.18, 10, bx, bTop - 0.20, bz, M.metalDark));
+    bFallback.push(addRod(bx, bTop - 0.26, bz, bx, 2.56, bz, 0.085, muscle, 9));
     for (let i = 0; i < 4; i++) {
-      addCyl(0.088 - i * 0.003, 0.088 - i * 0.003, 0.026, 8, bx, 2.58 + i * 0.30, bz, darkFlesh);
+      bFallback.push(addCyl(0.088 - i * 0.003, 0.088 - i * 0.003, 0.026, 8, bx, 2.58 + i * 0.30, bz, darkFlesh));
     }
-    // тело и пасть
-    addSphere(0.30, bx, 2.40, bz, M.bone, 1.0, 0.8, 1.0, 12);
-    addSphere(0.20, bx, 2.20, bz, darkFlesh, 1.0, 0.72, 1.0, 10);
-    // зубы по кругу, загнуты вниз-внутрь
+    bFallback.push(addSphere(0.30, bx, 2.40, bz, M.bone, 1.0, 0.8, 1.0, 12));
+    bFallback.push(addSphere(0.20, bx, 2.20, bz, darkFlesh, 1.0, 0.72, 1.0, 10));
     for (let i = 0; i < 10; i++) {
       const a = i / 10 * Math.PI * 2;
-      addCone(0.017, 0.075, 4,
-        bx + Math.cos(a) * 0.155, 2.105, bz + Math.sin(a) * 0.155, M.bone, Math.PI, 0, 0);
+      bFallback.push(addCone(0.017, 0.075, 4,
+        bx + Math.cos(a) * 0.155, 2.105, bz + Math.sin(a) * 0.155, M.bone, Math.PI, 0, 0));
     }
-    // свисающие щупальца и капли
-    addRod(bx - 0.05, 2.06, bz + 0.02, bx - 0.09, 1.62, bz + 0.04, 0.007, M.bone, 3);
-    addRod(bx + 0.06, 2.05, bz - 0.01, bx + 0.10, 1.72, bz - 0.03, 0.007, M.bone, 3);
-    addRod(bx + 0.02, 2.04, bz + 0.06, bx + 0.01, 1.88, bz + 0.08, 0.006, M.bone, 3);
-    addSphere(0.014, bx - 0.09, 1.605, bz + 0.04, M.bone, 1, 1.4, 1, 6);
+    bFallback.push(addRod(bx - 0.05, 2.06, bz + 0.02, bx - 0.09, 1.62, bz + 0.04, 0.007, M.bone, 3));
+    bFallback.push(addRod(bx + 0.06, 2.05, bz - 0.01, bx + 0.10, 1.72, bz - 0.03, 0.007, M.bone, 3));
+    bFallback.push(addRod(bx + 0.02, 2.04, bz + 0.06, bx + 0.01, 1.88, bz + 0.08, 0.006, M.bone, 3));
+    mountBarnacle(bx, bTop - 0.105, bz, 1.25, bFallback);
     // силовой кабель к потолочной разводке
     addRod(bx - 0.20, bTop - 0.10, bz, bx - 0.20, 4.12, bz - 1.4, 0.012, M.pipe, 4);
     // подвесная табличка на двух нитях
@@ -1795,11 +1887,11 @@
     labelPlane('Барнакл', 'ОБРАЗЕЦ Б-1 · ПОДВЕС', bx + 0.65, 3.30, bz, 0.44, 0.17, 0, 0);
     addExhibit(
       (function () {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.0, 0.9), M.proxy);
-        p.position.set(bx, 2.35, bz);
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.25, 0.95), M.proxy);
+        p.position.set(bx, 3.18, bz);
         group.add(p);
         return p;
-      })(), bx, 2.35, bz,
+      })(), bx, 3.18, bz,
       'ОБРАЗЕЦ Б-1', 'Барнакл',
       'Хищник-ловушка: свешивается с потолка и ждёт, пока под ним пройдут. Этот экземпляр подвешен над декоративной балкой, якорь закреплён по технике безопасности — в отличие от оригинала.'
     );

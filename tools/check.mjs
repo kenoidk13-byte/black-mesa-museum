@@ -64,6 +64,11 @@ async function main() {
     if (st === 'ok' || st === 'failed') break;
     await sleep(200);
   }
+  for (let i = 0; i < 60; i++) {
+    const st = await evalJs('window.__barnacle || ""').catch(() => '');
+    if (st === 'ok' || st === 'failed') break;
+    await sleep(200);
+  }
   await sleep(800);
 
   const shots = [
@@ -84,6 +89,7 @@ async function main() {
     { name: '08b_door2_open', go: [0, -14.6, 0], wait: 1400 },
     { name: '09_bio_headcrab', go: [-2.6, -19.6, 0] },
     { name: '09b_bio_crab_close', go: [-2.6, -20.35, 0] },
+    { name: '09c_bio_barnacle', go: [2.8, -18.4, -29], pitch: 37 },
     { name: '10_bio_jars', go: [4.6, -23.2, -70] },
     { name: '11_res_lambda', go: [0, -30.2, 0] },
     { name: '11b_door3_open', go: [0, -26.4, 0], wait: 1600 },
@@ -104,6 +110,7 @@ async function main() {
 
   for (const s of shots) {
     await evalJs(`__go(${s.go[0]}, ${s.go[1]}, ${s.go[2]})`);
+    if (s.pitch) await evalJs(`__look(${s.go[2]}, ${s.pitch})`);
     await sleep(s.wait || 480);
     const stats = await evalJs('__stats()');
     const dbg = await evalJs('__dbg()');
@@ -176,7 +183,9 @@ async function main() {
     models: {
       headcrab: await evalJs('window.__headcrab || "none"'),
       crowbar: await evalJs('window.__crowbar || "none"'),
-      crowbarBox: await evalJs('window.__crowbarBox || null')
+      crowbarBox: await evalJs('window.__crowbarBox || null'),
+      barnacle: await evalJs('window.__barnacle || "none"'),
+      barnacleBox: await evalJs('window.__barnacleBox || null')
     },
     errs: await evalJs('window.__errs')
   };
