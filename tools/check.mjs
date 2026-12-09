@@ -74,6 +74,11 @@ async function main() {
     if (st === 'ok' || st === 'failed') break;
     await sleep(200);
   }
+  for (let i = 0; i < 60; i++) {
+    const st = await evalJs('window.__zombie || ""').catch(() => '');
+    if (st === 'ok' || st === 'failed') break;
+    await sleep(200);
+  }
   await sleep(800);
 
   const shots = [
@@ -92,10 +97,11 @@ async function main() {
     { name: '07_blueprint', go: [4.2, -13.6, 0] },
     { name: '08_bio_entry', go: [0, -17.6, 0] },
     { name: '08b_door2_open', go: [0, -14.6, 0], wait: 1400 },
-    { name: '09_bio_headcrab', go: [-2.6, -19.6, 0] },
-    { name: '09b_bio_crab_close', go: [-2.6, -20.35, 0] },
-    { name: '09c_bio_barnacle', go: [2.8, -18.4, -29], pitch: 37 },
-    { name: '10_bio_jars', go: [4.6, -23.2, -70] },
+    { name: '09_bio_headcrab', go: [-1.85, -20.8, 90] },
+    { name: '09b_bio_crab_close', go: [-2.55, -20.8, 90] },
+    { name: '09c_bio_barnacle', go: [0, -17.9, 0], pitch: 26 },
+    { name: '10_bio_zombie', go: [-1.95, -24.25, 90], pitch: -2 },
+    { name: '10_bio_jars', go: [2.1, -24.25, -90], pitch: -4 },
     { name: '11_res_lambda', go: [0, -30.2, 0] },
     { name: '11b_door3_open', go: [0, -26.4, 0], wait: 1600 },
     { name: '12_res_machine', go: [0, -33.0, 0] },
@@ -193,7 +199,9 @@ async function main() {
       barnacle: await evalJs('window.__barnacle || "none"'),
       barnacleBox: await evalJs('window.__barnacleBox || null'),
       freeman: await evalJs('window.__freeman || "none"'),
-      freemanBox: await evalJs('window.__freemanBox || null')
+      freemanBox: await evalJs('window.__freemanBox || null'),
+      zombie: await evalJs('window.__zombie || "none"'),
+      zombieBox: await evalJs('window.__zombieBox || null')
     },
     errs: await evalJs('window.__errs')
   };

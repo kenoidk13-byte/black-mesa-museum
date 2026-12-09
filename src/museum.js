@@ -1040,6 +1040,98 @@
       if (window.console) console.warn('freeman.glb:', err);
     });
   }
+  /* Настоящий зомби (GLB) в стеклянной камере ксенобиологии. Модель стоит
+     на ногах; ставим её на поворотный диск внутри витрины и медленно
+     поворачиваем в общем ритме музея, чтобы были видны все детали. */
+  function mountZombie(x, footY, z, s) {
+    const YAW = -0.55;
+    const rig = new THREE.Group();
+    rig.name = 'zombie';
+    rig.position.set(x, footY, z);
+    group.add(rig);
+
+    // Свет только для модели, точечный и с ограниченным радиусом: витрины
+    // соседних залов он не задевает.
+    const key = new THREE.PointLight(0xffeedd, 1.75, 3.0, 2);
+    key.name = 'zombie-key';
+    key.position.set(x + 0.58, footY + 1.38, z + 0.62);
+    const rim = new THREE.PointLight(0x9cc3e8, 0.92, 2.8, 2);
+    rim.name = 'zombie-rim';
+    rim.position.set(x - 0.62, footY + 1.42, z - 0.58);
+    const fill = new THREE.PointLight(0xffd9b0, 0.65, 2.2, 2);
+    fill.name = 'zombie-fill';
+    fill.position.set(x + 0.04, footY + 0.42, z + 0.68);
+    [key, rim, fill].forEach(function (o) { group.add(o); });
+
+    window.__zombie = 'loading';
+    if (!THREE.GLTFLoader) { window.__zombie = 'no-loader'; return; }
+
+    function applyModel(gltf) {
+      const root = gltf.scene;
+      root.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.raycast = function () {};        // наведение идёт по прокси
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) {
+          // Гамма-коррекции в музее нет; metallic=1 без окружения уводит
+          // модель в чёрное, поэтому гасим металличность.
+          m.metalness = 0.0;
+          m.roughness = 0.72;
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.metalnessMap) m.metalnessMap = null;
+          m.needsUpdate = true;
+        });
+      });
+      // Ноги — на диск, сам — по оси вращения.
+      const box = new THREE.Box3().setFromObject(root);
+      const ctr = box.getCenter(new THREE.Vector3());
+      root.position.set(-ctr.x, -box.min.y, -ctr.z);
+      rig.add(root);
+      rig.scale.setScalar(s);
+      rig.rotation.y = YAW;
+      window.__zombieBox = [box.min.toArray(), box.max.toArray()];
+      // на поворотном диске: тот же оборот, что у остальных экспонатов
+      animated.crabs.push({ rig: rig, y: footY, yaw: YAW, ph: Math.random() * 6.283 });
+      window.__zombie = 'ok';
+    }
+
+    // По file:// браузер не отдаёт .glb — там модель берётся из data-URL
+    // (src/zombie_data.js, генерируется tools/make_zombie_data.py).
+    function loadInline() {
+      try {
+        const bin = atob(window.ZOMBIE_GLB);
+        const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+          window.__zombie = 'failed';
+        });
+      } catch (e) {
+        window.__zombie = 'failed';
+        if (window.console) console.warn('zombie data:', e);
+      }
+    }
+
+    function loadFile() {
+      if (window.ZOMBIE_GLB) { loadInline(); return; }
+      const tag = document.createElement('script');
+      tag.src = 'src/zombie_data.js';
+      tag.onload = loadInline;
+      tag.onerror = function () { window.__zombie = 'failed'; };
+      document.head.appendChild(tag);
+    }
+
+    if (location.protocol === 'file:') { loadFile(); return; }
+    new THREE.GLTFLoader().load('assets/models/zombie.glb', applyModel, undefined, function (err) {
+      if (err && err.target && err.target.status === 404) {
+        window.__zombie = 'failed';
+      } else {
+        loadFile();
+      }
+      if (window.console) console.warn('zombie.glb:', err);
+    });
+  }
   /* Настоящий барнакл (GLB) под потолком. В модели он уже сориентирован
      верно: широкий присос сверху, тело с пастью и свисающая нить снизу,
      поэтому её остаётся только подвесить и осветить. */
@@ -1592,9 +1684,9 @@
     addLight(-5.95, 3.10, -20.5, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
     addLight(-5.95, 3.10, -25.0, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
     addLight(5.95, 3.10, -20.5, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
-    addLight(-2.6, 1.55, -21.5, GREEN[0], GREEN[1], GREEN[2], 0.95, 3.2, 0, 0);
-    addLight(5.9, 1.55, -24.0, GREEN[0], GREEN[1], GREEN[2], 0.85, 3.0, 0, 0);
-    addLight(2.8, 1.45, -25.5, GREEN[0], GREEN[1], GREEN[2], 0.85, 3.0, 0, 0);
+    addLight(-4.05, 1.55, -20.8, GREEN[0], GREEN[1], GREEN[2], 0.95, 3.2, 0, 0);
+    addLight(4.55, 1.45, -24.25, GREEN[0], GREEN[1], GREEN[2], 0.85, 3.0, 0, 0);
+    addLight(3.95, 1.45, -21.2, GREEN[0], GREEN[1], GREEN[2], 0.85, 3.0, 0, 0);
     addLight(0, 3.10, -17.6, 1.0, 0.55, 0.35, 0.60, 3.4, 0, 0);          // красная лампа у прохода
 
     // зал резонанса
@@ -1834,74 +1926,70 @@
     addBox(0.04, 0.62, 0.42, 7.87, 1.35, -6.4, M.metalDark);
 
     /* ---------------- ксенобиология ---------------- */
-    // витрина с хедкрабом
-    const hbTop = glassCase(-2.6, -21.5, 1.15, 1.15, 0.90, 1.06, 'Хедкраб', 'ОБРАЗЕЦ X-07');
+    // витрина с хедкрабом — на левой линии, ближе ко входу
+    const hcX = -4.05, hcZ = -20.80;
+    glassCase(hcX, hcZ, 1.15, 1.15, 0.90, 1.06, 'Хедкраб', 'ОБРАЗЕЦ X-07');
     // подиум внутри витрины и бархатная подушка на нём: чучело оказывается
     // на уровне глаз посетителя, а не на самом дне ящика
-    addCyl(0.36, 0.40, 0.17, 18, -2.6, 1.195, -21.5, M.metalDark);
-    addCyl(0.412, 0.412, 0.035, 18, -2.6, 1.262, -21.5, M.brass);
-    addCyl(0.41, 0.41, 0.016, 24, -2.6, 1.288, -21.5, M.velvet);
+    addCyl(0.36, 0.40, 0.17, 18, hcX, 1.195, hcZ, M.metalDark);
+    addCyl(0.412, 0.412, 0.035, 18, hcX, 1.262, hcZ, M.brass);
+    addCyl(0.41, 0.41, 0.016, 24, hcX, 1.288, hcZ, M.velvet);
     // «собранный из примитивов» хедкраб виден, пока грузится настоящая
     // модель (и остаётся запасным вариантом, если GLB недоступен)
     const hbFrom = group.children.length;
-    buildHeadcrab(-2.6, 1.296, -21.5, 1.05);
-    mountHeadcrab(-2.6, 1.296, -21.5, 0.82, group.children.slice(hbFrom));
+    buildHeadcrab(hcX, 1.296, hcZ, 1.05);
+    mountHeadcrab(hcX, 1.296, hcZ, 0.82, group.children.slice(hbFrom));
     // наклейки клеятся на стекло (3 мм от плоскости), а не висят в воздухе
-    const hbGlassZ = -21.5 + 1.15 / 2 - 0.02;      // передняя плоскость стекла витрины
-    decal('z', hbGlassZ - 0.012, -2.40, -2.10, 1.66, 1.80, 1, M.signSector);
+    const hbGlassZ = hcZ + 1.15 / 2 - 0.02;      // передняя плоскость стекла витрины
+    decal('z', hbGlassZ - 0.012, hcX + 0.20, hcX + 0.50, 1.66, 1.80, 1, M.signSector);
     addExhibit(
       (function () {
         const p = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.1, 1.35), M.proxy);
-        p.position.set(-2.6, 1.5, -21.5);
+        p.position.set(hcX, 1.5, hcZ);
         group.add(p);
         return p;
-      })(), -2.6, 1.5, -21.5,
+      })(), hcX, 1.5, hcZ,
       'ОБРАЗЕЦ X-07', 'Хедкраб',
       'Паразит, присасывается к носителю и перехватывает нервную систему. В витрине — чучело: живые особи в экспозицию не допускаются, даже под стеклом. Табличка «не кормить» сохранилась с прошлой выставки.'
     );
-    // полка с банками у правой стены
-    addBox(0.46, 0.08, 2.30, 6.12, 1.18, -24.0, M.metal);
-    addBox(0.40, 0.08, 2.30, 6.12, 0.66, -24.0, M.metal);
-    addBox(0.06, 1.20, 2.30, 6.32, 0.60, -24.0, M.metalDark);
-    // штатив-держатель полки
-    [-24.72, -23.30].forEach(function (zz) {
-      addBox(0.30, 0.05, 0.05, 6.20, 1.14, zz, M.metalDark);
-    });
-    // дозиметр и кабель к банкам
-    addBox(0.13, 0.16, 0.09, 6.12, 1.24, -23.02, M.metalDark);
-    wallX(6.055, -23.075, -22.975, 1.18, 1.30, -1, M.screen, { su: 1, sv: 1, tileU: 0.10, tileV: 0.12 });
+    // биобанк — отдельный стеклянный куб на правой линии, в глубине зала,
+    // а не полка на стене: банки стоят в два яруса и видны со всех сторон
+    const bkX = 4.55, bkZ = -24.25;
+    glassCase(bkX, bkZ, 1.15, 1.15, 1.20, 0.55, 'Биобанк · серия C', 'ЛАБОРАТОРИЯ C-33');
+    // внутренняя полка: второй ярус банок
+    addBox(1.04, 0.035, 1.04, bkX, 1.13, bkZ, M.metal);
+    // дозиметр на тумбе: корпус, экран, зелёный светодиод и кабель к раме
+    addBox(0.13, 0.16, 0.09, bkX + 0.40, 0.42, bkZ + 0.620, M.metalDark);
+    wallZ(bkZ + 0.668, bkX + 0.340, bkX + 0.460, 0.370, 0.470, 1, M.screen, { su: 1, sv: 1, tileU: 0.12, tileV: 0.10 });
     const dosLed = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 5), ledMat(0x7cff9a, 1.3));
-    dosLed.position.set(6.19, 1.18, -22.96);
+    dosLed.position.set(bkX + 0.40, 0.352, bkZ + 0.671);
     group.add(dosLed);
-    addRod(6.13, 1.31, -23.05, 6.10, 1.34, -23.36, 0.006, M.metalDark, 3);
-    addRod(6.11, 1.34, -23.36, 6.13, 1.33, -24.02, 0.006, M.metalDark, 3);
-    addRod(6.13, 1.33, -24.02, 6.10, 1.34, -24.62, 0.006, M.metalDark, 3);
-    // табличка биобанка
-    labelPlane('Биобанк · серия C', 'ЛАБОРАТОРИЯ C-33', 6.44, 1.00, -24.0, 0.74, 0.20, -Math.PI / 2, 0);
-    specimenJar(6.10, 1.22, -24.72, 1.0, 0x5cae7a);
-    specimenJar(6.10, 1.22, -24.00, 0.9, 0x7ca85c);
-    specimenJar(6.10, 1.22, -23.30, 1.05, 0x4f9e9a);
-    specimenJar(6.10, 0.70, -24.40, 0.85, 0x6f9a4c);
-    specimenJar(6.10, 0.70, -23.66, 0.9, 0x8aa85c);
+    addRod(bkX + 0.40, 0.50, bkZ + 0.62, bkX + 0.40, 0.60, bkZ + 0.58, 0.006, M.metalDark, 3);
+    // банки: три на дне камеры, две на полке
+    specimenJar(bkX - 0.31, 0.60, bkZ - 0.24, 1.0, 0x5cae7a);
+    specimenJar(bkX, 0.60, bkZ - 0.25, 0.9, 0x7ca85c);
+    specimenJar(bkX + 0.31, 0.60, bkZ - 0.23, 1.05, 0x4f9e9a);
+    specimenJar(bkX - 0.17, 1.15, bkZ + 0.10, 0.85, 0x6f9a4c);
+    specimenJar(bkX + 0.17, 1.15, bkZ + 0.10, 0.9, 0x8aa85c);
     addExhibit(
       (function () {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.5, 2.5), M.proxy);
-        p.position.set(6.12, 1.1, -24.0);
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.95, 1.35), M.proxy);
+        p.position.set(bkX, 1.16, bkZ);
         group.add(p);
         return p;
-      })(), 6.12, 1.10, -24.0,
+      })(), bkX, 1.16, bkZ,
       'БИОБАНК', 'Биобанк · серия C',
-      'Пять ёмкостей с консервированной биомассой с Ксена. Жидкость светится от слабого гамма-фона; дозиметр на полке показывает норму — почти. Опечатано лабораторией C-33.'
+      'Пять ёмкостей с консервированной биомассой с Ксена. Жидкость светится от слабого гамма-фона; дозиметр на тумбе показывает норму — почти. Опечатано лабораторией C-33.'
     );
-    colliders.push([6.12, -24.0, 1.0, 2.6]);
-    // кладка яиц
-    const egTop = glassCase(2.7, -25.3, 1.35, 1.35, 0.95, 1.02, 'Выводковая камера', 'КЛАДКА · X-12');
+    // кладка яиц — на правой линии, напротив хедкраба
+    const egX = 3.95, egZ = -21.20;
+    const egTop = glassCase(egX, egZ, 1.35, 1.35, 0.95, 1.02, 'Выводковая камера', 'КЛАДКА · X-12');
     // гнездо: сухие волокна
     for (let i = 0; i < 16; i++) {
       const a = i / 16 * Math.PI * 2 + 0.2;
       const r0 = 0.16 + (i % 4) * 0.05;
-      addRod(2.7 + Math.cos(a) * r0, egTop + 0.014, -25.3 + Math.sin(a) * r0,
-             2.7 + Math.cos(a + 0.6) * 0.46, egTop + 0.008, -25.3 + Math.sin(a + 0.6) * 0.46,
+      addRod(egX + Math.cos(a) * r0, egTop + 0.014, egZ + Math.sin(a) * r0,
+             egX + Math.cos(a + 0.6) * 0.46, egTop + 0.008, egZ + Math.sin(a + 0.6) * 0.46,
              0.005, M.wood, 3);
     }
     // вязкая плёнка на дне
@@ -1909,44 +1997,63 @@
       color: 0x43613a, transparent: true, opacity: 0.26, depthWrite: false, fog: true
     }));
     slime.rotation.x = -Math.PI / 2;
-    slime.position.set(2.7, egTop + 0.007, -25.3);
+    slime.position.set(egX, egTop + 0.007, egZ);
     group.add(slime);
     const veinMat = new THREE.MeshBasicMaterial({ color: 0x6a5a44, fog: true });
     for (let i = 0; i < 5; i++) {
       const a = i / 5 * Math.PI * 2;
-      const ex = 2.7 + Math.cos(a) * 0.25, ez = -25.3 + Math.sin(a) * 0.25;
-      addSphere(0.17, ex, egTop + 0.16, ez, M.bone, 1.0, 1.18, 1.0, 10);
+      const vx = egX + Math.cos(a) * 0.25, vz = egZ + Math.sin(a) * 0.25;
+      addSphere(0.17, vx, egTop + 0.16, vz, M.bone, 1.0, 1.18, 1.0, 10);
       // прожилки на скорлупе
       for (let k = 0; k < 3; k++) {
         const b = a + (k - 1) * 0.6;
-        addRod(ex + Math.cos(b) * 0.055, egTop + 0.055, ez + Math.sin(b) * 0.055,
-               ex + Math.cos(b) * 0.105, egTop + 0.27, ez + Math.sin(b) * 0.105,
+        addRod(vx + Math.cos(b) * 0.055, egTop + 0.055, vz + Math.sin(b) * 0.055,
+               vx + Math.cos(b) * 0.105, egTop + 0.27, vz + Math.sin(b) * 0.105,
                0.004, veinMat, 3);
       }
     }
-    addSphere(0.20, 2.7, egTop + 0.18, -25.3, M.bone, 1.0, 1.25, 1.0, 10);
+    addSphere(0.20, egX, egTop + 0.18, egZ, M.bone, 1.0, 1.25, 1.0, 10);
     // треснувшее яйцо
-    addSphere(0.12, 2.36, egTop + 0.095, -24.94, M.bone, 1.0, 0.78, 1.0, 9);
-    addCone(0.085, 0.06, 7, 2.36, egTop + 0.058, -24.94,
+    addSphere(0.12, egX - 0.34, egTop + 0.095, egZ + 0.36, M.bone, 1.0, 0.78, 1.0, 9);
+    addCone(0.085, 0.06, 7, egX - 0.34, egTop + 0.058, egZ + 0.36,
       new THREE.MeshBasicMaterial({ color: 0x1c2418, fog: true }), Math.PI, 0, 0);
     // датчик температуры с проводом
-    addBox(0.09, 0.11, 0.03, 2.10, egTop + 0.34, -24.70, M.metalDark);
+    addBox(0.09, 0.11, 0.03, egX - 0.60, egTop + 0.34, egZ + 0.60, M.metalDark);
     const tLed = new THREE.Mesh(new THREE.SphereGeometry(0.007, 6, 5), ledMat(0xffb066, 1.3));
-    tLed.position.set(2.10, egTop + 0.375, -24.685);
+    tLed.position.set(egX - 0.60, egTop + 0.375, egZ + 0.615);
     group.add(tLed);
-    addRod(2.10, egTop + 0.285, -24.70, 2.10, egTop + 0.02, -24.70, 0.005, M.metalDark, 3);
+    addRod(egX - 0.60, egTop + 0.285, egZ + 0.60, egX - 0.60, egTop + 0.02, egZ + 0.60, 0.005, M.metalDark, 3);
     addExhibit(
       (function () {
         const p = new THREE.Mesh(new THREE.BoxGeometry(1.55, 2.1, 1.55), M.proxy);
-        p.position.set(2.7, 1.5, -25.3);
+        p.position.set(egX, 1.5, egZ);
         group.add(p);
         return p;
-      })(), 2.7, 1.5, -25.3,
+      })(), egX, 1.5, egZ,
       'КЛАДКА', 'Выводковая камера',
       'Яйца извлечены из гнезда на нижнем уровне. Оболочка тёплая на ощупь даже спустя годы; по документам одно яйцо до сих пор числится как «inert». Рядом лежит журнал наблюдений без последних страниц.'
     );
-    // барнакл под потолком (сдвинут от входа вглубь зала)
-    const bx = 3.8, bz = -20.2, bTop = 3.95;
+    // стеклянная камера с настоящим зомби у левой стены
+    const zx = -4.55, zz = -24.25;
+    const zcTop = glassCase(zx, zz, 1.55, 1.55, 1.95, 0.50, 'Зомби', 'ОБРАЗЕЦ X-09');
+    // предупреждающий кант в основании и поворотный диск внутри
+    addBox(1.61, 0.040, 1.61, zx, 0.062, zz, M.hazard);
+    addCyl(0.46, 0.47, 0.030, 20, zx, zcTop + 0.05 + 0.015, zz, M.metalDark);
+    addCyl(0.475, 0.475, 0.020, 24, zx, zcTop + 0.05 + 0.037, zz, M.brass);
+    const zFoot = zcTop + 0.05 + 0.048;
+    mountZombie(zx, zFoot, zz, 1.60);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.15, 1.45), M.proxy);
+        p.position.set(zx, 1.52, zz);
+        group.add(p);
+        return p;
+      })(), zx, 1.52, zz,
+      'ОБРАЗЕЦ X-09', 'Зомби',
+      'Носитель, перехваченный хедкрабом: тело живо, но управляется паразитом. Экземпляр заперт в стеклянной камере и медленно поворачивается — так видны и шов комбинезона, и зажимы на суставах. В журнале наблюдений объект до сих пор числится «спокойным».'
+    );
+    // барнакл под потолком — по центру зала, над проходом
+    const bx = 0, bz = -21.0, bTop = 3.95;
     const darkFlesh = new THREE.MeshBasicMaterial({ color: 0x241610, vertexColors: true, fog: true });
     const muscle = new THREE.MeshBasicMaterial({ color: 0x6a5a4a, vertexColors: true, fog: true });
     // анкер на балке
@@ -1970,9 +2077,9 @@
       bFallback.push(addCone(0.017, 0.075, 4,
         bx + Math.cos(a) * 0.155, 2.105, bz + Math.sin(a) * 0.155, M.bone, Math.PI, 0, 0));
     }
-    bFallback.push(addRod(bx - 0.05, 2.06, bz + 0.02, bx - 0.09, 1.62, bz + 0.04, 0.007, M.bone, 3));
-    bFallback.push(addRod(bx + 0.06, 2.05, bz - 0.01, bx + 0.10, 1.72, bz - 0.03, 0.007, M.bone, 3));
-    bFallback.push(addRod(bx + 0.02, 2.04, bz + 0.06, bx + 0.01, 1.88, bz + 0.08, 0.006, M.bone, 3));
+    bFallback.push(addRod(bx - 0.05, 2.06, bz + 0.02, bx - 0.09, 2.00, bz + 0.04, 0.007, M.bone, 3));
+    bFallback.push(addRod(bx + 0.06, 2.05, bz - 0.01, bx + 0.10, 2.01, bz - 0.03, 0.007, M.bone, 3));
+    bFallback.push(addRod(bx + 0.02, 2.04, bz + 0.06, bx + 0.01, 2.02, bz + 0.08, 0.006, M.bone, 3));
     mountBarnacle(bx, bTop - 0.105, bz, 1.25, bFallback);
     // силовой кабель к потолочной разводке
     addRod(bx - 0.20, bTop - 0.10, bz, bx - 0.20, 4.12, bz - 1.4, 0.012, M.pipe, 4);
@@ -1992,64 +2099,6 @@
     );
     // балка, с которой свисает
     addBox(9.0, 0.18, 0.22, 0, 4.02, bz, M.metalDark);
-    // стол препаратора: столешница, каркас, полка
-    addBox(1.60, 0.06, 0.80, -5.10, 0.92, -18.40, M.metal);
-    addBox(1.56, 0.02, 0.76, -5.10, 0.885, -18.40, M.metalDark);
-    addBox(0.08, 0.88, 0.08, -5.80, 0.44, -18.10, M.metalDark);
-    addBox(0.08, 0.88, 0.08, -4.40, 0.44, -18.10, M.metalDark);
-    addBox(0.08, 0.88, 0.08, -5.80, 0.44, -18.70, M.metalDark);
-    addBox(0.08, 0.88, 0.08, -4.40, 0.44, -18.70, M.metalDark);
-    addBox(1.50, 0.03, 0.70, -5.10, 0.30, -18.40, M.metalDark);   // нижняя полка
-    addBox(1.56, 0.14, 0.02, -5.10, 0.80, -18.005, M.metalDark);   // передний фартук
-    // микроскоп: основание, тубус, окуляр, объектив
-    addBox(0.17, 0.035, 0.13, -5.62, 0.965, -18.62, M.metalDark);
-    addBox(0.035, 0.20, 0.035, -5.62, 1.075, -18.66, M.metal);
-    addBoxRot(0.10, 0.035, 0.17, -5.60, 1.175, -18.60, M.metal, 0.32, 0, 0);
-    addCyl(0.020, 0.020, 0.075, 8, -5.56, 1.235, -18.53, M.metalDark);
-    addCyl(0.026, 0.020, 0.075, 8, -5.60, 1.105, -18.50, M.metal);
-    // лоток с инструментами
-    addBox(0.32, 0.018, 0.22, -4.92, 0.958, -18.62, M.metal);
-    addBox(0.30, 0.014, 0.20, -4.92, 0.966, -18.62, M.metalDark);
-    addRod(-5.02, 0.985, -18.66, -4.86, 0.975, -18.60, 0.004, M.metal, 4);   // скальпель
-    addBox(0.045, 0.012, 0.018, -5.05, 0.982, -18.67, M.metalDark);
-    addRod(-4.96, 0.982, -18.56, -4.86, 0.982, -18.55, 0.003, M.metal, 3);   // пинцет
-    addRod(-4.96, 0.978, -18.58, -4.86, 0.978, -18.57, 0.003, M.metal, 3);
-    // штатив с пробирками
-    addBox(0.24, 0.02, 0.09, -5.28, 0.955, -18.20, M.metalDark);
-    for (let i = 0; i < 3; i++) {
-      addCyl(0.020, 0.020, 0.11, 8, -5.36 + i * 0.075, 1.015, -18.20, M.glass);
-      addCyl(0.014, 0.014, 0.075, 7, -5.36 + i * 0.075, 1.00, -18.20,
-        new THREE.MeshBasicMaterial({ color: i === 1 ? 0x7ca85c : 0x4f9e9a, fog: true }));
-    }
-    // настольная лампа с плафоном
-    addCyl(0.07, 0.08, 0.03, 9, -4.62, 0.96, -18.68, M.metalDark);
-    addRod(-4.62, 0.97, -18.68, -4.66, 1.24, -18.66, 0.014, M.metal, 5);
-    addRod(-4.66, 1.24, -18.66, -4.78, 1.30, -18.60, 0.012, M.metal, 5);
-    addCone(0.11, 0.09, 8, -4.83, 1.28, -18.58, M.metal, 0, 0, 0.4);
-    const tblBulb = new THREE.Mesh(new THREE.SphereGeometry(0.028, 7, 6), ledMat(0xffe9c6, 1.5));
-    tblBulb.position.set(-4.85, 1.255, -18.57);
-    group.add(tblBulb);
-    // бумаги, планшет с зажимом, коробка проб
-    addBox(0.26, 0.010, 0.20, -5.00, 0.955, -18.22, M.notice, 0.1);
-    addBox(0.26, 0.010, 0.20, -5.02, 0.965, -18.20, M.notice, -0.05);
-    addBox(0.20, 0.015, 0.15, -5.35, 0.957, -18.48, M.wood, 0.2);
-    addBox(0.03, 0.008, 0.05, -5.35, 0.968, -18.44, M.metal);
-    addBox(0.16, 0.12, 0.14, -5.55, 1.02, -18.22, M.metalDark);
-    addBox(0.13, 0.02, 0.11, -5.55, 1.085, -18.22, M.metal);
-    // провод от лампы вниз
-    addRod(-4.62, 0.95, -18.70, -4.62, 0.35, -18.76, 0.006, M.metalDark, 4);
-    labelPlane('Стол препаратора', 'РАБОЧЕЕ МЕСТО · C-33', -5.10, 0.80, -17.992, 0.50, 0.15, 0, 0);
-    colliders.push([-5.10, -18.40, 1.7, 0.9]);
-    addExhibit(
-      (function () {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 1.0), M.proxy);
-        p.position.set(-5.10, 1.0, -18.40);
-        group.add(p);
-        return p;
-      })(), -5.10, 1.02, -18.40,
-      'СТОЛ', 'Стол препаратора',
-      'Инструменты, лоток и планшет с записями. Последняя строка в журнале: «образец вёл себя спокойно». Ниже — вырванный лист.'
-    );
     decal('z', B.z1 + 0.004, 4.5, 6.0, 3.10, 3.38, -1, M.zoneBio);
 
     /* ---------------- зал резонанса ---------------- */
