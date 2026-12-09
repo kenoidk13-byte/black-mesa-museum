@@ -794,8 +794,9 @@
   /* Настоящая 3D-модель хедкраба (GLB) в витрине.
      Пока грузится — стоит собранный из примитивов; если файл недоступен
      (например, страница открыта по file://), он и остаётся. */
-  function mountHeadcrab(x, footY, z, s, placeholder) {
-    const YAW = 0.42;
+  function mountHeadcrab(x, footY, z, s, placeholder, opts) {
+    opts = opts || {};
+    const YAW = opts.yaw === undefined ? 0.42 : opts.yaw;
     const rig = new THREE.Group();
     rig.name = 'headcrab';
     rig.position.set(x, footY, z);
@@ -816,7 +817,11 @@
     top.position.set(x, footY + 0.84, z);
     const amb = new THREE.AmbientLight(0x3d352c, 0.82);
     amb.name = 'crab-amb';
-    [key, key.target, rim, rim.target, top, amb].forEach(function (o) { group.add(o); });
+    const lights = [key, key.target, rim, rim.target, top, amb];
+    // ambientLight светит на все lit-материалы сцены: второму хедкрабу он
+    // не нужен, иначе витрина в ксенобиологии станет ярче
+    if (opts.amb === false) lights.pop();
+    lights.forEach(function (o) { group.add(o); });
 
     window.__headcrab = 'loading';
     if (!THREE.GLTFLoader) { window.__headcrab = 'no-loader'; return; }
@@ -848,7 +853,11 @@
       rig.scale.setScalar(s);
       rig.rotation.y = YAW;
       placeholder.forEach(function (m) { group.remove(m); });
-      animated.crabs.push({ rig: rig, y: footY, yaw: YAW, ph: Math.random() * 6.283 });
+      // витринный экземпляр медленно вращается на подушке, «ручной» на
+      // скамье сидит неподвижно и смотрит в зал
+      if (!opts.still) {
+        animated.crabs.push({ rig: rig, y: footY, yaw: YAW, ph: Math.random() * 6.283 });
+      }
       window.__headcrab = 'ok';
     }
 
@@ -2277,6 +2286,13 @@
     );
     // скамья — на той же линии, по центру западной стены
     bench(-4.10, 6.00, 2.2, true, 1);
+    // на скамье сидит второй хедкраб — «ручной» экземпляр смотрителя
+    // (образец X-07 остаётся в витрине ксенобиологии). Сидит неподвижно
+    // и смотрит в зал, как человек, присевший на лавку.
+    const benchCrabFrom = group.children.length;
+    buildHeadcrab(-4.10, 0.497, 6.00, 0.62);
+    mountHeadcrab(-4.10, 0.497, 6.00, 0.62, group.children.slice(benchCrabFrom),
+      { still: true, yaw: 0, amb: false });
     // урна
     addCyl(0.22, 0.26, 0.62, 8, -5.9, 0.31, 9.9, M.metalDark);
     // стопка ящиков у стены — чёрный ход
