@@ -71,12 +71,26 @@
     t.anisotropy = opts.linear ? (opts.aniso || 8) : 1;
     return t;
   }
-  function drawText(g, txt, cx, y, size, color, spacing) {
-    g.font = 'bold ' + size + 'px "Courier New", monospace';
-    g.textBaseline = 'middle';
+  /* Шрифт интерфейса. Half-Life нарисован Trebuchet MS — системным
+     гуманистическим шрифтом Windows из 1996 года; Valve запекала его
+     в спрайты, поэтому буквы и выглядят «приборными». Берём тот же
+     шрифт, а на случай чужой системы оставляем ближайшие похожие. */
+  const UI_FONT = '"Trebuchet MS", "Segoe UI", Tahoma, Verdana, sans-serif';
+  function textWidth(g, txt, size, spacing) {
+    g.font = 'bold ' + size + 'px ' + UI_FONT;
     let total = 0;
     for (const ch of txt) total += g.measureText(ch).width + spacing;
-    total -= spacing;
+    return total - spacing;
+  }
+  function drawText(g, txt, cx, y, size, color, spacing) {
+    // пропорциональный шрифт шире моноширинного: если надпись не влезает
+    // в полотно, кегль аккуратно уменьшается, а не обрезается по краям
+    const maxW = g.canvas.width - 10;
+    let sz = size;
+    while (sz > 5 && textWidth(g, txt, sz, spacing) > maxW) sz -= 0.5;
+    g.font = 'bold ' + sz + 'px ' + UI_FONT;
+    g.textBaseline = 'middle';
+    const total = textWidth(g, txt, sz, spacing);
     let x = cx - total / 2;
     g.fillStyle = color;
     for (const ch of txt) { g.fillText(ch, x, y); x += g.measureText(ch).width + spacing; }
@@ -247,7 +261,7 @@
 
     // номера залов
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = 'bold 9px "Courier New", monospace';
+    g.font = 'bold 9px ' + UI_FONT;
     R.forEach(function (o, i) {
       const cx = o.x + 13, cy2 = o.y + 13;
       g.fillStyle = 'rgba(201,189,146,0.9)';
@@ -258,10 +272,10 @@
 
     /* ---------- рамка-заголовок ---------- */
     g.textAlign = 'left';
-    g.font = 'bold 15px "Courier New", monospace';
+    g.font = 'bold 15px ' + UI_FONT;
     g.fillStyle = '#ddd0a4';
     g.fillText('ПЛАН КОРПУСА', 36, 32);
-    g.font = '8px "Courier New", monospace';
+    g.font = '8px ' + UI_FONT;
     g.fillStyle = 'rgba(201,189,146,0.68)';
     g.fillText('СЕКТОР C · УРОВЕНЬ 3 · М 1:200', 36, 47);
     g.strokeStyle = 'rgba(201,189,146,0.45)'; g.lineWidth = 1;
@@ -274,13 +288,13 @@
     g.beginPath(); g.moveTo(nx, ny + 8); g.lineTo(nx, ny - 9); g.stroke();
     g.beginPath(); g.moveTo(nx - 4, ny - 4); g.lineTo(nx, ny - 10); g.lineTo(nx + 4, ny - 4); g.stroke();
     g.textAlign = 'center';
-    g.font = 'bold 7px "Courier New", monospace';
+    g.font = 'bold 7px ' + UI_FONT;
     g.fillStyle = 'rgba(201,189,146,0.85)';
     g.fillText('N', nx, ny + 20);
 
     // легенда залов
     g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.font = 'bold 7px "Courier New", monospace';
+    g.font = 'bold 7px ' + UI_FONT;
     g.fillStyle = 'rgba(201,189,146,0.6)';
     g.fillText('ЭКСПОЗИЦИЯ', 36, 250);
     const names = ['ВЕСТИБЮЛЬ · ВХОД', 'ГАЛЕРЕЯ I · КРИСТАЛЛ', 'КСЕНОБИОЛОГИЯ',
@@ -291,10 +305,10 @@
       g.beginPath(); g.arc(40, y, 6, 0, 6.2832); g.fill();
       g.fillStyle = '#1b1d16';
       g.textAlign = 'center';
-      g.font = 'bold 7px "Courier New", monospace';
+      g.font = 'bold 7px ' + UI_FONT;
       g.fillText('0' + (i + 1), 40, y + 0.5);
       g.textAlign = 'left';
-      g.font = '8px "Courier New", monospace';
+      g.font = '8px ' + UI_FONT;
       g.fillStyle = 'rgba(201,189,146,0.72)';
       g.fillText(names[i], 52, y + 1);
       g.strokeStyle = 'rgba(201,189,146,0.16)'; g.lineWidth = 1;
@@ -308,7 +322,7 @@
     for (let i = 0; i <= 3; i++) {
       g.beginPath(); g.moveTo(sx + i * 20, sy - 3); g.lineTo(sx + i * 20, sy + 3); g.stroke();
     }
-    g.font = '7px "Courier New", monospace';
+    g.font = '7px ' + UI_FONT;
     g.fillStyle = 'rgba(201,189,146,0.75)';
     g.fillText('0', sx - 1, sy - 10);
     g.fillText('5', sx + 26, sy - 10);
@@ -317,7 +331,7 @@
     // штамп чертежа
     g.strokeStyle = 'rgba(201,189,146,0.30)'; g.lineWidth = 1;
     g.strokeRect(358, 320, 118, 30);
-    g.font = '7px "Courier New", monospace';
+    g.font = '7px ' + UI_FONT;
     g.fillStyle = 'rgba(201,189,146,0.55)';
     g.fillText('BLACK MESA RESEARCH', 364, 330);
     g.fillText('СЕКТОР C · ЛИСТ 3-04', 364, 342);

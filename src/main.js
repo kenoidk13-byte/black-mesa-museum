@@ -24,6 +24,8 @@
   hudCanvas.width = W * HUD_SCALE; hudCanvas.height = H * HUD_SCALE;
   const hx = hudCanvas.getContext('2d');
   hx.scale(HUD_SCALE, HUD_SCALE);
+  // HUD-надписи — тем же Trebuchet MS, что и весь интерфейс Half-Life
+  const HUD_FONT = '"Trebuchet MS", "Segoe UI", Tahoma, Verdana, sans-serif';
 
   /* ------------------------- рендер ------------------------- */
   const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -567,7 +569,7 @@
 
     if (hovered && !cardOpen) {
       const a = 0.55 + 0.35 * Math.min(1, hoverT / 0.5);
-      hx.font = '7px "Courier New", monospace';
+      hx.font = 'bold 7px ' + HUD_FONT;
       hx.textAlign = 'center';
       hx.textBaseline = 'top';
       const label = 'E — ОСМОТРЕТЬ';
@@ -575,14 +577,14 @@
       hx.fillText(label, W / 2 + 1, H / 2 + 13);
       hx.fillStyle = 'rgba(216,178,92,' + a.toFixed(2) + ')';
       hx.fillText(label, W / 2, H / 2 + 12);
-      hx.font = '6px "Courier New", monospace';
+      hx.font = 'bold 6px ' + HUD_FONT;
       hx.fillStyle = 'rgba(150,140,110,0.85)';
       hx.fillText(hovered.tag, W / 2, H / 2 + 22);
       hx.textAlign = 'left';
     }
 
     // подпись зала — в углах кадра
-    hx.font = '7px "Courier New", monospace';
+    hx.font = 'bold 7px ' + HUD_FONT;
     hx.textAlign = 'left';
     hx.textBaseline = 'bottom';
     hx.fillStyle = 'rgba(0,0,0,0.85)';

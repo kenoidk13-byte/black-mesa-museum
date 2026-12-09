@@ -57,12 +57,21 @@
     t.anisotropy = 4;
     return t;
   }
-  function drawText(g, txt, cx, y, size, color, spacing) {
-    g.font = 'bold ' + size + 'px "Courier New", monospace';
-    g.textBaseline = 'middle';
+  /* Таблички набираются тем же Trebuchet MS, что и интерфейс Half-Life. */
+  const UI_FONT = '"Trebuchet MS", "Segoe UI", Tahoma, Verdana, sans-serif';
+  function textWidth(g, txt, size, spacing) {
+    g.font = 'bold ' + size + 'px ' + UI_FONT;
     let total = 0;
     for (const ch of txt) total += g.measureText(ch).width + spacing;
-    total -= spacing;
+    return total - spacing;
+  }
+  function drawText(g, txt, cx, y, size, color, spacing) {
+    const maxW = g.canvas.width - 10;
+    let sz = size;
+    while (sz > 5 && textWidth(g, txt, sz, spacing) > maxW) sz -= 0.5;
+    g.font = 'bold ' + sz + 'px ' + UI_FONT;
+    g.textBaseline = 'middle';
+    const total = textWidth(g, txt, sz, spacing);
     let x = cx - total / 2;
     g.fillStyle = color;
     for (const ch of txt) { g.fillText(ch, x, y); x += g.measureText(ch).width + spacing; }
@@ -205,7 +214,7 @@
     g.fillStyle = 'rgba(20,26,22,0.5)'; g.fillRect(14, 48, w - 28, 1);
     // табличка
     g.fillStyle = '#2a2f27'; g.fillRect(18, 82, 28, 9);
-    g.fillStyle = '#c9c3a0'; g.font = 'bold 7px "Courier New", monospace'; g.textBaseline = 'top';
+    g.fillStyle = '#c9c3a0'; g.font = 'bold 7px ' + UI_FONT; g.textBaseline = 'top';
     g.fillText('C-18', 22, 83);
     // нижняя полоса опасности
     g.fillStyle = '#1e201a'; g.fillRect(0, h - 18, w, 18);
@@ -231,7 +240,7 @@
     // табличка
     g.fillStyle = '#c9c3a0'; g.fillRect(38, 20, 52, 10);
     g.fillStyle = '#2a2a22';
-    g.font = 'bold 8px "Courier New", monospace'; g.textBaseline = 'middle';
+    g.font = 'bold 8px ' + UI_FONT; g.textBaseline = 'middle';
     g.fillText('C - 17', 46, 25);
     // траверса и болты
     g.fillStyle = '#3a4038'; g.fillRect(0, 56, w, 12);
@@ -282,7 +291,7 @@
     g.fillStyle = 'rgba(26,22,18,0.7)'; g.fillRect(0, 10, w, 4); g.fillRect(0, h - 14, w, 4);
     g.fillStyle = 'rgba(150,120,90,0.25)'; g.fillRect(0, 11, w, 1); g.fillRect(0, h - 13, w, 1);
     g.fillStyle = 'rgba(200,180,60,0.55)'; g.fillRect(0, 26, w, 8);
-    g.fillStyle = '#2a2a22'; g.font = 'bold 7px "Courier New", monospace'; g.fillText('FLAMMABLE', 6, 33);
+    g.fillStyle = '#2a2a22'; g.font = 'bold 7px ' + UI_FONT; g.fillText('FLAMMABLE', 6, 33);
     specks(g, w, h, 300, '22,18,14', 0.3, 2);
   });
 
@@ -549,6 +558,8 @@
   TEX.screen = mk(64, 48, function (g, w, h) {
     g.fillStyle = '#0b140d'; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(120,240,140,0.10)'; g.fillRect(0, 0, w, h);
+    // монитор — единственное место, где остаётся моноширинный: это
+    // терминал на экране, а не вывеска
     g.fillStyle = '#8de09a'; g.font = '7px "Courier New", monospace'; g.textBaseline = 'top';
     const lines = ['> RUN DIAG', 'SECTOR C .... OK', 'PRESSURE 101.3', 'DOOR C-17  OK', '> _'];
     for (let i = 0; i < lines.length; i++) g.fillText(lines[i], 3, 3 + i * 8);
