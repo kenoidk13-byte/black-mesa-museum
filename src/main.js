@@ -340,7 +340,45 @@
         const bpf = ctx.createBiquadFilter(); bpf.type = 'bandpass'; bpf.frequency.value = 2600; bpf.Q.value = 7;
         const g3 = ctx.createGain(); g3.gain.value = 0.0025;
         buzz.connect(bpf).connect(g3).connect(master); buzz.start();
+
+        // короткий щелчок кнопки для карточки экспоната (assets/audio/button3.mp3).
+        // По http сэмпл декодируется в WebAudio и идёт через общий мастер-гейн,
+        // по file:// fetch запрещён — там играем тем же файлом через <audio>.
+        this.sample = null;
+        this.sampleEl = null;
+        const self = this;
+        if (location.protocol === 'file:') {
+          try {
+            const el = new Audio('assets/audio/button3.mp3');
+            el.preload = 'auto';
+            el.volume = 0.55;
+            self.sampleEl = el;
+          } catch (e2) { self.sampleEl = null; }
+        } else {
+          fetch('assets/audio/button3.mp3')
+            .then(function (r) { return r.arrayBuffer(); })
+            .then(function (b) { return ctx.decodeAudioData(b); })
+            .then(function (buf) { self.sample = buf; })
+            .catch(function () { self.sample = null; });
+        }
       } catch (e) { this.ctx = false; }
+    },
+    /* звук открытия описания экспоната — только на открытие, на закрытие молчит */
+    card: function () {
+      const ctx = this.ctx;
+      if (this.sample && ctx) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.sample;
+        const g = ctx.createGain();
+        g.gain.value = 0.85;
+        src.connect(g).connect(this.master);
+        src.start();
+        return;
+      }
+      if (this.sampleEl && !this.muted) {
+        try { this.sampleEl.currentTime = 0; this.sampleEl.play(); return; } catch (e) {}
+      }
+      if (ctx && !this.sampleEl) this.beep();
     },
     step: function () {
       const ctx = this.ctx; if (!ctx) return;
@@ -503,14 +541,14 @@
     cardTitle.textContent = ex.title;
     cardBody.textContent = ex.body;
     cardEl.classList.add('show');
-    Snd.beep();
+    Snd.card();
   }
   function closeCard() {
     if (!cardOpen) return;
     cardOpen = false;
     activeEx = null;
     cardEl.classList.remove('show');
-    Snd.close();
+    // на закрытие описания звука нет — щелчок только при открытии
   }
   function useAtCrosshair() {
     if (cardOpen) { closeCard(); return; }
