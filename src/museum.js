@@ -838,6 +838,111 @@
       if (window.console) console.warn('headcrab.glb:', err);
     });
   }
+  /* Настоящий лом (GLB) в витрине последнего зала — на вертушке.
+     Схема та же, что у хедкраба: по http модель грузится из файла,
+     по file:// — из data-URL (src/crowbar_data.js). */
+  function mountCrowbar(x, footY, z, s, placeholder) {
+    const YAW = 0.0;
+    const rig = new THREE.Group();
+    rig.name = 'crowbar';
+    rig.position.set(x, footY, z);
+    group.add(rig);
+
+    // Свет только для модели. Все лампы — точечные с ограниченным радиусом:
+    // направленные и ambient осветили бы заодно хедкраба в другом зале.
+    const key = new THREE.PointLight(0xffeedd, 5.60, 2.7, 2);
+    key.name = 'crowbar-key';
+    key.position.set(x + 0.42, footY + 0.92, z + 0.84);
+    const rim = new THREE.PointLight(0x9cc3e8, 2.80, 2.4, 2);
+    rim.name = 'crowbar-rim';
+    rim.position.set(x - 0.58, footY + 0.62, z - 0.78);
+    const top = new THREE.PointLight(0xffedd2, 2.00, 1.5, 2);
+    top.name = 'crowbar-top';
+    top.position.set(x, footY + 0.86, z);
+    const fill = new THREE.PointLight(0xbfd8d0, 1.50, 1.9, 2);
+    fill.name = 'crowbar-fill';
+    fill.position.set(x + 0.10, footY + 0.10, z + 0.70);
+    [key, rim, top, fill].forEach(function (o) { group.add(o); });
+
+    window.__crowbar = 'loading';
+    if (!THREE.GLTFLoader) { window.__crowbar = 'no-loader'; return; }
+
+    function applyModel(gltf) {
+      const root = gltf.scene;
+      root.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.raycast = function () {};        // наведение идёт по прокси витрины
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) {
+          // Гамма-коррекции в музее нет; metallic=1 без окружения
+          // уводит металл в чёрное, поэтому гасим металличность.
+          m.metalness = 0.0;
+          m.roughness = 0.50;
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.metalnessMap) m.metalnessMap = null;
+          m.needsUpdate = true;
+        });
+      });
+      // В исходнике лом лежит по диагонали: поворачиваем вокруг X,
+      // чтобы крюк смотрел вверх, и ставим пятку на подиум.
+      const holder = new THREE.Group();
+      holder.rotation.x = -0.6415;
+      holder.add(root);
+      holder.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(holder);
+      const ctr = box.getCenter(new THREE.Vector3());
+      holder.position.set(-ctr.x, -box.min.y, -ctr.z);
+      // Лом не стоит сам по себе: ставим его с лёгким наклоном к зрителю,
+      // пятка остаётся на диске, а силуэт крюка читается на просвет.
+      const tilt = new THREE.Group();
+      tilt.rotation.x = 0.16;
+      tilt.add(holder);
+      rig.add(tilt);
+      rig.scale.setScalar(s);
+      rig.rotation.y = YAW;
+      window.__crowbarBox = [box.min.toArray(), box.max.toArray()];
+      if (placeholder) placeholder.forEach(function (m) { group.remove(m); });
+      animated.crabs.push({ rig: rig, y: footY, yaw: YAW, ph: Math.random() * 6.283 });
+      window.__crowbar = 'ok';
+    }
+
+    // По file:// браузер не отдаёт .glb — там модель берётся из data-URL
+    // (src/crowbar_data.js, генерируется tools/make_crowbar_data.py).
+    function loadInline() {
+      try {
+        const bin = atob(window.CROWBAR_GLB);
+        const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+          window.__crowbar = 'failed';
+        });
+      } catch (e) {
+        window.__crowbar = 'failed';
+        if (window.console) console.warn('crowbar data:', e);
+      }
+    }
+
+    function loadFile() {
+      if (window.CROWBAR_GLB) { loadInline(); return; }
+      const tag = document.createElement('script');
+      tag.src = 'src/crowbar_data.js';
+      tag.onload = loadInline;
+      tag.onerror = function () { window.__crowbar = 'failed'; };
+      document.head.appendChild(tag);
+    }
+
+    if (location.protocol === 'file:') { loadFile(); return; }
+    new THREE.GLTFLoader().load('assets/models/crowbar.glb', applyModel, undefined, function (err) {
+      if (err && err.target && err.target.status === 404) {
+        window.__crowbar = 'failed';
+      } else {
+        loadFile();
+      }
+      if (window.console) console.warn('crowbar.glb:', err);
+    });
+  }
   /* банка с биомассой: стекло, жидкость, осадок, пузырьки, крышка, бирка */
   function specimenJar(x, y, z, s, tint) {
     s = s || 1;
@@ -2037,12 +2142,20 @@
     // витрина с ломом
     const cbTop = glassCase(0, -55.0, 1.05, 1.05, 0.92, 1.06,
       'Лом Гордона Фримена', 'ЭКСПОНАТ · H-01');
-    const cbY = cbTop + 0.02;
-    addBox(0.40, 0.03, 0.18, 0, cbY + 0.01, -55.0, M.metalDark);
-    addRod(-0.15, cbY + 0.03, -55.0, 0.08, cbY + 0.64, -55.0, 0.026, M.metal, 6);
-    addRod(0.08, cbY + 0.64, -55.0, 0.17, cbY + 0.73, -55.0, 0.026, M.metal, 5);
-    addRod(0.17, cbY + 0.73, -55.0, 0.11, cbY + 0.80, -55.0, 0.024, M.metal, 5);
-    addRod(-0.15, cbY + 0.03, -55.0, -0.24, cbY - 0.02, -55.0, 0.026, M.metal, 5);
+    // поворотный подиум: плита, латунный обод и диск вертушки
+    const cbY = cbTop + 0.05;                 // верхняя плита витрины
+    addCyl(0.30, 0.32, 0.045, 24, 0, cbY + 0.0225, -55.0, M.metalDark);
+    addCyl(0.305, 0.305, 0.014, 24, 0, cbY + 0.052, -55.0, M.brass);
+    addCyl(0.245, 0.245, 0.012, 20, 0, cbY + 0.062, -55.0, M.metal);
+    // настоящий лом на вертушке — вращается вместе с хедкрабом;
+    // пока GLB грузится (или если его нет), в витрине стоит примитив
+    const cbFallback = [];
+    cbFallback.push(addBox(0.40, 0.03, 0.18, 0, cbY + 0.083, -55.0, M.metalDark));
+    cbFallback.push(addRod(-0.14, cbY + 0.098, -55.0, 0.06, cbY + 0.73, -55.0, 0.024, M.metal, 6));
+    cbFallback.push(addRod(0.06, cbY + 0.73, -55.0, 0.15, cbY + 0.79, -55.0, 0.024, M.metal, 5));
+    cbFallback.push(addRod(0.15, cbY + 0.79, -55.0, 0.10, cbY + 0.80, -55.0, 0.022, M.metal, 5));
+    cbFallback.push(addRod(-0.14, cbY + 0.098, -55.0, -0.22, cbY + 0.048, -55.0, 0.024, M.metal, 5));
+    mountCrowbar(0, cbY + 0.068, -55.0, 0.635, cbFallback);
     addExhibit(
       (function () {
         const p = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.1, 1.25), M.proxy);

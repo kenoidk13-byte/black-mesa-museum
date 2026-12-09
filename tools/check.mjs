@@ -53,9 +53,14 @@ async function main() {
     if (await evalJs('!!window.__ready').catch(() => false)) break;
     await sleep(200);
   }
-  // ждём настоящую 3D-модель хедкраба (GLB грузится асинхронно)
+  // ждём настоящие 3D-модели (GLB грузится асинхронно)
   for (let i = 0; i < 60; i++) {
     const st = await evalJs('window.__headcrab || ""').catch(() => '');
+    if (st === 'ok' || st === 'failed') break;
+    await sleep(200);
+  }
+  for (let i = 0; i < 60; i++) {
+    const st = await evalJs('window.__crowbar || ""').catch(() => '');
     if (st === 'ok' || st === 'failed') break;
     await sleep(200);
   }
@@ -168,6 +173,11 @@ async function main() {
     unreachable: probe.filter((p) => !p.ok).map((p) => p.title),
     door: { near: doorNear[0], after: walked.z, doors: walked.doors },
     doorHeroes: { near: doorHeroesNear[3], after: walkedHeroes.z, hall: walkedHeroes.hall },
+    models: {
+      headcrab: await evalJs('window.__headcrab || "none"'),
+      crowbar: await evalJs('window.__crowbar || "none"'),
+      crowbarBox: await evalJs('window.__crowbarBox || null')
+    },
     errs: await evalJs('window.__errs')
   };
   fs.writeFileSync(`${OUT}/report.json`, JSON.stringify(out, null, 2));
