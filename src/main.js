@@ -400,8 +400,9 @@
     step: function () {
       const ctx = this.ctx; if (!ctx) return;
       const t = ctx.currentTime;
-      // шаг уходит и в сухой тракт, и в эхо: в зале слышно, как он отлетает от стен
-      const out = ctx.createGain(); out.gain.value = 0.58;
+      // шаг уходит и в сухой тракт, и в эхо: в зале слышно, как он отлетает от стен.
+      // Общий уровень шага приглушён в полтора раза относительно прежнего.
+      const out = ctx.createGain(); out.gain.value = 0.58 / 1.5;
       out.connect(this.master);
       if (this.verb) out.connect(this.verb);
       if (this.echo) out.connect(this.echo);
