@@ -566,6 +566,8 @@
     'FLUX 0.02', 'SCAN CH-3', 'NO FAULT', 'PURGE 0.0', 'LINK C-33',
     'AMPS 12.6', 'SECTOR C OK', 'COOLANT OK', 'FIELD 0.0', 'LOG 00-31'
   ];
+  // набор символов для матричного дождя и «сбоев»: латиница, цифры, знаки
+  const SCR_GLYPHS = '0123456789ABCDEF<>[]{}/\\=+*#$%&@!?ILOSTXZ';
   // детерминированный «шум»: одно и то же время даёт одну и ту же картинку,
   // поэтому кадры не дёргаются при перерисовке
   function scrHash(n) {
@@ -601,6 +603,56 @@
     g.fillStyle = '#8de09a';
     g.fillText('>', 3, 38);
     if (on) { g.fillStyle = '#b6ffc2'; g.fillRect(13, 38, 5, 7); }
+
+    // ---- «матрица»: раз в ~13 секунд экран на пару секунд превращается
+    // в дождь из символов, потом возвращается к журналу.
+    const phase = (time + st.seed * 4.3) % 13.5;
+    const rain = phase < 2.7 ? Math.min(1, Math.min(phase / 0.32, (2.7 - phase) / 0.55)) : 0;
+    if (rain > 0) {
+      g.fillStyle = 'rgba(3,10,5,' + (0.88 * rain).toFixed(3) + ')';
+      g.fillRect(0, 0, w, h);
+      g.globalAlpha = rain;
+      // сетка на весь экран: 10 столбцов × 7 строк. Яркость клетки зависит
+      // от того, насколько «голова» столбца её уже прошла — получается
+      // плотный дождь без дыр, как в матрице.
+      const cw = 6.3, ch = 6.8, cols = 10, rows = 7, span = h + 34;
+      for (let c = 0; c < cols; c++) {
+        const sx = 1 + c * cw;
+        const spd = 22 + scrHash(c * 31 + st.seed * 77) * 26;
+        const off = scrHash(c * 57 + st.seed * 13) * span;
+        const head = (time * spd + off) % span;
+        for (let r = 0; r < rows; r++) {
+          let d = head - r * ch;
+          d = ((d % span) + span) % span;
+          if (d < 5) {
+            g.fillStyle = '#e6ffe9';
+          } else {
+            const tail = 0.28 + 0.72 * Math.max(0, 1 - (d - 5) / 30);
+            g.fillStyle = 'rgba(130,255,150,' + tail.toFixed(2) + ')';
+          }
+          const gi = Math.floor(scrHash(
+            (r + c * 19) * 13 + Math.floor(time * 5) * 131 + st.seed
+          ) * SCR_GLYPHS.length);
+          g.fillText(SCR_GLYPHS[gi], sx, r * ch);
+        }
+      }
+      g.globalAlpha = 1;
+    }
+
+    // ---- редкий «сбой»: на долю секунды отдельные символы подменяются,
+    // по строке проходит бледный блик
+    const gTick = Math.floor(time * 3);
+    if (scrHash(gTick + st.seed * 613) < 0.12) {
+      for (let i = 0; i < 4; i++) {
+        const x = Math.floor(scrHash(gTick * 7 + i * 53 + st.seed) * (w - 8));
+        const y = 10 + Math.floor(scrHash(gTick * 11 + i * 97 + st.seed) * 32);
+        g.fillStyle = i % 2 ? '#d8ffdd' : '#7ff08f';
+        g.fillText(SCR_GLYPHS[Math.floor(scrHash(gTick + i * 31 + st.seed) * SCR_GLYPHS.length)], x, y);
+      }
+      g.fillStyle = 'rgba(180,255,190,0.10)';
+      g.fillRect(0, 10 + Math.floor(scrHash(gTick * 5 + st.seed) * 34), w, 7);
+    }
+
     // бегущая полоса развёртки
     const band = Math.floor(((time * 15) % (h + 14)) - 7);
     g.fillStyle = 'rgba(150,255,170,0.09)'; g.fillRect(0, band, w, 4);
