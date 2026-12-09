@@ -189,6 +189,7 @@
   let yaw = start.yaw, pitch = 0;
   let bobDist = 0, lastStepIdx = 0, lastStepAt = 0;
   let elapsed = 0;
+  const TURN = Math.PI * 2 / 96;   // полный оборот экспоната за 96 секунд
   let fade = params.get('still') ? 0 : 1;
   let hintDone = false;
   let activeEx = null, cardOpen = false;
@@ -843,10 +844,12 @@
       ray.quaternion.copy(camera.quaternion);
     }
     for (let i = 0; i < animated.crabs.length; i++) {
-      // чучело не дышит: под стеклом только еле заметная дрожь
+      // экспонат на вращающемся подиуме: полный оборот за 96 секунд,
+      // плюс еле заметное покачивание по высоте — чучело не дышит, но
+      // и не выглядит вклеенным в подушку
       const c = animated.crabs[i];
       c.rig.position.y = c.y + Math.sin(elapsed * 0.7 + c.ph) * 0.0018;
-      c.rig.rotation.y = c.yaw + Math.sin(elapsed * 0.23 + c.ph) * 0.010;
+      c.rig.rotation.y = c.yaw + elapsed * TURN;
     }
 
     // мигающая лампа в галерее
