@@ -69,6 +69,11 @@ async function main() {
     if (st === 'ok' || st === 'failed') break;
     await sleep(200);
   }
+  for (let i = 0; i < 60; i++) {
+    const st = await evalJs('window.__freeman || ""').catch(() => '');
+    if (st === 'ok' || st === 'failed') break;
+    await sleep(200);
+  }
   await sleep(800);
 
   const shots = [
@@ -100,7 +105,8 @@ async function main() {
     { name: '15b_heroes_left', go: [-1.6, -49.9, 90] },
     { name: '15b2_hero_portrait', go: [-5.0, -49.9, 90] },
     { name: '15c_heroes_right', go: [1.6, -49.9, -90] },
-    { name: '15d_heroes_lambda', go: [0, -52.2, 0] },
+    { name: '15d_heroes_freeman', go: [0, -47.4, 0], pitch: -2 },
+    { name: '15d2_heroes_lambda', go: [0, -53.4, 0] },
     { name: '15e_heroes_crowbar', go: [0, -52.7, 0] },
     { name: '16_gallery_lamp', go: [-4.6, -3.8, 90] }
   ];
@@ -185,7 +191,9 @@ async function main() {
       crowbar: await evalJs('window.__crowbar || "none"'),
       crowbarBox: await evalJs('window.__crowbarBox || null'),
       barnacle: await evalJs('window.__barnacle || "none"'),
-      barnacleBox: await evalJs('window.__barnacleBox || null')
+      barnacleBox: await evalJs('window.__barnacleBox || null'),
+      freeman: await evalJs('window.__freeman || "none"'),
+      freemanBox: await evalJs('window.__freemanBox || null')
     },
     errs: await evalJs('window.__errs')
   };

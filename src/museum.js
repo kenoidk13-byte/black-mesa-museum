@@ -943,6 +943,103 @@
       if (window.console) console.warn('crowbar.glb:', err);
     });
   }
+  /* Настоящая статуя Гордона Фримена (GLB) на вертушке в центре галереи
+     героев. Модель уже стоит на ногах и смотрит в +Z — то есть навстречу
+     посетителям, входящим из двери; остаётся поставить её на диск,
+     осветить и медленно поворачивать в общем ритме музея. */
+  function mountFreeman(x, footY, z, s) {
+    const YAW = 0.0;
+    const rig = new THREE.Group();
+    rig.name = 'freeman';
+    rig.position.set(x, footY, z);
+    group.add(rig);
+
+    // Свет только для модели: у остальных материалов свет запечён в
+    // вершины. Точечные лампы с ограниченным радиусом не задевают
+    // витрины в других залах.
+    const key = new THREE.PointLight(0xffeedd, 5.4, 4.2, 2);
+    key.name = 'freeman-key';
+    key.position.set(x + 0.78, footY + 1.78, z + 0.98);
+    const rim = new THREE.PointLight(0x9cc3e8, 2.6, 3.8, 2);
+    rim.name = 'freeman-rim';
+    rim.position.set(x - 0.96, footY + 1.56, z - 0.96);
+    const fill = new THREE.PointLight(0xffd9b0, 1.9, 3.2, 2);
+    fill.name = 'freeman-fill';
+    fill.position.set(x + 0.16, footY + 0.58, z + 0.96);
+    const top = new THREE.PointLight(0xffe9cc, 2.4, 3.0, 2);
+    top.name = 'freeman-top';
+    top.position.set(x, footY + 2.26, z);
+    [key, rim, fill, top].forEach(function (o) { group.add(o); });
+
+    window.__freeman = 'loading';
+    if (!THREE.GLTFLoader) { window.__freeman = 'no-loader'; return; }
+
+    function applyModel(gltf) {
+      const root = gltf.scene;
+      root.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.raycast = function () {};        // наведение идёт по прокси
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) {
+          // Гамма-коррекции в музее нет; metallic=1 без окружения уводит
+          // модель в чёрное, поэтому гасим металличность.
+          m.metalness = 0.0;
+          m.roughness = 0.62;
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.metalnessMap) m.metalnessMap = null;
+          m.needsUpdate = true;
+        });
+      });
+      // Ноги — на диск, сам — по оси вращения.
+      const box = new THREE.Box3().setFromObject(root);
+      const ctr = box.getCenter(new THREE.Vector3());
+      root.position.set(-ctr.x, -box.min.y, -ctr.z);
+      rig.add(root);
+      rig.scale.setScalar(s);
+      rig.rotation.y = YAW;
+      window.__freemanBox = [box.min.toArray(), box.max.toArray()];
+      // статуя на вертушке: тот же оборот, что у кристалла, хедкраба и лома
+      animated.crabs.push({ rig: rig, y: footY, yaw: YAW, ph: Math.random() * 6.283 });
+      window.__freeman = 'ok';
+    }
+
+    // По file:// браузер не отдаёт .glb — там модель берётся из data-URL
+    // (src/freeman_data.js, генерируется tools/make_freeman_data.py).
+    function loadInline() {
+      try {
+        const bin = atob(window.FREEMAN_GLB);
+        const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+          window.__freeman = 'failed';
+        });
+      } catch (e) {
+        window.__freeman = 'failed';
+        if (window.console) console.warn('freeman data:', e);
+      }
+    }
+
+    function loadFile() {
+      if (window.FREEMAN_GLB) { loadInline(); return; }
+      const tag = document.createElement('script');
+      tag.src = 'src/freeman_data.js';
+      tag.onload = loadInline;
+      tag.onerror = function () { window.__freeman = 'failed'; };
+      document.head.appendChild(tag);
+    }
+
+    if (location.protocol === 'file:') { loadFile(); return; }
+    new THREE.GLTFLoader().load('assets/models/freeman.glb', applyModel, undefined, function (err) {
+      if (err && err.target && err.target.status === 404) {
+        window.__freeman = 'failed';
+      } else {
+        loadFile();
+      }
+      if (window.console) console.warn('freeman.glb:', err);
+    });
+  }
   /* Настоящий барнакл (GLB) под потолком. В модели он уже сориентирован
      верно: широкий присос сверху, тело с пастью и свисающая нить снизу,
      поэтому её остаётся только подвесить и осветить. */
@@ -2225,6 +2322,25 @@
       hangOnX(H.x1, hz[i], 2.04, 0.78, 1.04, HEROES[i + 4].tex, -1,
         HEROES[i + 4].title, HEROES[i + 4].tag, HEROES[i + 4].body);
     }
+
+    // статуя Гордона Фримена в центре зала
+    const frY = pedestal(0, -51.0, 0.92, 0.70);
+    addCyl(0.42, 0.44, 0.050, 28, 0, frY + 0.025, -51.0, M.metalDark);
+    addCyl(0.425, 0.425, 0.014, 28, 0, frY + 0.057, -51.0, M.brass);
+    addCyl(0.36, 0.36, 0.012, 24, 0, frY + 0.068, -51.0, M.metal);
+    mountFreeman(0, frY + 0.074, -51.0, 1.7565);
+    labelPlane('Гордон Фримен', 'ЭКСПОНАТ · H-02', 0, 0.575, -50.518, 0.62, 0.17, 0, 0);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.3, 1.35), M.proxy);
+        p.position.set(0, 1.55, -51.0);
+        group.add(p);
+        return p;
+      })(), 0, 1.55, -51.0,
+      'ЭКСПОНАТ H-02', 'Статуя Гордона Фримена',
+      'Фигура самого известного сотрудника комплекса: защитный костюм HEV, очки и неизменное молчание. Отлита в мастерских Black Mesa по обмерам дублёра — оригинал на сеансы не приходил.'
+    );
+    ropeRing(0, -51.0, 1.55, 8);
 
     // скамьи лицом к портретам
     bench(-2.7, -49.2, 2.4, true, -1);
