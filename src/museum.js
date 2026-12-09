@@ -82,10 +82,6 @@
       zoneHeroes: matLit(TEX.zoneHeroes),
       mat: mat(TEX.mat),
       notice: matLit(TEX.notice),
-      lambda: new THREE.MeshBasicMaterial({
-        map: TEX.lambdaWall, transparent: true, depthWrite: false,
-        color: 0xffffff, fog: true
-      }),
       glass: new THREE.MeshBasicMaterial({
         map: TEX.glass, transparent: true, opacity: 1, side: THREE.DoubleSide,
         depthWrite: false, fog: true
@@ -2008,7 +2004,6 @@
       addLight(-6.45, 2.75, zz, 1.0, 0.94, 0.82, 1.45, 4.0, 0.09, 1.3);
       addLight(6.45, 2.75, zz, 1.0, 0.94, 0.82, 1.45, 4.0, 0.09, 1.3);
     });
-    addLight(0, 3.20, -57.4, 1.0, 0.72, 0.45, 1.25, 5.4, 0.18, 2.0);     // лямбда
     addLight(0, 1.35, -55.0, 0.90, 0.95, 1.0, 0.90, 2.8, 0, 0);          // витрина с ломом
 
     /* ---------------- полы и потолки ---------------- */
@@ -2680,12 +2675,7 @@
     floorQ(4.45, 4.75, -41.2, -32.8, 0.010, M.hazard, { su: 1, sv: 8, tileU: 0.30, tileV: 0.55 });
 
     /* ---------------- галерея героев ---------------- */
-    // лямбда на дальней стене
-    wallZ(H.z0 + 0.012, -3.6, 3.6, 0.85, 3.92, 1,
-      new THREE.MeshBasicMaterial({ color: 0x2a1c12, fog: true }),
-      { su: 1, sv: 1, tileU: 7.2, tileV: 3.1 });
-    wallZ(H.z0 + 0.02, -3.1, 3.1, 0.98, 3.84, 1, M.lambda,
-      { su: 1, sv: 1, tileU: 6.2, tileV: 2.86 });
+    // торцевая стена остаётся чистой: без лямбды и накладок
 
     // восемь портретов: слева — учёные и охрана, справа — остальные
     const HEROES = [

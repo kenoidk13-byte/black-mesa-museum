@@ -131,7 +131,7 @@ async function main() {
     { name: '15b2_hero_portrait', go: [-5.0, -49.9, 90] },
     { name: '15c_heroes_right', go: [1.6, -49.9, -90] },
     { name: '15d_heroes_freeman', go: [0, -47.4, 0], pitch: -2 },
-    { name: '15d2_heroes_lambda', go: [0, -53.4, 0] },
+    { name: '15d2_heroes_endwall', go: [0, -53.4, 0] },
     { name: '15e_heroes_crowbar', go: [0, -52.7, 0] },
     { name: '16_gallery_lamp', go: [-4.6, -3.8, 90] }
   ];

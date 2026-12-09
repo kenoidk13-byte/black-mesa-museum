@@ -584,17 +584,6 @@
     TEX[texName] = t;
   });
 
-  /* лямбда на стену зала резонанса (крупно, с потёртостями) */
-  TEX.lambdaWall = mk(256, 256, function (g, w, h) {
-    g.clearRect(0, 0, w, h);
-    lambda(g, 128, 134, 86, 'rgba(214,150,66,0.92)', true);
-    // «выцветание» и сколы
-    g.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 90; i++) blob(g, rr(0, w), rr(0, h), rr(2, 16), '0,0,0', rr(0.10, 0.5));
-    g.globalCompositeOperation = 'source-over';
-    specks(g, w, h, 200, '240,210,150', 0.15, 1);
-  }, { post: false, grain: false });
-
   /* ================================================================
      МЕЛОЧИ
      ================================================================ */
