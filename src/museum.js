@@ -1582,133 +1582,127 @@
     };
   }
 
-  const CRY_DEEP = [0.02, 0.12, 0.14];
-  const CRY_MID = [0.09, 0.52, 0.45];
-  const CRY_HOT = [0.72, 0.99, 0.90];
+  const CRY_DEEP = [0.035, 0.145, 0.155];
+  const CRY_MID = [0.13, 0.44, 0.41];
+  const CRY_HOT = [0.66, 0.94, 0.88];
 
-  /* Гранёный камень: призма с крутым скосом к острию.
-     Каждая грань красится одним цветом целиком — плоский шейдинг, поэтому
-     в кадре читаются крупные фасетки, а не шум. Яркость грани зависит от
-     её нормали, высоты и собственного «оттенка»: камень играет сам, без
-     источников света (в перевёрнутой модели освещения сцены это честнее).
-     Отдельно строим сетку рёбер — по ним бежит светящийся контур. */
+  /* Гранёный камень: призма со ступенькой в нижней трети и сломом к острию.
+     Свет считается «из зала»: сверху-спереди, как от музейного прожектора,
+     поэтому вершина и верхние скаты светлые, а ствол уходит в тёмную
+     глубину. Внутри каждой грани — три продольные полосы с едва разной
+     яркостью: это линии роста, они и дают ощущение настоящего кристалла.
+     Никаких светящихся линий и ореолов — только свет на гранях. */
   function crystalGeometry(rad, hgt, sides, seed) {
     const rnd = mulberry32(seed);
     const L = [
-      [0.000, 0.94], [0.045, 1.00], [0.180, 1.00], [0.360, 0.94],
-      [0.545, 0.83], [0.710, 0.64], [0.845, 0.40], [0.935, 0.16]
+      [0.000, 0.92], [0.035, 1.00], [0.155, 1.00], [0.300, 0.965],
+      [0.320, 0.915], [0.500, 0.885], [0.680, 0.760], [0.830, 0.520],
+      [0.930, 0.270], [0.975, 0.075]
     ];
     const tw = rnd() * 6.283;
-    const twist = (rnd() - 0.5) * 0.26;
-    const dx = (rnd() - 0.5) * rad * 0.30, dz = (rnd() - 0.5) * rad * 0.30;
-    // у каждой грани своя ширина и свой вылет: силуэт неровный, но рёбра
-    // идут вдоль камня непрерывно и не рвутся на кольцах
+    const twist = (rnd() - 0.5) * 0.20;
+    const dx = (rnd() - 0.5) * rad * 0.26, dz = (rnd() - 0.5) * rad * 0.26;
+    // своя ширина и свой вылет у каждой грани: силуэт неровный, но рёбра
+    // идут вдоль камня непрерывно
     const angs = [], rmul = [], gaps = [];
-    for (let i = 0; i < sides; i++) gaps.push(0.70 + rnd() * 0.60);
+    for (let i = 0; i < sides; i++) gaps.push(0.72 + rnd() * 0.56);
     const gsum = gaps.reduce(function (p, q) { return p + q; }, 0);
     let acc = 0;
     for (let i = 0; i < sides; i++) {
       angs.push(tw + acc * 6.283);
       acc += gaps[i] / gsum;
-      rmul.push(0.76 + rnd() * 0.44);
+      rmul.push(0.80 + rnd() * 0.36);
     }
     const rings = [];
     for (let k = 0; k < L.length; k++) {
       const yy = L[k][0] * hgt, r0 = rad * L[k][1], pts = [];
       for (let i = 0; i < sides; i++) {
         const a = angs[i] + k * twist;
-        const r = r0 * rmul[i] * (0.97 + rnd() * 0.06);
+        const r = r0 * rmul[i] * (0.98 + rnd() * 0.04);
         pts.push([dx * L[k][0] + Math.cos(a) * r,
-                  yy + (rnd() - 0.5) * hgt * 0.012,
+                  yy + (rnd() - 0.5) * hgt * 0.010,
                   dz * L[k][0] + Math.sin(a) * r]);
       }
       rings.push(pts);
     }
-    const apex = [dx, hgt, dz];
     const pos = [], col = [];
-    const LX = 0.46, LY = 0.70, LZ = 0.55;
+    // ключевой свет — сбоку-сверху: так соседние грани различаются сильно,
+    // а не сливаются в один тёмный столб
+    const LX = 0.56, LY = 0.60, LZ = 0.57;
     const mix = function (p, q, t) {
       return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
     };
     const shadeCol = function (sh) {
       const s = Math.max(0, Math.min(1, sh));
-      return s < 0.42 ? mix(CRY_DEEP, CRY_MID, s / 0.42)
-                      : mix(CRY_MID, CRY_HOT, (s - 0.42) / 0.58);
+      return s < 0.45 ? mix(CRY_DEEP, CRY_MID, s / 0.45)
+                      : mix(CRY_MID, CRY_HOT, (s - 0.45) / 0.55);
     };
     const tri = function (a, b, c, cc) {
       pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
       for (let i = 0; i < 3; i++) col.push(cc[0], cc[1], cc[2]);
     };
-    const shadeOf = function (a, b, c, jitter) {
+    const faceShade = function (a, b, c) {
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
       const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
       const nl = Math.hypot(nx, ny, nz) || 1;
       nx /= nl; ny /= nl; nz /= nl;
       const vy0 = (a[1] + b[1] + c[1]) / 3 / hgt;
-      let sh = 0.055 + 0.90 * Math.max(0, nx * LX + ny * LY + nz * LZ);
-      sh += 0.10 * (1 - Math.abs(nz));        // кромки чуть светлее
-      sh += 0.16 * (1 - vy0);                 // свет идёт из гнезда, снизу
-      return Math.max(0.02, Math.min(1, sh + jitter));
+      // зал даёт общий рассеянный свет, прожектор сверху — направленный:
+      // ствол остаётся в тёмной глубине, но не проваливается в чёрное
+      let sh = 0.26 + 0.70 * Math.max(0, nx * LX + ny * LY + nz * LZ);
+      sh += 0.10 * (1 - Math.abs(nz));            // кромки чуть светлее
+      sh *= 0.76 + 0.34 * Math.max(0, Math.min(1, vy0)); // свет сверху, низ темнее
+      return sh;
     };
-    // бока: каждая грань — один цвет, у отдельных граней свой «блик»
+    // бока: грань разбита на четыре продольные полосы. По краям грани
+    // свет ярче (там его подхватывает соседняя грань), в середине темнее —
+    // так фасетка читается как грань камня, а не как ровная заливка
+    const K = 4;
+    const STRIP = [1.10, 0.90, 0.90, 1.10];
     for (let k = 0; k < rings.length - 1; k++) {
       const A = rings[k], B = rings[k + 1];
       for (let i = 0; i < sides; i++) {
         const j = (i + 1) % sides;
-        let sh = shadeOf(A[i], B[i], A[j], (rnd() - 0.5) * 0.20);
-        if (rnd() < 0.18) sh += 0.16;         // случайная «вспыхнувшая» грань
-        const cc = shadeCol(sh);
-        tri(A[i], B[i], B[j], cc);
-        tri(A[i], B[j], A[j], cc);
+        const base = faceShade(A[i], B[i], A[j]) * (0.97 + rnd() * 0.06);
+        for (let sIdx = 0; sIdx < K; sIdx++) {
+          const t0 = sIdx / K, t1 = (sIdx + 1) / K;
+          const a0 = mix(A[i], A[j], t0), a1 = mix(A[i], A[j], t1);
+          const b0 = mix(B[i], B[j], t0), b1 = mix(B[i], B[j], t1);
+          const sh = base * STRIP[sIdx];
+          const cc = shadeCol(sh);
+          tri(a0, b0, b1, cc);
+          tri(a0, b1, a1, cc);
+        }
       }
     }
-    // вершина и дно
+    // верх: слегка скошенная, «сколотая» площадка вместо идеального острия
     const T = rings[rings.length - 1], B0 = rings[0];
+    const tip = [dx + (rnd() - 0.5) * rad * 0.16, hgt, dz + (rnd() - 0.5) * rad * 0.16];
     for (let i = 0; i < sides; i++) {
       const j = (i + 1) % sides;
-      tri(T[i], apex, T[j], shadeCol(shadeOf(T[i], apex, T[j], (rnd() - 0.5) * 0.10)));
-      tri(B0[i], B0[j], [0, -0.004, 0], shadeCol(0.10 + rnd() * 0.10));
+      tri(T[i], tip, T[j], shadeCol(faceShade(T[i], tip, T[j]) * (0.98 + rnd() * 0.04)));
+      tri(B0[i], B0[j], [0, -0.004, 0], shadeCol(0.06 + rnd() * 0.05));
     }
-    // рёбра для светящегося контура
-    const eg = [];
-    const seg = function (a, b) {
-      eg.push(a[0], a[1], a[2], b[0], b[1], b[2]);
-    };
-    // только продольные рёбра и рёбра к острию: поперечные линии на кольцах
-    // давали вид проволочного каркаса, а нужен лишь блик по гребням граней
-    for (let k = 0; k < rings.length - 1; k++) {
-      const A = rings[k], B = rings[k + 1];
-      for (let i = 0; i < sides; i++) seg(A[i], B[i]);
-    }
-    for (let i = 0; i < sides; i++) seg(T[i], apex);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const e = new THREE.BufferGeometry();
-    e.setAttribute('position', new THREE.Float32BufferAttribute(eg, 3));
-    g.userData.edges = e;
     return g;
   }
-  /* кристалл на подиуме: гнездо, шпиль, светящиеся кромки и ореол */
+  /* кристалл на подиуме: латунное гнездо, камень и пятно света от прожектора */
   function buildCrystal(x, y, z) {
     const top = y - 0.52;            // верхняя плита подиума (мировые координаты)
     const base = -0.52;              // она же в координатах группы камня
-    // камень непрозрачный; полигональный сдвиг уводит его назад, чтобы
-    // светящиеся рёбра ложились ровно по граням и не мерцали от z-fighting
-    const gemMat = new THREE.MeshBasicMaterial({
-      vertexColors: true, fog: true,
-      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1
-    });
+    const gemMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
 
     /* ---- гнездо: тёмная оправа с латунным ободом, из неё растёт камень ---- */
     addCyl(0.390, 0.430, 0.030, 28, x, top + 0.015, z, M.metalDark);
     addCyl(0.434, 0.434, 0.012, 28, x, top + 0.032, z, M.brass);
     addCyl(0.292, 0.360, 0.052, 28, x, top + 0.060, z, M.metal);
 
-    /* ---- мягкое пятно света на плите: единственное, что осталось вокруг ---- */
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.20, 1.20), new THREE.MeshBasicMaterial({
-      map: TEX.glow, color: 0x4fe0c2, transparent: true, opacity: 0.17,
+    /* ---- пятно света на плите: как от прожектора сверху, без магии ---- */
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshBasicMaterial({
+      map: TEX.glow, color: 0x3fbfa8, transparent: true, opacity: 0.13,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     }));
     pool.rotation.x = -Math.PI / 2;
@@ -1721,55 +1715,21 @@
     grp.name = 'xen-crystal';
     grp.position.set(x, y, z);
 
-    const edgeMat = new THREE.LineBasicMaterial({
-      color: 0xa9efdc, transparent: true, opacity: 0.26,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
-    });
     function shard(rad, hgt, sides, seed, px, py, pz, rx, rz) {
-      const geo = crystalGeometry(rad, hgt, sides, seed);
-      const m = new THREE.Mesh(geo, gemMat);
+      const m = new THREE.Mesh(crystalGeometry(rad, hgt, sides, seed), gemMat);
       m.position.set(px, py, pz);
       m.rotation.set(rx || 0, 0, rz || 0);
       m.raycast = function () {};
       m.frustumCulled = false;
-      const e = new THREE.LineSegments(geo.userData.edges, edgeMat);
-      e.raycast = function () {};
-      e.frustumCulled = false;
-      m.add(e);
       grp.add(m);
       return m;
     }
     shard(0.250, 1.46, 7, 7, 0, base, 0, 0.030, 0.018);                 // главный шпиль
     shard(0.098, 0.46, 5, 11, 0.196, base - 0.014, 0.062, 0.10, -0.30); // сростки
     shard(0.074, 0.34, 5, 14, -0.190, base - 0.014, -0.086, -0.14, 0.32);
-
-    /* ---- свет внутри камня: мягкое ядро, будто камень просвечивает ---- */
-    const core = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.86), new THREE.MeshBasicMaterial({
-      map: TEX.glow, color: 0xbafff0, transparent: true, opacity: 0.22,
-      blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, fog: false
-    }));
-    core.position.set(0, base + 0.46, 0.0);
-    core.raycast = function () {};
-    grp.add(core);
-
-    /* ---- ореол: мягкое свечение вокруг и пятно у вершины ---- */
-    const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.30, 1.30), new THREE.MeshBasicMaterial({
-      map: TEX.glow, transparent: true, opacity: 0.20, blending: THREE.AdditiveBlending,
-      depthWrite: false, color: 0x8ff2cf, fog: false
-    }));
-    halo.position.set(0, base + 0.62, 0);
-    halo.raycast = function () {};
-    grp.add(halo);
-    const halo2 = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.56), new THREE.MeshBasicMaterial({
-      map: TEX.glow, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending,
-      depthWrite: false, color: 0xd8fff2, fog: false
-    }));
-    halo2.position.set(0, base + 1.28, 0);
-    halo2.raycast = function () {};
-    grp.add(halo2);
     group.add(grp);
 
-    animated.crystals.push({ group: grp, halo: halo, halo2: halo2, core: core, edgeMat: edgeMat });
+    animated.crystals.push({ group: grp });
     return grp;
   }
 

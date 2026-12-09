@@ -828,29 +828,9 @@
     for (let i = 0; i < animated.crystals.length; i++) {
       const c = animated.crystals[i];
       if (c.group) {
-        // камень медленно поворачивается; ореолы всегда смотрят в камеру,
-        // а светящийся контур рёбер «дышит» — без свиты из осколков
+        // камень просто медленно поворачивается: ни вспышек, ни ореолов —
+        // всё «интересное» должно читаться по граням и свету, а не по магии
         c.group.rotation.y = elapsed * 0.16;
-        c.group.getWorldQuaternion(_q1);
-        _q2.copy(_q1).invert().multiply(camera.quaternion);
-        if (c.halo) {
-          c.halo.quaternion.copy(_q2);
-          c.halo.material.opacity = 0.20 + Math.sin(elapsed * 1.5) * 0.05;
-        }
-        // раз в семь секунд по камню проходит короткая вспышка: рёбра,
-        // ядро и ореол у вершины вспыхивают вместе, будто камень «дышит»
-        const cyc = (elapsed % 7.0) / 7.0;
-        const flash = cyc < 0.14 ? Math.pow(1 - cyc / 0.14, 2) : 0;
-        if (c.halo2) {
-          c.halo2.quaternion.copy(_q2);
-          c.halo2.material.opacity = 0.24 + Math.sin(elapsed * 2.2 + 1.0) * 0.07 + flash * 0.26;
-        }
-        if (c.core) {
-          c.core.material.opacity = 0.18 + 0.06 * Math.sin(elapsed * 0.9 + 0.4) + flash * 0.20;
-        }
-        if (c.edgeMat) {
-          c.edgeMat.opacity = 0.24 + 0.05 * Math.sin(elapsed * 1.1) + 0.03 * Math.sin(elapsed * 4.3) + flash * 0.18;
-        }
       } else if (c.mesh) {
         c.mesh.rotation.x += dt * c.sp * 0.6;
         c.mesh.rotation.y += dt * c.sp;
