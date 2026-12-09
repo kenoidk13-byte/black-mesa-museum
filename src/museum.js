@@ -378,6 +378,12 @@
     if (kind === 'z') wallZ(fixed + facing * off, c0, c1, y0, y1, facing, material, { su: 1, sv: 1, tileU: c1 - c0, tileV: y1 - y0 });
     else wallX(fixed + facing * off, c0, c1, y0, y1, facing, material, { su: 1, sv: 1, tileU: c1 - c0, tileV: y1 - y0 });
   }
+  /* табличка с названием зала над дверным проёмом: та же шильда, что над
+     входом в галерею героев — один размер, одна высота у всех дверей,
+     видна со стороны подходящего зала */
+  function doorPlate(wallZPos, material) {
+    decal('z', wallZPos, -1.25, 1.25, 3.24, 3.61, 1, material);
+  }
   function ceilingLight(x, z, w, d, y, flicker) {
     const m = ceilQ(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y - 0.012, M.light, { su: 1, sv: 1, tileU: w, tileV: d });
     if (flicker) { m.material = M.light.clone(); flickerMats.push(m.material); }
@@ -544,6 +550,16 @@
     });
     colliders.push([x, z, s + 0.10, s + 0.10]);
     return hh + 0.06;
+  }
+  /* поворотный диск для фигур в витринах — тот же, что у статуи Фримена
+     и у лома: тёмное основание с широкой юбкой, чуть выступающий латунный
+     обод и утопленная металлическая плита, на которую ставятся ноги.
+     Возвращает уровень плиты. */
+  function turnDisc(x, y, z, r) {
+    addCyl(r, r + 0.014, 0.030, 26, x, y + 0.015, z, M.metalDark);
+    addCyl(r + 0.005, r + 0.005, 0.014, 26, x, y + 0.037, z, M.brass);
+    addCyl(r - 0.060, r - 0.060, 0.012, 22, x, y + 0.050, z, M.metal);
+    return y + 0.056;
   }
   function glassCase(x, z, w, d, hgt, baseH, title, code, labelSide) {
     const y0 = baseH || 1.06;
@@ -2062,6 +2078,11 @@
     buildDoor(DOORS[1], M.metalDark);
     buildDoor(DOORS[2], M.metalDark);
     buildDoor(DOORS[3], M.metalDark);
+    // над каждым проёмом — табличка того зала, в который он ведёт
+    doorPlate(E.z0 + EPS, M.zoneGallery);
+    doorPlate(A.z0 + EPS, M.zoneBio);
+    doorPlate(B.z0 + EPS, M.zoneRes);
+    doorPlate(R.z0 + EPS, M.zoneHeroes);
 
     /* ---------------- вестибюль: наполнение ---------------- */
     // коврик у входа
@@ -2187,9 +2208,6 @@
     );
     ropeRing(0, -8.0, 2.5, 8);
     // в галерее «Лики физики» скамей нет — только картины и кристалл
-    // табличка зала на задней стене
-    decal('z', A.z0 + 0.004, -4.6, -2.0, 3.05, 3.33, 1, M.zoneBio);
-    decal('z', A.z1 - 0.004, -2.9, -1.55, 3.06, 3.34, -1, M.zoneGallery);
     // вентиляция и мелочь
     decal('x', A.x0, -5.4, -4.2, 3.30, 3.95, 1, M.vent);
     decal('x', A.x1, -14.6, -13.4, 3.30, 3.95, -1, M.vent);
@@ -2327,9 +2345,7 @@
     const zcTop = glassCase(zx, zz, 1.55, 1.55, 1.95, 0.50, 'Зомби', 'ОБРАЗЕЦ X-09', 'right');
     // предупреждающий кант в основании и поворотный диск внутри
     addBox(1.61, 0.040, 1.61, zx, 0.062, zz, M.hazard);
-    addCyl(0.46, 0.47, 0.030, 20, zx, zcTop + 0.05 + 0.015, zz, M.metalDark);
-    addCyl(0.475, 0.475, 0.020, 24, zx, zcTop + 0.05 + 0.037, zz, M.brass);
-    const zFoot = zcTop + 0.05 + 0.048;
+    const zFoot = turnDisc(zx, zcTop + 0.05, zz, 0.47);
     mountZombie(zx, zFoot, zz, 1.60);
     addExhibit(
       (function () {
@@ -2394,9 +2410,7 @@
     const vtX = -4.55, vtZ = -27.55;
     const vtBase = glassCase(vtX, vtZ, 1.55, 1.55, 1.95, 0.50, 'Вортигонт', 'ОБРАЗЕЦ X-14', 'right');
     addBox(1.61, 0.040, 1.61, vtX, 0.062, vtZ, M.hazard);
-    addCyl(0.46, 0.47, 0.030, 20, vtX, vtBase + 0.05 + 0.015, vtZ, M.metalDark);
-    addCyl(0.475, 0.475, 0.020, 24, vtX, vtBase + 0.05 + 0.037, vtZ, M.brass);
-    const vtFoot = vtBase + 0.05 + 0.048;
+    const vtFoot = turnDisc(vtX, vtBase + 0.05, vtZ, 0.47);
     mountVortigaunt(vtX, vtFoot, vtZ, 1.58);
     addExhibit(
       (function () {
@@ -2920,8 +2934,6 @@
     );
 
     // указатели и подпись зала
-    decal('z', R.z0 + EPS, -1.25, 1.25, 3.35, 3.72, 1, M.zoneHeroes);
-    decal('z', H.z1 - EPS, -1.20, 1.20, 3.35, 3.70, -1, M.signExit);
     floorLabel('Галерея героев', 'ЗАЛ · H', 2.35, -45.8, 0);
 
     /* ------- карниз под потолком и ковровые дорожки ------- */
@@ -2998,11 +3010,12 @@
     ceilingLight(0, -47.6, 1.8, 0.55, H.h);
     ceilingLight(0, -54.0, 1.8, 0.55, H.h);
 
-    // указатели выхода
-    decal('z', E.z1 - 0.004, -1.2, 1.2, 1.95, 2.35, -1, M.signExit);
-    decal('z', A.z0 + 0.004, 2.35, 3.95, 2.95, 3.22, 1, M.signExit);
-    decal('z', B.z0 + 0.004, -3.95, -2.35, 2.75, 3.02, 1, M.signExit);
-    decal('z', R.z1 - 0.004, -1.35, 1.35, 3.55, 3.95, -1, M.signExit);
+    // указатели выхода: над проёмом со стороны зала, из которого уходишь
+    // (с другой стороны того же проёма — табличка зала, куда он ведёт)
+    decal('z', A.z1 - EPS, -1.20, 1.20, 3.24, 3.59, -1, M.signExit);
+    decal('z', B.z1 - EPS, -1.20, 1.20, 3.24, 3.59, -1, M.signExit);
+    decal('z', R.z1 - EPS, -1.20, 1.20, 3.24, 3.59, -1, M.signExit);
+    decal('z', H.z1 - EPS, -1.20, 1.20, 3.24, 3.59, -1, M.signExit);
 
     return {
       group: group,
