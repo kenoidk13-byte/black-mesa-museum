@@ -172,18 +172,163 @@
     specks(g, w, h, 120, '40,30,10', 0.35, 1);
   }, { levels: 8 });
 
-  /* музейная табличка-подпись (мелкий текст в 3D не читается — для настроения) */
-  TEX.plaque = mk(128, 64, function (g, w, h) {
-    g.fillStyle = '#16161a'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#c9c3a4'; g.fillRect(7, 6, w - 14, h - 12);
-    g.fillStyle = '#2a2a2e'; g.fillRect(10, 9, w - 20, h - 18);
-    g.fillStyle = 'rgba(220,212,178,0.85)';
-    g.fillRect(16, 18, 58, 2);
-    g.fillStyle = 'rgba(220,212,178,0.35)';
-    for (let i = 0; i < 4; i++) g.fillRect(16, 26 + i * 6, 46 - i * 5, 1);
-    g.fillStyle = 'rgba(200,162,74,0.7)'; g.fillRect(16, 52, 12, 2);
-    specks(g, w, h, 60, '20,20,18', 0.2, 1);
-  }, { levels: 8 });
+  /* план корпуса на стенде в вестибюле: настоящая планировка — пять
+     залов в ряд, проёмы с дверными полотнами, служебные помещения
+     заштрихованы, масштабная линейка и стрелка «север». */
+  TEX.plan = mk(512, 360, function (g, w, h) {
+    const LINE = '#c9bd92';
+    g.fillStyle = '#1b1d16'; g.fillRect(0, 0, w, h);
+    blob(g, w * 0.48, h * 0.40, 260, '120,124,96', 0.10);
+
+    // миллиметровка
+    g.strokeStyle = 'rgba(150,146,112,0.06)'; g.lineWidth = 1;
+    for (let x = 20; x < w; x += 24) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, h); g.stroke(); }
+    for (let y = 16; y < h; y += 24) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(w, y + 0.5); g.stroke(); }
+
+    /* ---------- залы: длины 12/16/15/13/14 м, глубины разные ---------- */
+    const rooms = [[12, 14], [16, 16], [15, 13], [13, 18], [14, 14]];
+    const SC = 6, cyy = 166;
+    let px = 36;
+    const R = rooms.map(function (r) {
+      const o = { x: px, y: cyy - r[1] * SC / 2, w: r[0] * SC, h: r[1] * SC };
+      px += o.w;
+      return o;
+    });
+    R.forEach(function (o) {
+      g.fillStyle = 'rgba(201,189,146,0.045)';
+      g.fillRect(o.x, o.y, o.w, o.h);
+      g.strokeStyle = LINE; g.lineWidth = 2;
+      g.strokeRect(o.x, o.y, o.w, o.h);
+    });
+
+    // проёмы между залами: разрыв в стене и открытое полотно
+    for (let i = 0; i < R.length - 1; i++) {
+      const bx = R[i].x + R[i].w;
+      g.fillStyle = '#1b1d16';
+      g.fillRect(bx - 2, cyy - 11, 4, 22);
+      g.strokeStyle = 'rgba(201,189,146,0.8)'; g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(bx, cyy - 11);
+      g.lineTo(bx + 9, cyy + 7);
+      g.stroke();
+    }
+
+    // служебные помещения — штриховка
+    function hatch(x, y, ww, hh) {
+      g.save();
+      g.beginPath(); g.rect(x, y, ww, hh); g.clip();
+      g.strokeStyle = 'rgba(201,189,146,0.28)'; g.lineWidth = 1;
+      for (let i = -hh; i < ww; i += 6) {
+        g.beginPath(); g.moveTo(x + i, y + hh); g.lineTo(x + i + hh, y); g.stroke();
+      }
+      g.restore();
+      g.strokeStyle = 'rgba(201,189,146,0.55)'; g.lineWidth = 1;
+      g.strokeRect(x + 0.5, y + 0.5, ww - 1, hh - 1);
+    }
+    hatch(R[0].x + 8, R[0].y + 8, 36, 26);              // касса/служба
+    hatch(R[3].x + R[3].w - 44, R[3].y + 8, 34, 26);    // аппаратная
+    hatch(R[4].x + 10, R[4].y + R[4].h - 34, 40, 26);   // фонды
+
+    // экспонаты — точки по оси залов
+    R.forEach(function (o, i) {
+      const n = 1 + (i % 2);
+      for (let k = 0; k < n; k++) {
+        g.fillStyle = 'rgba(201,189,146,0.85)';
+        const dx = o.x + o.w * (0.45 + k * 0.25);
+        g.fillRect(dx - 2, cyy - 18 + k * 36 - 2, 4, 4);
+      }
+    });
+    // подиум с кристаллом — ромб
+    g.fillStyle = LINE;
+    g.beginPath();
+    const qx = R[1].x + R[1].w * 0.5, qy = cyy;
+    g.moveTo(qx, qy - 5); g.lineTo(qx + 5, qy); g.lineTo(qx, qy + 5); g.lineTo(qx - 5, qy);
+    g.closePath(); g.fill();
+
+    // номера залов
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = 'bold 9px "Courier New", monospace';
+    R.forEach(function (o, i) {
+      const cx = o.x + 13, cy2 = o.y + 13;
+      g.fillStyle = 'rgba(201,189,146,0.9)';
+      g.beginPath(); g.arc(cx, cy2, 8, 0, 6.2832); g.fill();
+      g.fillStyle = '#1b1d16';
+      g.fillText('0' + (i + 1), cx, cy2 + 0.5);
+    });
+
+    /* ---------- рамка-заголовок ---------- */
+    g.textAlign = 'left';
+    g.font = 'bold 15px "Courier New", monospace';
+    g.fillStyle = '#ddd0a4';
+    g.fillText('ПЛАН КОРПУСА', 36, 32);
+    g.font = '8px "Courier New", monospace';
+    g.fillStyle = 'rgba(201,189,146,0.68)';
+    g.fillText('СЕКТОР C · УРОВЕНЬ 3 · М 1:200', 36, 47);
+    g.strokeStyle = 'rgba(201,189,146,0.45)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(36, 58.5); g.lineTo(476, 58.5); g.stroke();
+
+    // север
+    const nx = 458, ny = 34;
+    g.strokeStyle = 'rgba(201,189,146,0.7)';
+    g.beginPath(); g.arc(nx, ny, 12, 0, 6.2832); g.stroke();
+    g.beginPath(); g.moveTo(nx, ny + 8); g.lineTo(nx, ny - 9); g.stroke();
+    g.beginPath(); g.moveTo(nx - 4, ny - 4); g.lineTo(nx, ny - 10); g.lineTo(nx + 4, ny - 4); g.stroke();
+    g.textAlign = 'center';
+    g.font = 'bold 7px "Courier New", monospace';
+    g.fillStyle = 'rgba(201,189,146,0.85)';
+    g.fillText('N', nx, ny + 20);
+
+    // легенда залов
+    g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.font = 'bold 7px "Courier New", monospace';
+    g.fillStyle = 'rgba(201,189,146,0.6)';
+    g.fillText('ЭКСПОЗИЦИЯ', 36, 250);
+    const names = ['ВЕСТИБЮЛЬ · ВХОД', 'ГАЛЕРЕЯ I · ФИЗИКА', 'КСЕНОБИОЛОГИЯ',
+                   'ЗАЛ РЕЗОНАНСА', 'ГАЛЕРЕЯ ГЕРОЕВ'];
+    for (let i = 0; i < names.length; i++) {
+      const y = 266 + i * 13;
+      g.fillStyle = 'rgba(201,189,146,0.88)';
+      g.beginPath(); g.arc(40, y, 6, 0, 6.2832); g.fill();
+      g.fillStyle = '#1b1d16';
+      g.textAlign = 'center';
+      g.font = 'bold 7px "Courier New", monospace';
+      g.fillText('0' + (i + 1), 40, y + 0.5);
+      g.textAlign = 'left';
+      g.font = '8px "Courier New", monospace';
+      g.fillStyle = 'rgba(201,189,146,0.72)';
+      g.fillText(names[i], 52, y + 1);
+      g.strokeStyle = 'rgba(201,189,146,0.16)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(52, y + 6); g.lineTo(198, y + 6); g.stroke();
+    }
+
+    // масштабная линейка
+    const sx = 36, sy = 338;
+    g.strokeStyle = 'rgba(201,189,146,0.8)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 60, sy); g.stroke();
+    for (let i = 0; i <= 3; i++) {
+      g.beginPath(); g.moveTo(sx + i * 20, sy - 3); g.lineTo(sx + i * 20, sy + 3); g.stroke();
+    }
+    g.font = '7px "Courier New", monospace';
+    g.fillStyle = 'rgba(201,189,146,0.75)';
+    g.fillText('0', sx - 1, sy - 10);
+    g.fillText('5', sx + 26, sy - 10);
+    g.fillText('10 м', sx + 50, sy - 10);
+
+    // штамп чертежа
+    g.strokeStyle = 'rgba(201,189,146,0.30)'; g.lineWidth = 1;
+    g.strokeRect(358, 320, 118, 30);
+    g.font = '7px "Courier New", monospace';
+    g.fillStyle = 'rgba(201,189,146,0.55)';
+    g.fillText('BLACK MESA RESEARCH', 364, 330);
+    g.fillText('СЕКТОР C · ЛИСТ 3-04', 364, 342);
+
+    // износ: пыль, потёртости, залом
+    for (let i = 0; i < 5; i++) blob(g, rr(0, w), rr(0, h), rr(40, 130), '12,13,10', rr(0.04, 0.11));
+    specks(g, w, h, 300, '16,17,13', 0.28, 2);
+    specks(g, w, h, 110, '210,200,168', 0.09, 1);
+    g.strokeStyle = 'rgba(240,232,200,0.05)'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(w * 0.63, 0); g.lineTo(w * 0.57, h); g.stroke();
+  }, { levels: 8, linear: true, aniso: 8 });
 
   /* стекло витрины: почти прозрачное, с бликом и разводами */
   TEX.glass = mk(64, 64, function (g, w, h) {
@@ -237,15 +382,6 @@
   TEX.zoneBio = zonePlate('GALLERY II', 'КСЕНОБИОЛОГИЯ', '#7fae82');
   TEX.zoneRes = zonePlate('RESONANCE CHAMBER', 'ЗАЛ РЕЗОНАНСА', '#c2794a');
   TEX.zoneHeroes = zonePlate('HALL OF HEROES', 'ГЕРОИ BLACK MESA', '#8fb7d6');
-
-  TEX.backDoorSign = mk(512, 144, function (g, w, h) {
-    g.fillStyle = '#1d1f1a'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#2a2d24'; g.fillRect(6, 6, w - 12, h - 12);
-    g.strokeStyle = '#b04a32'; g.lineWidth = 4; g.strokeRect(10, 10, w - 20, h - 20);
-    drawText(g, 'ВХОД ЗАКРЫТ', w / 2, 56, 44, '#d7c9a8', 4);
-    drawText(g, 'СЛУЖЕБНЫЙ ВЫХОД', w / 2, 104, 20, '#8f8c72', 4);
-    specks(g, w, h, 880, '12,13,10', 0.25, 2);
-  }, { levels: 8, linear: true, aniso: 8 });
 
   /* ================================================================
      КАРТИНЫ

@@ -18,8 +18,12 @@
   const cardTag = document.getElementById('cardTag');
   const cardTitle = document.getElementById('cardTitle');
   const cardBody = document.getElementById('cardBody');
-  hudCanvas.width = W; hudCanvas.height = H;
+  // HUD рисуем крупнее (в 3×) и выводим со сглаживанием — подписи в углах
+  // остаются чёткими, тогда как сама сцена по-прежнему пиксельная (640x360)
+  const HUD_SCALE = 3;
+  hudCanvas.width = W * HUD_SCALE; hudCanvas.height = H * HUD_SCALE;
   const hx = hudCanvas.getContext('2d');
+  hx.scale(HUD_SCALE, HUD_SCALE);
 
   /* ------------------------- рендер ------------------------- */
   const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
@@ -577,13 +581,19 @@
       hx.textAlign = 'left';
     }
 
-    // подпись зала — почти незаметная, в углу
-    hx.font = '6px "Courier New", monospace';
+    // подпись зала — в углах кадра
+    hx.font = '7px "Courier New", monospace';
     hx.textAlign = 'left';
     hx.textBaseline = 'bottom';
-    hx.fillStyle = 'rgba(180,168,132,0.32)';
+    hx.fillStyle = 'rgba(0,0,0,0.85)';
+    hx.fillText('BLACK MESA · ARCHIVE', 11, H - 7);
+    hx.textAlign = 'right';
+    hx.fillText(zoneTag, W - 9, H - 7);
+    hx.fillStyle = 'rgba(206,188,138,0.62)';
+    hx.textAlign = 'left';
     hx.fillText('BLACK MESA · ARCHIVE', 10, H - 8);
     hx.textAlign = 'right';
+    hx.fillStyle = 'rgba(206,188,138,0.55)';
     hx.fillText(zoneTag, W - 10, H - 8);
 
     // подсказка у экспоната гаснет через пару секунд

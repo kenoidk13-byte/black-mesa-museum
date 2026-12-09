@@ -69,7 +69,6 @@
       wood: mat(TEX.wood),
       velvet: mat(TEX.velvet),
       brass: mat(TEX.brass),
-      plaque: mat(TEX.plaque),
       light: matLit(TEX.light),
       screen: matLit(TEX.screen),
       banner: matLit(TEX.banner),
@@ -1840,6 +1839,7 @@
   }
 
   /* ---------------- двери ---------------- */
+  /* глухая стальная дверь: закрыта навсегда — без стёкол, надписей и ручек */
   function buildClosedDoor(door, frameMat) {
     const z = door.z, w = door.w, h = door.h;
     const frame = frameMat || M.metalDark;
@@ -1849,38 +1849,17 @@
     addBox(w + 0.36, 0.18, 0.34, 0, h + 0.09, z, frame);
     addBox(w + 0.62, 0.26, 0.36, 0, h + 0.09, z, frame);
     addBox(w + 0.46, 0.05, 0.40, 0, h - 0.05, z, M.metalDark);
-    // две закрытые створки (без механики, без проёма)
-    const leafW = w / 2 - 0.01;
+    // две глухие створки встык
+    const leafW = w / 2 - 0.002;
     [-1, 1].forEach(function (side) {
-      const g = new THREE.Group();
-      g.position.set(0, 0, z);
-      group.add(g);
-      const cx = side * leafW / 2;
-      const pane = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.12, h - 0.26, 0.008), M.glass);
-      pane.position.set(cx, h / 2, 0);
-      g.add(pane);
-      const fm = M.metalFlat;
-      function bar(bw, bh, bd, bx, by, bz) {
-        const mm = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), fm);
-        mm.position.set(bx, by, bz);
-        g.add(mm);
-      }
-      bar(0.06, h - 0.10, 0.010, side * 0.02, h / 2, 0);
-      bar(0.06, h - 0.10, 0.010, side * (leafW - 0.02), h / 2, 0);
-      bar(leafW, 0.06, 0.010, cx, h - 0.05, 0);
-      bar(leafW, 0.06, 0.010, cx, 0.06, 0);
-      bar(leafW + 0.04, 0.08, 0.014, cx, h + 0.11, 0);
-      bar(leafW - 0.30, 0.10, 0.008, cx, h * 0.54, 0);
+      const cx = side * (leafW / 2 + 0.001);
+      addBox(leafW, h - 0.04, 0.075, cx, h / 2, z, M.metal);
+      // утопленная филёнка: дверь читается как стальная, а не как серая заливка
+      addBox(leafW - 0.30, h - 0.56, 0.018, cx, h / 2, z - 0.044, M.metalDark);
     });
     // аварийная полоса на полу
     floorQ(-w / 2, w / 2, z - 0.34, z + 0.34, 0.008, M.hazard,
       { su: 5, sv: 1, tileU: 0.5, tileV: 0.68 });
-    // табличка "служебный вход / вход закрыт"
-    addBox(0.62, 0.22, 0.03, 0, h * 0.56, z - 0.03, M.metalDark);
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.16), matLit(TEX.backDoorSign));
-    plate.position.set(0, h * 0.56, z - 0.046);
-    plate.rotation.y = Math.PI;
-    group.add(plate);
   }
   function buildDoor(door, frameMat) {
     const z = door.z, w = door.w, h = door.h;
@@ -1920,8 +1899,6 @@
       bar(leafW, 0.06, 0.010, cx, 0.06, 0);
       // каретка на направляющей
       bar(leafW + 0.04, 0.08, 0.014, cx, h + 0.11, 0);
-      // ручка — утопленная полоса, не выходит за плоскость створки
-      bar(leafW - 0.30, 0.10, 0.008, cx, h * 0.54, 0);
       if (door.style === 'heavy') {
         pane.material = M.heavyFlat;
         bar(leafW - 0.18, 0.14, 0.008, cx, h * 0.32, 0);
@@ -2154,12 +2131,15 @@
     );
     // стенд с планом музея
     addBox(0.09, 1.14, 1.54, -6.72, 1.62, 6.20, M.metal);
-    addBox(0.03, 0.84, 1.20, -6.66, 1.62, 6.20, M.plaque);
+    const planPane = new THREE.Mesh(new THREE.PlaneGeometry(1.20, 0.84), matLit(TEX.plan));
+    planPane.position.set(-6.674, 1.62, 6.20);
+    planPane.rotation.y = Math.PI / 2;
+    group.add(planPane);
     // рамка и болты
     addBox(0.04, 0.04, 1.26, -6.655, 2.05, 6.20, M.metalDark);
     addBox(0.04, 0.04, 1.26, -6.655, 1.19, 6.20, M.metalDark);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
-      addCyl(0.014, 0.014, 0.012, 6, -6.64, 1.62 + c[1] * 0.40, 6.20 + c[0] * 0.58, M.brass);
+      addCyl(0.014, 0.014, 0.012, 6, -6.671, 1.62 + c[1] * 0.40, 6.20 + c[0] * 0.58, M.brass, 'x');
     });
     // лампы подсветки карты
     addBox(0.07, 0.04, 1.24, -6.60, 2.075, 6.20, M.metalDark);
@@ -2168,15 +2148,8 @@
       led.position.set(-6.58, 2.055, 6.20 + i * 0.42);
       group.add(led);
     }
-    // указатели на карте
-    for (let i = 0; i < 3; i++) {
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 5),
-        ledMat(i === 0 ? 0x8ff2cf : 0xc8a24a, 1.2));
-      led.position.set(-6.63, 1.30 - i * 0.075, 5.72 - i * 0.13);
-      group.add(led);
-    }
-    // табличка под картой
-    labelPlane('План экспозиции', 'СХЕМА · 4 ЗАЛА', -6.63, 1.02, 6.20, 0.64, 0.20, Math.PI / 2, 0);
+    // табличка под планом
+    labelPlane('План корпуса', 'СЕКТОР C · УРОВЕНЬ 3', -6.63, 1.02, 6.20, 0.68, 0.20, Math.PI / 2, 0);
     addExhibit(
       (function () {
         const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.2, 1.6), M.proxy);
@@ -2184,8 +2157,8 @@
         group.add(p);
         return p;
       })(), -6.65, 1.62, 6.20,
-      'ПЛАН', 'План экспозиции',
-      'Пять залов по прямой: вестибюль, галерея, ксенобиология, зал резонанса и галерея героев. Выход только через вестибюль. Служебные помещения на плане заштрихованы.'
+      'ПЛАН', 'План корпуса',
+      'Пять залов по прямой: вестибюль, галерея, ксенобиология, зал резонанса и галерея героев. Выход только через вестибюль. Служебные помещения на плане заштрихованы, вход в них закрыт.'
     );
     bench(-4.1, 7.4, 2.2, true, 1);
     // урна
@@ -2455,76 +2428,214 @@
     );
 
     /* ---------------- зал резонанса ---------------- */
-    // платформа машины
-    addCyl(2.60, 2.80, 0.28, 22, 0, 0.14, -37.0, M.metalDark);
-    addCyl(2.20, 2.20, 0.10, 22, 0, 0.33, -37.0, M.metal);
-    // предупреждающий кант и болты по краю
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(2.72, 0.035, 4, 28), M.hazard);
-    rim.rotation.x = -Math.PI / 2;
-    rim.position.set(0, 0.295, -37.0);
-    group.add(rim);
+    // платформа машины: ступени, рёбра жёсткости, предупреждающий обод
+    addCyl(2.98, 3.08, 0.10, 24, 0, 0.05, -37.0, M.metalDark);
+    addCyl(2.82, 2.92, 0.14, 24, 0, 0.16, -37.0, M.metal);
+    addCyl(2.56, 2.64, 0.12, 24, 0, 0.28, -37.0, M.metalDark);
+    addCyl(2.20, 2.20, 0.10, 24, 0, 0.37, -37.0, M.metal);
+    // рёбра жёсткости по нижнему кожуху
+    for (let i = 0; i < 24; i++) {
+      const a = i / 24 * Math.PI * 2;
+      addBox(0.055, 0.13, 0.22, Math.cos(a) * 2.87, 0.16, -37.0 + Math.sin(a) * 2.87,
+        M.metalDark, -a);
+    }
+    // косые плиты с предупреждением по ободу
     for (let i = 0; i < 12; i++) {
       const a = i / 12 * Math.PI * 2;
-      addCyl(0.015, 0.015, 0.014, 6, Math.cos(a) * 2.49, 0.395, -37.0 + Math.sin(a) * 2.49, M.metal);
+      addBox(0.46, 0.025, 0.20, Math.cos(a) * 2.63, 0.345, -37.0 + Math.sin(a) * 2.63,
+        M.hazard, -a - Math.PI / 2);
+    }
+    // кант и болты по краю верхней площадки
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(2.72, 0.035, 4, 28), M.hazard);
+    rim.rotation.x = -Math.PI / 2;
+    rim.position.set(0, 0.305, -37.0);
+    group.add(rim);
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2;
+      addCyl(0.016, 0.016, 0.016, 6, Math.cos(a) * 2.48, 0.425, -37.0 + Math.sin(a) * 2.48, M.metal);
     }
     // аварийные лампы на краю платформы
-    [[-2.0, -35.2], [2.0, -35.2], [-2.0, -38.8], [2.0, -38.8]].forEach(function (c) {
-      addBox(0.11, 0.13, 0.11, c[0], 0.345, c[1], M.metalDark);
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.035, 0.06), ledMat(0xd9553a, 1.15));
-      b.position.set(c[0], 0.425, c[1]);
+    [[-2.0, -35.0], [2.0, -35.0], [-2.0, -39.0], [2.0, -39.0]].forEach(function (c) {
+      addBox(0.12, 0.15, 0.12, c[0], 0.44, c[1], M.metalDark);
+      addBox(0.14, 0.025, 0.14, c[0], 0.52, c[1], M.metal);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.04, 0.065), ledMat(0xd9553a, 1.15));
+      b.position.set(c[0], 0.545, c[1]);
       group.add(b);
     });
+
+    // баки охлаждения по сторонам от платформы
+    function coolantTank(tx, tz) {
+      addCyl(0.38, 0.42, 0.10, 14, tx, 0.05, tz, M.metalDark);
+      addCyl(0.28, 0.31, 1.30, 14, tx, 0.75, tz, M.metal);
+      [0.20, 0.48, 0.76, 1.04, 1.32].forEach(function (yy) {
+        addCyl(0.315, 0.315, 0.045, 14, tx, yy, tz, M.metalDark);
+      });
+      addCyl(0.15, 0.22, 0.16, 10, tx, 1.48, tz, M.metalDark);
+      addCyl(0.055, 0.055, 0.10, 8, tx, 1.61, tz, M.pipe);
+      // смотровое окно уровня и датчик
+      addCyl(0.06, 0.06, 0.04, 10, tx, 0.98, tz + 0.305, M.brass, 'z');
+      addCyl(0.022, 0.022, 0.05, 8, tx, 1.22, tz + 0.30, M.pipe, 'z');
+      const d = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.02), ledMat(0x9ff2e0, 1.2));
+      d.position.set(tx, 1.22, tz + 0.33);
+      group.add(d);
+    }
+    coolantTank(-2.55, -38.70);
+    coolantTank(2.55, -38.70);
+    // трубопроводы от баков к колонне
+    addRod(-2.55, 1.42, -38.55, -1.30, 0.72, -37.70, 0.055, M.pipe, 6);
+    addRod(-1.30, 0.72, -37.70, -0.62, 0.62, -37.30, 0.055, M.pipe, 6);
+    addRod(2.55, 1.42, -38.55, 1.30, 0.72, -37.70, 0.055, M.pipe, 6);
+    addRod(1.30, 0.72, -37.70, 0.62, 0.62, -37.30, 0.055, M.pipe, 6);
+    [-1.30, 1.30].forEach(function (px) {
+      addCyl(0.085, 0.085, 0.06, 8, px, 0.72, -37.70, M.brass, 'x');
+    });
+
+    // мостовой кран над камерой
+    addBox(5.90, 0.14, 0.22, 0, 4.02, -38.20, M.metalDark);
+    addBox(5.90, 0.14, 0.22, 0, 4.02, -35.80, M.metalDark);
+    addBox(0.20, 0.16, 2.60, -2.95, 4.02, -37.0, M.metalDark);
+    addBox(0.20, 0.16, 2.60, 2.95, 4.02, -37.0, M.metalDark);
+    // тельфер с тросом
+    addBox(0.42, 0.20, 0.30, 1.20, 3.86, -37.0, M.metalDark);
+    addBox(0.30, 0.07, 0.22, 1.20, 3.98, -37.0, M.metal);
+    addRod(1.20, 3.76, -37.0, 1.20, 3.30, -37.0, 0.012, M.metalDark, 4);
+    addBox(0.12, 0.10, 0.10, 1.20, 3.25, -37.0, M.metal);
     // кольца ускорителя
     const ringGrp = new THREE.Group();
     ringGrp.position.set(0, 2.15, -37.0);
     group.add(ringGrp);
     const ringMat = mat(TEX.metal);
     const ringMat2 = mat(TEX.metalDark);
-    const ringGeoA = new THREE.TorusGeometry(1.55, 0.11, 6, 22);
-    const rA = new THREE.Mesh(ringGeoA, ringMat);
+    const ringGlowMat = new THREE.MeshBasicMaterial({
+      color: 0x7ff0d8, transparent: true, opacity: 0.5,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    const ringParts = [];
+    function ringPart(geo, material) {
+      const m = new THREE.Mesh(geo, material);
+      ringGrp.add(m);
+      ringParts.push(m);
+      return m;
+    }
+    // внешняя рама и главное кольцо
+    const rOuter = ringPart(new THREE.TorusGeometry(1.88, 0.055, 6, 40), ringMat2);
+    rOuter.rotation.x = Math.PI / 2;
+    const rA = ringPart(new THREE.TorusGeometry(1.55, 0.13, 8, 36), ringMat);
     rA.rotation.x = Math.PI / 2;
-    ringGrp.add(rA);
-    const ringGeoB = new THREE.TorusGeometry(1.15, 0.09, 6, 20);
-    const rB = new THREE.Mesh(ringGeoB, ringMat2);
+    // вертикальное и внутреннее наклонное кольца — гироскоп камеры
+    const rB = ringPart(new THREE.TorusGeometry(1.15, 0.10, 8, 30), ringMat);
     rB.rotation.y = Math.PI / 2;
     rB.rotation.z = 0.35;
-    ringGrp.add(rB);
+    const rC = ringPart(new THREE.TorusGeometry(0.92, 0.06, 6, 26), ringMat2);
+    rC.rotation.x = Math.PI / 2 + 0.55;
+    rC.rotation.y = 0.42;
+    // светящиеся дорожки на кольцах
+    const gA = new THREE.Mesh(new THREE.TorusGeometry(1.695, 0.010, 4, 48), ringGlowMat);
+    gA.rotation.x = Math.PI / 2;
+    ringGrp.add(gA);
+    const gC = new THREE.Mesh(new THREE.TorusGeometry(0.995, 0.008, 4, 34), ringGlowMat);
+    gC.rotation.x = Math.PI / 2 + 0.55;
+    gC.rotation.y = 0.42;
+    ringGrp.add(gC);
+    const gB = new THREE.Mesh(new THREE.TorusGeometry(1.265, 0.010, 4, 38), ringGlowMat);
+    gB.rotation.y = Math.PI / 2;
+    gB.rotation.z = 0.35;
+    ringGrp.add(gB);
     // эмиттеры поля по ободу большого кольца
     const emitters = [];
-    for (let i = 0; i < 10; i++) {
-      const a = i / 10 * Math.PI * 2;
+    const fieldLens = ledMat(0x9ff2e0, 1.35);
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
       const ex = Math.cos(a) * 1.55, ez = Math.sin(a) * 1.55;
-      const em = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.24, 0.17), ringMat);
+      const em = ringPart(new THREE.BoxGeometry(0.22, 0.36, 0.20), ringMat);
       em.position.set(ex, 0, ez);
       em.rotation.y = -a;
-      ringGrp.add(em);
       emitters.push(em);
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.02), ledMat(0x9ff2e0, 1.3));
-      lamp.position.set(ex * 0.88, 0, ez * 0.88);
-      lamp.rotation.y = -a + Math.PI / 2;
-      ringGrp.add(lamp);
+      // медные обмотки и стяжной хомут
+      const coil = ringPart(new THREE.BoxGeometry(0.26, 0.055, 0.24), ringMat2);
+      coil.position.set(ex, 0.10, ez);
+      coil.rotation.y = -a;
+      const clamp = ringPart(new THREE.BoxGeometry(0.10, 0.12, 0.30), ringMat2);
+      clamp.position.set(ex * 1.12, -0.14, ez * 1.12);
+      clamp.rotation.y = -a;
+      // линза смотрит в центр камеры
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.05), fieldLens);
+      lens.position.set(ex * 0.925, 0, ez * 0.925);
+      lens.rotation.y = -a + Math.PI / 2;
+      ringGrp.add(lens);
+    }
+    // хомуты внешней рамы
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2 + 0.1;
+      const p = ringPart(new THREE.BoxGeometry(0.10, 0.12, 0.10), ringMat);
+      p.position.set(Math.cos(a) * 1.88, 0, Math.sin(a) * 1.88);
+      p.rotation.y = -a;
+    }
+    // радиальные связи внешней рамы с главным кольцом
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2;
+      const c = ringPart(new THREE.BoxGeometry(0.36, 0.045, 0.07), ringMat2);
+      c.position.set(Math.cos(a) * 1.715, 0, Math.sin(a) * 1.715);
+      c.rotation.y = -a;
+    }
+    // радиальные лопатки между кольцами
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + Math.PI / 12;
+      const v = ringPart(new THREE.BoxGeometry(0.34, 0.035, 0.10), ringMat2);
+      v.position.set(Math.cos(a) * 1.34, 0, Math.sin(a) * 1.34);
+      v.rotation.y = -a;
     }
     // опорные штанги от колец к платформе
-    addRod(1.55, 2.13, -37.0, 2.10, 0.36, -37.0, 0.030, ringMat2, 6);
-    addRod(-1.55, 2.13, -37.0, -2.10, 0.36, -37.0, 0.030, ringMat2, 6);
+    for (let i = 0; i < 4; i++) {
+      const a = i / 4 * Math.PI * 2 + Math.PI / 4;
+      addRod(Math.cos(a) * 1.55, 2.15, -37.0 + Math.sin(a) * 1.55,
+        Math.cos(a) * 2.36, 0.35, -37.0 + Math.sin(a) * 2.36, 0.034, ringMat2, 6);
+    }
     // запечь свет в кольца: считаем мировые позиции через матрицу группы
     ringGrp.updateMatrixWorld(true);
-    [rA, rB].concat(emitters).forEach(function (m) {
+    ringParts.forEach(function (m) {
       m.updateMatrix();
       bakeGeometry(m.geometry, m.matrixWorld);
     });
     animated.rings.push({ group: ringGrp, meshA: rA, meshB: rB });
-    // центральная колонна
-    addCyl(0.55, 0.75, 1.50, 12, 0, 0.85, -37.0, M.metalDark);
-    addCyl(0.58, 0.58, 0.03, 12, 0, 1.60, -37.0, M.brass);
-    addCyl(0.42, 0.42, 0.30, 12, 0, 1.72, -37.0, M.metal);
-    addCyl(0.28, 0.34, 0.20, 10, 0, 1.94, -37.0, M.metalDark);
-    // болты и трубка охлаждения
-    for (let i = 0; i < 6; i++) {
-      const a = i / 6 * Math.PI * 2;
-      addCyl(0.016, 0.016, 0.014, 6, Math.cos(a) * 0.50, 1.615, -37.0 + Math.sin(a) * 0.50, M.metalDark);
+    // центральная колонна: рёбра, бандажи, приборная панель
+    addCyl(0.94, 1.04, 0.12, 16, 0, 0.48, -37.0, M.metal);
+    addCyl(0.55, 0.75, 1.50, 16, 0, 0.85, -37.0, M.metalDark);
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2 + Math.PI / 8;
+      addBox(0.09, 1.34, 0.08, Math.cos(a) * 0.66, 0.86, -37.0 + Math.sin(a) * 0.66,
+        M.metal, -a);
     }
-    addRod(0.40, 0.30, -36.52, 0.40, 1.62, -36.52, 0.016, M.pipe, 4);
+    [0.47, 0.88, 1.29].forEach(function (yy) {
+      addCyl(0.68, 0.68, 0.035, 16, 0, yy, -37.0, M.metalDark);
+    });
+    addCyl(0.58, 0.58, 0.03, 14, 0, 1.60, -37.0, M.brass);
+    addCyl(0.42, 0.42, 0.30, 14, 0, 1.72, -37.0, M.metal);
+    addCyl(0.28, 0.34, 0.20, 12, 0, 1.94, -37.0, M.metalDark);
+    // болты на латунном бандаже
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2;
+      addCyl(0.016, 0.016, 0.014, 6, Math.cos(a) * 0.52, 1.615, -37.0 + Math.sin(a) * 0.52, M.metalDark);
+    }
+    // трубки охлаждения вдоль кожуха
+    addRod(0.40, 0.30, -36.52, 0.40, 1.62, -36.52, 0.020, M.pipe, 4);
+    addRod(-0.40, 0.30, -36.52, -0.40, 1.62, -36.52, 0.020, M.pipe, 4);
+    addRod(-0.20, 0.30, -36.44, -0.20, 1.55, -36.44, 0.014, M.pipe, 4);
+    // приборная панель на кожухе
+    addBox(0.40, 0.30, 0.06, 0, 1.10, -36.33, M.metalDark);
+    [-0.09, 0.09].forEach(function (gx) {
+      addCyl(0.062, 0.062, 0.035, 12, gx, 1.12, -36.29, M.brass, 'z');
+      const needle = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.045, 0.006), ledMat(0x9ff2e0, 1.1));
+      needle.position.set(gx, 1.135, -36.27);
+      needle.rotation.z = gx < 0 ? 0.7 : -0.5;
+      group.add(needle);
+    });
+    for (let i = 0; i < 4; i++) {
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.018, 0.012),
+        ledMat(i === 0 ? 0xd9553a : 0x9ff2e0, 1.0));
+      l.position.set(-0.12 + i * 0.08, 1.02, -36.33);
+      group.add(l);
+    }
     // светящееся ядро на колонне
     const coreGlow = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), new THREE.MeshBasicMaterial({
       map: TEX.glow, color: 0x9ff2e0, transparent: true, opacity: 0.55,
@@ -2533,13 +2644,20 @@
     coreGlow.position.set(0, 2.08, -37.0);
     coreGlow.raycast = function () {};
     group.add(coreGlow);
-    // луч
+    const coreHalo = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), new THREE.MeshBasicMaterial({
+      map: TEX.glow, color: 0x9ff2e0, transparent: true, opacity: 0.22,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    coreHalo.position.set(0, 2.08, -37.0);
+    coreHalo.raycast = function () {};
+    group.add(coreHalo);
+    // луч: широкое свечение и яркое ядро
     const beamMat = new THREE.MeshBasicMaterial({
       map: TEX.glow, color: 0x9ff2e0, transparent: true, opacity: 0.72,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     });
-    const beam = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 4.0), beamMat);
-    beam.position.set(0, 3.7, -37.0);
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 4.2), beamMat);
+    beam.position.set(0, 3.75, -37.0);
     beam.rotation.y = Math.PI / 4;
     scene.add(beam);
     animated.rays.push(beam);
@@ -2547,10 +2665,22 @@
     beam2.rotation.y = -Math.PI / 4;
     scene.add(beam2);
     animated.rays.push(beam2);
-    // аварийный маяк на машине
+    const beamCore = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 4.2), beamMat);
+    beamCore.position.set(0, 3.75, -37.0);
+    beamCore.rotation.y = Math.PI / 4;
+    scene.add(beamCore);
+    animated.rays.push(beamCore);
+    const beamCore2 = beamCore.clone();
+    beamCore2.rotation.y = -Math.PI / 4;
+    scene.add(beamCore2);
+    animated.rays.push(beamCore2);
+    // аварийный маяк на стойке у края платформы
     const beaconMat = new THREE.MeshBasicMaterial({ color: 0xd94a2a, fog: true });
+    addCyl(0.09, 0.12, 0.08, 8, 1.90, 0.46, -35.70, M.metalDark);
+    addRod(1.90, 0.50, -35.70, 1.90, 1.96, -35.70, 0.035, M.metalDark, 6);
+    addCyl(0.11, 0.13, 0.07, 8, 1.90, 1.99, -35.70, M.metal);
     const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.10, 8, 6), beaconMat);
-    beacon.position.set(1.30, 2.05, -36.20);
+    beacon.position.set(1.90, 2.07, -35.70);
     scene.add(beacon);
     animated.beacons.push({ mesh: beacon, mat: beaconMat });
     // красный блик на полу — уже запечён светом
@@ -2566,27 +2696,45 @@
     );
     ropeRing(0, -37.0, 3.8, 10);
 
-    // пульт управления: стойка, экраны, панель кнопок, кабели
-    addBox(1.20, 0.92, 0.50, 3.05, 0.46, -35.10, M.metalDark);
-    addBox(1.26, 0.045, 0.56, 3.05, 0.945, -35.10, M.metal);
-    addBox(1.18, 0.34, 0.18, 3.05, 1.06, -35.36, M.metalDark);
-    addBox(1.24, 0.03, 0.22, 3.05, 1.245, -35.36, M.metal);
+    // пульт управления: стойка, наклонная панель, три экрана, кабели
+    addBox(1.50, 0.90, 0.56, 3.10, 0.45, -35.10, M.metalDark);
+    addBox(1.58, 0.05, 0.64, 3.10, 0.925, -35.10, M.metal);
+    addBox(1.50, 0.07, 0.10, 3.10, 0.96, -34.80, M.hazard);
+    addBox(1.42, 0.34, 0.20, 3.10, 1.10, -35.42, M.metalDark);
+    addBox(1.48, 0.035, 0.26, 3.10, 1.29, -35.42, M.metal);
     const scrMat = new THREE.MeshBasicMaterial({ map: TEX.screen, fog: true });
-    [[-0.28, 0.30], [0.28, 0.26]].forEach(function (s2) {
-      const q = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.24), scrMat);
-      q.position.set(3.05 + s2[0], 1.09, -35.269);
+    [-0.42, 0, 0.42].forEach(function (sx, i) {
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.22), scrMat);
+      q.position.set(3.10 + sx, 1.10, -35.315);
       group.add(q);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.015), M.metalFlat);
+      frame.position.set(3.10 + sx, 1.10, -35.33);
+      group.add(frame);
     });
-    addBoxRot(0.92, 0.035, 0.30, 3.05, 0.985, -34.99, M.metalDark, -0.20, 0, 0);
-    for (let i = 0; i < 10; i++) {
-      const c = i === 0 ? 0xd9553a : (i < 3 ? 0xc8a24a : 0x7c8a6a);
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.016, 0.035), ledMat(c, i === 0 ? 1.8 : 0.8));
-      b.position.set(2.70 + (i % 5) * 0.12, 1.008, -34.94 + Math.floor(i / 5) * 0.07);
+    addBoxRot(1.00, 0.04, 0.34, 3.10, 0.99, -34.92, M.metalDark, -0.22, 0, 0);
+    // ряды кнопок и тумблеров
+    for (let i = 0; i < 16; i++) {
+      const c = i === 0 ? 0xd9553a : (i < 4 ? 0xc8a24a : 0x7c8a6a);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.016, 0.032), ledMat(c, i === 0 ? 1.8 : 0.8));
+      b.position.set(2.72 + (i % 8) * 0.105, 1.006 + Math.floor(i / 8) * 0.055, -34.94);
       group.add(b);
     }
-    addRod(3.10, 0.12, -35.32, 2.55, 0.10, -35.55, 0.018, M.pipe, 4);
-    addRod(2.55, 0.10, -35.55, 1.45, 0.09, -35.78, 0.018, M.pipe, 4);
-    addRod(3.40, 0.12, -35.32, 3.85, 0.10, -35.60, 0.016, M.pipe, 4);
+    [-0.30, 0, 0.30].forEach(function (kx) {
+      addCyl(0.035, 0.040, 0.035, 10, 3.10 + kx, 0.965, -34.83, M.brass, 'z');
+    });
+    addRod(3.52, 0.96, -34.98, 3.57, 1.13, -34.90, 0.014, M.metalDark, 4);
+    addSphere(0.028, 3.57, 1.14, -34.90, M.metalDark, 1, 1, 1, 6);
+    // предупреждающая табличка на корпусе
+    addBox(0.24, 0.16, 0.02, 3.58, 0.70, -34.815, M.hazard);
+    // боковой шкаф с вентиляцией
+    addBox(0.44, 0.86, 0.44, 3.98, 0.43, -35.05, M.metalDark);
+    addBox(0.34, 0.50, 0.02, 3.98, 0.55, -34.82, M.vent);
+    addBox(0.46, 0.04, 0.46, 3.98, 0.88, -35.05, M.metal);
+    // пучок кабелей к платформе и к стене
+    addRod(3.10, 0.12, -35.32, 2.55, 0.10, -35.62, 0.022, M.pipe, 4);
+    addRod(2.55, 0.10, -35.62, 1.55, 0.09, -35.92, 0.022, M.pipe, 4);
+    addRod(2.95, 0.12, -35.30, 2.30, 0.09, -35.80, 0.016, M.pipe, 4);
+    addRod(3.40, 0.12, -35.32, 3.85, 0.10, -35.62, 0.016, M.pipe, 4);
     addBox(2.9, 0.03, 0.14, 3.9, 0.015, -35.75, M.metalDark);
     floorLabel('Антимасс-спектрометр', 'СТЕНД · C-33', 1.35, -32.55, 0);
     // диорама в витрине слева
