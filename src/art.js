@@ -367,25 +367,26 @@
   /* ================================================================
      НАСТЕННЫЕ ТАБЛИЧКИ ЗАЛОВ
      ================================================================ */
-  function zonePlate(en, ru, accent) {
+  // Шильда зала: одна строка капсом, по центру плиты. Кириллицы нет —
+  // в служебной части Black Mesa подписи на английском.
+  function zonePlate(en, accent) {
     return mk(512, 144, function (g, w, h) {
       g.fillStyle = '#20231c'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#2a2d24'; g.fillRect(6, 6, w - 12, h - 12);
       g.strokeStyle = accent; g.lineWidth = 2; g.strokeRect(11, 11, w - 22, h - 22);
-      drawText(g, en, w / 2, 54, 36, accent, 4);
-      drawText(g, ru, w / 2, 100, 20, '#9b9476', 4);
+      drawText(g, en, w / 2, 73, 38, accent, 4);
       specks(g, w, h, 1040, '12,13,10', 0.25, 2);
     }, { levels: 8, linear: true, aniso: 8 });
   }
   // Все шильды залов — один в один: та же рамка, тот же размер букв, тот же
   // золотистый акцент (как у латуни и баннера в вестибюле). Отличается только
-  // надпись: она называет зал, к которому ведёт дверь.
+  // название зала, к которому ведёт дверь.
   const ZONE_ACCENT = '#c8a24a';
-  TEX.zoneEntry = zonePlate('ENTRANCE HALL', 'ВЕСТИБЮЛЬ', ZONE_ACCENT);
-  TEX.zoneGallery = zonePlate('CRYSTAL GALLERY', 'ГАЛЕРЕЯ КРИСТАЛЛА', ZONE_ACCENT);
-  TEX.zoneBio = zonePlate('GALLERY II', 'КСЕНОБИОЛОГИЯ', ZONE_ACCENT);
-  TEX.zoneRes = zonePlate('RESONANCE CHAMBER', 'ЗАЛ РЕЗОНАНСА', ZONE_ACCENT);
-  TEX.zoneHeroes = zonePlate('HALL OF HEROES', 'ГАЛЕРЕЯ ГЕРОЕВ', ZONE_ACCENT);
+  TEX.zoneEntry = zonePlate('ENTRANCE HALL', ZONE_ACCENT);
+  TEX.zoneGallery = zonePlate('CRYSTAL GALLERY', ZONE_ACCENT);
+  TEX.zoneBio = zonePlate('XENOBIOLOGY', ZONE_ACCENT);
+  TEX.zoneRes = zonePlate('RESONANCE CHAMBER', ZONE_ACCENT);
+  TEX.zoneHeroes = zonePlate('HALL OF HEROES', ZONE_ACCENT);
 
   /* ================================================================
      КАРТИНЫ
