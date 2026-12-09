@@ -82,10 +82,11 @@
     for (const ch of txt) total += g.measureText(ch).width + spacing;
     return total - spacing;
   }
-  function drawText(g, txt, cx, y, size, color, spacing) {
+  function drawText(g, txt, cx, y, size, color, spacing, pad) {
     // пропорциональный шрифт шире моноширинного: если надпись не влезает
     // в полотно, кегль аккуратно уменьшается, а не обрезается по краям
-    const maxW = g.canvas.width - 10;
+    const inset = pad === undefined ? 5 : pad;
+    const maxW = g.canvas.width - inset * 2;
     let sz = size;
     while (sz > 5 && textWidth(g, txt, sz, spacing) > maxW) sz -= 0.5;
     g.font = 'bold ' + sz + 'px ' + UI_FONT;
@@ -742,9 +743,19 @@
   /* ================================================================
      МЕЛОЧИ
      ================================================================ */
-  /* музейная табличка с настоящим названием экспоната (читается вблизи) */
-  TEX.label = function (title, code) {
-    return mk(480, 160, function (g, w, h) {
+  /* музейная табличка с настоящим названием экспоната (читается вблизи).
+     Ширина полотна подбирается под надпись, поэтому у всех табличек
+     галереи поля до оклада одинаковые, а длинные имена не липнут к краю. */
+  const LABEL_PAD = 60;   // поле от внутреннего края оклада до текста, px
+  TEX.labelWidth = function (title, code) {
+    const g = document.createElement('canvas').getContext('2d');
+    const tw = textWidth(g, String(title).toUpperCase(), 34, 2.2);
+    const cw = code ? textWidth(g, String(code), 20, 3.2) : 0;
+    return Math.max(280, Math.round(Math.max(tw, cw) + LABEL_PAD * 2));
+  };
+  TEX.label = function (title, code, widthPx) {
+    const wpx = Math.max(200, Math.round(widthPx || 480));
+    return mk(wpx, 160, function (g, w, h) {
       // тёмная пластина в тонком латунном окладе
       g.fillStyle = '#0b0b0e'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#b99a52'; g.fillRect(4, 4, w - 8, h - 8);
@@ -753,8 +764,8 @@
       // сколы и потёртости оклада
       g.fillStyle = 'rgba(0,0,0,0.45)';
       g.fillRect(18, h - 18, 44, 4); g.fillRect(w - 68, 16, 28, 4);
-      drawText(g, String(title).toUpperCase(), w / 2, 66, 34, '#e4dcc2', 2.2);
-      if (code) drawText(g, code, w / 2, 114, 20, '#a2925f', 3.2);
+      drawText(g, String(title).toUpperCase(), w / 2, 66, 34, '#e4dcc2', 2.2, LABEL_PAD);
+      if (code) drawText(g, code, w / 2, 114, 20, '#a2925f', 3.2, LABEL_PAD);
       // винтики по углам
       g.fillStyle = '#8c7434';
       [[22, 22], [w - 23, 22], [22, h - 23], [w - 23, h - 23]].forEach(function (p) {

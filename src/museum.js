@@ -347,13 +347,26 @@
 
   /* ---------------- таблички с настоящим текстом ---------------- */
   const _labels = {};
-  function labelTex(title, code) {
-    const key = title + '|' + (code || '');
-    if (!_labels[key]) _labels[key] = TEX.label(title, code || '');
+  function labelTex(title, code, widthPx) {
+    const wpx = Math.round(widthPx || 480);
+    const key = title + '|' + (code || '') + '|' + wpx;
+    if (!_labels[key]) _labels[key] = TEX.label(title, code || '', wpx);
     return _labels[key];
   }
   function labelMat(title, code) {
     return new THREE.MeshBasicMaterial({ map: labelTex(title, code), fog: true, side: THREE.DoubleSide });
+  }
+  /* табличка под картиной: полотно шире — под длинное имя, поэтому у всех
+     табличек галереи поля до оклада одинаковые, а не «где-то впритык» */
+  const LABEL_H = 0.19;
+  function plaqueMat(title, code) {
+    return new THREE.MeshBasicMaterial({
+      map: labelTex(title, code, TEX.labelWidth(title, code || '')),
+      fog: true, side: THREE.DoubleSide
+    });
+  }
+  function plaqueWidth(title, code) {
+    return LABEL_H * TEX.labelWidth(title, code || '') / 160;
   }
   function labelPlane(title, code, x, y, z, w, h, yaw, tilt) {
     const holder = new THREE.Group();
@@ -450,9 +463,10 @@
     addBox(0.10, h + 0.22, 0.12, x + facing * 0.012, y, z + w / 2 + 0.06, M.brass);
     addBox(0.06, h - 0.02, w - 0.02, x - facing * 0.015, y, z, M.wood);
     // табличка под картиной
-    wallX(x + facing * 0.045, z - 0.30, z + 0.30, y - h / 2 - 0.31, y - h / 2 - 0.12, facing,
-      labelMat(title, tag),
-      { su: 1, sv: 1, tileU: 0.60, tileV: 0.19 });
+    const pw = plaqueWidth(title, tag);
+    wallX(x + facing * 0.045, z - pw / 2, z + pw / 2, y - h / 2 - 0.31, y - h / 2 - 0.12, facing,
+      plaqueMat(title, tag),
+      { su: 1, sv: 1, tileU: pw, tileV: LABEL_H });
     // лампа над картиной
     addRod(x + facing * 0.10, y + h / 2 + 0.52, z, x + facing * 0.40, y + h / 2 + 0.62, z, 0.022, M.pipe, 5);
     addCyl(0.055, 0.045, 0.16, 7, x + facing * 0.42, y + h / 2 + 0.52, z, M.metal, 'x');
@@ -487,9 +501,10 @@
     addBox(0.12, h + 0.22, 0.10, x - w / 2 - 0.06, y, z + facing * 0.012, M.brass);
     addBox(0.12, h + 0.22, 0.10, x + w / 2 + 0.06, y, z + facing * 0.012, M.brass);
     addBox(w - 0.02, h - 0.02, 0.06, x, y, z - facing * 0.015, M.wood);
-    wallZ(z + facing * 0.045, x - 0.30, x + 0.30, y - h / 2 - 0.31, y - h / 2 - 0.12, facing,
-      labelMat(title, tag),
-      { su: 1, sv: 1, tileU: 0.60, tileV: 0.19 });
+    const pwz = plaqueWidth(title, tag);
+    wallZ(z + facing * 0.045, x - pwz / 2, x + pwz / 2, y - h / 2 - 0.31, y - h / 2 - 0.12, facing,
+      plaqueMat(title, tag),
+      { su: 1, sv: 1, tileU: pwz, tileV: LABEL_H });
     addRod(x, y + h / 2 + 0.52, z + facing * 0.10, x, y + h / 2 + 0.62, z + facing * 0.40, 0.022, M.pipe, 5);
     addCyl(0.055, 0.045, 0.16, 7, x, y + h / 2 + 0.52, z + facing * 0.42, M.metal, 'z');
     const ly = y + h / 2 + 0.50;
@@ -1760,8 +1775,8 @@
       map: TEX.glow, color: 0xffb45c, transparent: true, opacity: 0.17,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     }));
-    halo.scale.set(1.02, 1.50, 1);
-    halo.position.set(0, 0.58, -0.24);
+    halo.scale.set(1.28, 1.88, 1);
+    halo.position.set(0, 0.725, -0.30);
     root.add(halo);
 
     window.__crystal = 'loading';
@@ -1788,7 +1803,7 @@
       // подгоняем по высоте: камень должен читаться, но не упираться в потолок
       let box = new THREE.Box3().setFromObject(model);
       const h = box.getSize(new THREE.Vector3()).y || 1;
-      model.scale.setScalar(1.24 / h);
+      model.scale.setScalar(1.55 / h);
       model.updateMatrixWorld(true);
       box = new THREE.Box3().setFromObject(model);
       model.position.set(
@@ -2097,10 +2112,12 @@
     addBox(1.90, 0.98, 0.66, 4.55, 0.49, 8.10, M.metalDark);
     addBox(2.00, 0.06, 0.76, 4.55, 1.01, 8.10, M.metal);
     addBox(2.02, 0.03, 0.78, 4.55, 0.962, 8.10, M.metalDark);
-    // два ящика слева и дверца шкафчика справа — со стороны посетителя
+    // два ящика слева и дверца шкафчика справа — со стороны смотрителя,
+    // лицом к тому, кто сидит за стойкой; посетителю достаётся глухая
+    // плита тумбы с табличкой
     for (let i = 0; i < 2; i++) {
-      addBox(0.62, 0.28, 0.02, 3.98, 0.69 - i * 0.34, 8.44, M.metal);
-      addBox(0.16, 0.028, 0.03, 3.98, 0.69 - i * 0.34, 8.455, M.brass);
+      addBox(0.62, 0.28, 0.02, 3.98, 0.69 - i * 0.34, 7.764, M.metal);
+      addBox(0.16, 0.028, 0.03, 3.98, 0.69 - i * 0.34, 7.748, M.brass);
     }
     addBox(0.78, 0.80, 0.02, 5.02, 0.52, 7.764, M.metal);
     addBox(0.14, 0.030, 0.03, 5.02, 0.80, 7.748, M.brass);
@@ -2200,10 +2217,11 @@
     lampPool.renderOrder = 3;
     lampPool.raycast = function () {};
     group.add(lampPool);
-    // системный блок за стойкой и мусорная корзина сбоку
-    addBox(0.24, 0.58, 0.46, 3.70, 0.30, 7.56, M.metalDark);
-    for (let i = 0; i < 4; i++) addBox(0.16, 0.014, 0.004, 3.70, 0.16 + i * 0.06, 7.792, M.metal);
-    addBox(0.24, 0.022, 0.46, 3.70, 0.60, 7.56, M.metal);
+    // системный блок за стойкой (уходит глубже, чтобы не перекрывать
+    // нижний ящик) и мусорная корзина сбоку
+    addBox(0.24, 0.58, 0.46, 3.70, 0.30, 7.46, M.metalDark);
+    for (let i = 0; i < 4; i++) addBox(0.16, 0.014, 0.004, 3.70, 0.16 + i * 0.06, 7.692, M.metal);
+    addBox(0.24, 0.022, 0.46, 3.70, 0.60, 7.46, M.metal);
     addCyl(0.14, 0.16, 0.38, 10, 5.70, 0.19, 8.04, M.metalDark);
     addCyl(0.155, 0.155, 0.015, 10, 5.70, 0.385, 8.04, M.metal);
     // кресло смотрителя за стойкой
@@ -2288,10 +2306,6 @@
     // вентиляция и мелочь
     decal('x', A.x0, -5.4, -4.2, 3.30, 3.95, 1, M.vent);
     decal('x', A.x1, -14.6, -13.4, 3.30, 3.95, -1, M.vent);
-    decal('x', A.x1, -2.6, -1.7, 1.30, 1.95, -1, M.signSector);
-    // пожарный шкаф
-    addBox(0.10, 0.80, 0.55, 7.93, 1.35, -6.4, M.metalDark);
-    addBox(0.04, 0.62, 0.42, 7.87, 1.35, -6.4, M.metalDark);
 
     /* ---------------- ксенобиология ---------------- */
     // витрина с хедкрабом — на левой линии, ближе ко входу
