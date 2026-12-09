@@ -849,7 +849,7 @@
           c.core.material.opacity = 0.18 + 0.06 * Math.sin(elapsed * 0.9 + 0.4) + flash * 0.20;
         }
         if (c.edgeMat) {
-          c.edgeMat.opacity = 0.48 + 0.09 * Math.sin(elapsed * 1.1) + 0.05 * Math.sin(elapsed * 4.3) + flash * 0.38;
+          c.edgeMat.opacity = 0.24 + 0.05 * Math.sin(elapsed * 1.1) + 0.03 * Math.sin(elapsed * 4.3) + flash * 0.18;
         }
       } else if (c.mesh) {
         c.mesh.rotation.x += dt * c.sp * 0.6;

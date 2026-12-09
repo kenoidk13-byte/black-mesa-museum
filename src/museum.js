@@ -1675,18 +1675,13 @@
     const seg = function (a, b) {
       eg.push(a[0], a[1], a[2], b[0], b[1], b[2]);
     };
+    // только продольные рёбра и рёбра к острию: поперечные линии на кольцах
+    // давали вид проволочного каркаса, а нужен лишь блик по гребням граней
     for (let k = 0; k < rings.length - 1; k++) {
       const A = rings[k], B = rings[k + 1];
-      for (let i = 0; i < sides; i++) {
-        seg(A[i], B[i]);
-        seg(A[i], A[(i + 1) % sides]);
-      }
+      for (let i = 0; i < sides; i++) seg(A[i], B[i]);
     }
-    for (let i = 0; i < sides; i++) {
-      seg(T[i], apex);
-      seg(T[i], T[(i + 1) % sides]);
-      seg(B0[i], B0[(i + 1) % sides]);
-    }
+    for (let i = 0; i < sides; i++) seg(T[i], apex);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -1727,7 +1722,7 @@
     grp.position.set(x, y, z);
 
     const edgeMat = new THREE.LineBasicMaterial({
-      color: 0xd8fff7, transparent: true, opacity: 0.55,
+      color: 0xa9efdc, transparent: true, opacity: 0.26,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     });
     function shard(rad, hgt, sides, seed, px, py, pz, rx, rz) {
