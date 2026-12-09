@@ -79,6 +79,11 @@ async function main() {
     if (st === 'ok' || st === 'failed') break;
     await sleep(200);
   }
+  for (let i = 0; i < 60; i++) {
+    const st = await evalJs('window.__nihilanth || ""').catch(() => '');
+    if (st === 'ok' || st === 'failed') break;
+    await sleep(200);
+  }
   await sleep(800);
 
   const shots = [
@@ -99,7 +104,8 @@ async function main() {
     { name: '08b_door2_open', go: [0, -14.6, 0], wait: 1400 },
     { name: '09_bio_headcrab', go: [-1.85, -21.0, 90] },
     { name: '09b_bio_crab_close', go: [-2.55, -21.0, 90] },
-    { name: '09c_bio_barnacle', go: [0, -17.9, 0], pitch: 26 },
+    { name: '09c_bio_barnacle', go: [1.75, -18.2, -90], pitch: 5 },
+    { name: '09d_bio_nihilant', go: [-1.9, -18.2, 90], pitch: 2 },
     { name: '10_bio_zombie', go: [-1.95, -24.25, 90], pitch: -2 },
     { name: '10_bio_jars', go: [2.1, -24.25, -90], pitch: -4 },
     { name: '11_res_lambda', go: [0, -30.2, 0] },
@@ -131,8 +137,9 @@ async function main() {
     results.push({ name: s.name, hall: dbg.hall, hovered: dbg.hovered, stats });
   }
 
-  // карточка экспоната: подойти к хедкрабу вплотную и «нажать E»
-  await evalJs('__go(-2.6, -19.5, 0)');
+  // карточка экспоната: подойти к Нихиланту вплотную и «нажать E»
+  await evalJs('__go(-2.6, -18.2, 90)');
+  await evalJs('__look(90, -6)');
   await sleep(600);
   const picked = await evalJs('__openNear()');
   await sleep(400);
@@ -201,7 +208,9 @@ async function main() {
       freeman: await evalJs('window.__freeman || "none"'),
       freemanBox: await evalJs('window.__freemanBox || null'),
       zombie: await evalJs('window.__zombie || "none"'),
-      zombieBox: await evalJs('window.__zombieBox || null')
+      zombieBox: await evalJs('window.__zombieBox || null'),
+      nihilanth: await evalJs('window.__nihilanth || "none"'),
+      nihilanthBox: await evalJs('window.__nihilanthBox || null')
     },
     errs: await evalJs('window.__errs')
   };

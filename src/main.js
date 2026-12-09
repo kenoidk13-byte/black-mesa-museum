@@ -897,8 +897,11 @@
       // покачивание по высоте: чучело не дышит, но и не выглядит вклеенным
       // в подушку
       const c = animated.crabs[i];
-      c.rig.position.y = c.y + Math.sin(elapsed * 0.7 + c.ph) * 0.0018;
-      c.rig.rotation.y = c.yaw + elapsed * TURN;
+      // экспонаты на диске еле заметно покачиваются; у Нихиланта (он висит
+      // в воздухе) амплитуда больше, а оборот медленнее — поэтому у записи
+      // есть необязательные bob и speed.
+      c.rig.position.y = c.y + Math.sin(elapsed * 0.7 + c.ph) * (c.bob === undefined ? 0.0018 : c.bob);
+      c.rig.rotation.y = c.yaw + elapsed * TURN * (c.speed === undefined ? 1 : c.speed);
     }
 
     for (let i = 0; i < animated.hangers.length; i++) {

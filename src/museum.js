@@ -1132,6 +1132,104 @@
       if (window.console) console.warn('zombie.glb:', err);
     });
   }
+  /* Настоящий Нихилант (GLB) в стеклянной камере ксенобиологии. В игре он
+     висит в воздухе и никогда не касается пола, поэтому модель не стоит на
+     поворотном диске, а парит над кольцом эмиттера: медленно поворачивается
+     и еле заметно покачивается по высоте. */
+  function mountNihilanth(x, floatY, z, s) {
+    const YAW = 0.0;
+    const rig = new THREE.Group();
+    rig.name = 'nihilanth';
+    rig.position.set(x, floatY, z);
+    group.add(rig);
+
+    // Свет только для модели, точечный и с ограниченным радиусом: витрины
+    // соседних залов он не задевает. Контровой — зеленоватый, «ксеновский».
+    const key = new THREE.PointLight(0xffe2bd, 1.85, 3.2, 2);
+    key.name = 'nihilanth-key';
+    key.position.set(x + 0.60, floatY + 1.10, z + 0.66);
+    const rim = new THREE.PointLight(0x9fffd0, 1.05, 3.0, 2);
+    rim.name = 'nihilanth-rim';
+    rim.position.set(x - 0.64, floatY + 1.26, z - 0.60);
+    const fill = new THREE.PointLight(0xcdb6ff, 0.60, 2.4, 2);
+    fill.name = 'nihilanth-fill';
+    fill.position.set(x + 0.02, floatY + 0.30, z + 0.70);
+    [key, rim, fill].forEach(function (o) { group.add(o); });
+
+    window.__nihilanth = 'loading';
+    if (!THREE.GLTFLoader) { window.__nihilanth = 'no-loader'; return; }
+
+    function applyModel(gltf) {
+      const root = gltf.scene;
+      root.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.raycast = function () {};        // наведение идёт по прокси
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) {
+          // Гамма-коррекции в музее нет; metallic=1 без окружения уводит
+          // модель в чёрное, поэтому гасим металличность.
+          m.metalness = 0.0;
+          m.roughness = 0.72;
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.metalnessMap) m.metalnessMap = null;
+          m.needsUpdate = true;
+        });
+      });
+      // Вращаем вокруг собственной оси: центр модели — на оси рига,
+      // низ — на нуле рига, а сам риг висит на высоте floatY.
+      const box = new THREE.Box3().setFromObject(root);
+      const ctr = box.getCenter(new THREE.Vector3());
+      root.position.set(-ctr.x, -box.min.y, -ctr.z);
+      rig.add(root);
+      rig.scale.setScalar(s);
+      rig.rotation.y = YAW;
+      window.__nihilanthBox = [box.min.toArray(), box.max.toArray()];
+      // Нихилант тяжелее прочих экспонатов — оборот вдвое медленнее,
+      // и покачивание заметнее: он висит, а не стоит.
+      animated.crabs.push({
+        rig: rig, y: floatY, yaw: YAW, ph: Math.random() * 6.283,
+        bob: 0.018, speed: 0.55
+      });
+      window.__nihilanth = 'ok';
+    }
+
+    // По file:// браузер не отдаёт .glb — там модель берётся из data-URL
+    // (src/nihilanth_data.js, генерируется tools/make_nihilanth_data.py).
+    function loadInline() {
+      try {
+        const bin = atob(window.NIHILANTH_GLB);
+        const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+          window.__nihilanth = 'failed';
+        });
+      } catch (e) {
+        window.__nihilanth = 'failed';
+        if (window.console) console.warn('nihilanth data:', e);
+      }
+    }
+
+    function loadFile() {
+      if (window.NIHILANTH_GLB) { loadInline(); return; }
+      const tag = document.createElement('script');
+      tag.src = 'src/nihilanth_data.js';
+      tag.onload = loadInline;
+      tag.onerror = function () { window.__nihilanth = 'failed'; };
+      document.head.appendChild(tag);
+    }
+
+    if (location.protocol === 'file:') { loadFile(); return; }
+    new THREE.GLTFLoader().load('assets/models/nihilanth.glb', applyModel, undefined, function (err) {
+      if (err && err.target && err.target.status === 404) {
+        window.__nihilanth = 'failed';
+      } else {
+        loadFile();
+      }
+      if (window.console) console.warn('nihilanth.glb:', err);
+    });
+  }
   /* Настоящий барнакл (GLB) под потолком. В модели он уже сориентирован
      верно: широкий присос сверху, тело с пастью и свисающая нить снизу,
      поэтому её остаётся только подвесить и осветить. */
@@ -1143,16 +1241,17 @@
     group.add(rig);
 
     // Свет только для модели; все лампы точечные с ограниченным радиусом,
-    // иначе они подсветят витрины в других залах.
-    const key = new THREE.PointLight(0xffe9cc, 4.40, 2.8, 2);
+    // иначе они подсветят витрины в других залах. В камере они ближе к
+    // экспонату, чем прежние потолочные, поэтому мощность ниже.
+    const key = new THREE.PointLight(0xffe9cc, 2.10, 2.2, 2);
     key.name = 'barnacle-key';
-    key.position.set(x + 0.58, topY - 1.00, z + 0.78);
-    const rim = new THREE.PointLight(0x9cc3e8, 2.30, 2.4, 2);
+    key.position.set(x + 0.58, topY - 0.85, z + 0.72);
+    const rim = new THREE.PointLight(0x9cc3e8, 1.15, 2.0, 2);
     rim.name = 'barnacle-rim';
-    rim.position.set(x - 0.72, topY - 0.58, z - 0.70);
-    const fill = new THREE.PointLight(0xffd9b0, 1.90, 1.8, 2);
+    rim.position.set(x - 0.70, topY - 0.60, z - 0.68);
+    const fill = new THREE.PointLight(0xffd9b0, 0.80, 1.7, 2);
     fill.name = 'barnacle-fill';
-    fill.position.set(x + 0.05, topY - 1.18, z + 0.26);
+    fill.position.set(x + 0.05, topY - 1.25, z + 0.30);
     [key, rim, fill].forEach(function (o) { group.add(o); });
 
     window.__barnacle = 'loading';
@@ -1950,6 +2049,32 @@
       'ОБРАЗЕЦ X-07', 'Хедкраб',
       'Паразит, присасывается к носителю и перехватывает нервную систему. В витрине — чучело: живые особи в экспозицию не допускаются, даже под стеклом. Табличка «не кормить» сохранилась с прошлой выставки.'
     );
+    // Нихилант — слева, ближе ко входу, перед витриной хедкраба. В игре он
+    // висит в воздухе, поэтому в камере парит над кольцом эмиттера.
+    const nhX = -4.55, nhZ = -18.20;
+    glassCase(nhX, nhZ, 1.55, 1.55, 1.95, 0.50, 'Нихилант', 'ОБРАЗЕЦ X-00');
+    // кольцо эмиттера на дне камеры: тёмный металл, латунная жилка и
+    // зеленоватое свечение поля, на котором держится объект
+    addCyl(0.44, 0.46, 0.030, 22, nhX, 0.565, nhZ, M.metalDark);
+    addCyl(0.472, 0.472, 0.018, 26, nhX, 0.589, nhZ, M.brass);
+    const lev = new THREE.Mesh(new THREE.CircleGeometry(0.40, 20), new THREE.MeshBasicMaterial({
+      color: 0x7fe0a0, transparent: true, opacity: 0.17,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: true
+    }));
+    lev.rotation.x = -Math.PI / 2;
+    lev.position.set(nhX, 0.600, nhZ);
+    group.add(lev);
+    mountNihilanth(nhX, 0.62, nhZ, 1.34);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.50, 2.05, 1.50), M.proxy);
+        p.position.set(nhX, 1.52, nhZ);
+        group.add(p);
+        return p;
+      })(), nhX, 1.52, nhZ,
+      'ОБРАЗЕЦ X-00', 'Нихилант',
+      'Владыка Ксена: череп больше тела, третий глаз раскрывается только в присутствии носителя. В витрине — модель в натуральную величину; в оригинале объект не касался пола и говорил чужим голосом. «Последний из своего вида» — так он называл себя сам.'
+    );
     // биобанк — отдельный стеклянный куб на правой линии, в глубине зала,
     // а не полка на стене: банки стоят в два яруса и видны со всех сторон
     const bkX = 4.55, bkZ = -24.25;
@@ -2050,53 +2175,57 @@
       'ОБРАЗЕЦ X-09', 'Зомби',
       'Носитель, перехваченный хедкрабом: тело живо, но управляется паразитом. Экземпляр заперт в стеклянной камере и медленно поворачивается — так видны и шов комбинезона, и зажимы на суставах. В журнале наблюдений объект до сих пор числится «спокойным».'
     );
-    // барнакл под потолком — по центру зала, над проходом
-    const bx = 0, bz = -21.0, bTop = 3.95;
+    // барнакл — справа, ближе ко входу, в высокой стеклянной камере:
+    // симметрично Нихиланту. В игре он свешивался с потолка над проходом;
+    // здесь подвешен на анкере с внутренней стороны камеры, а балка над
+    // проходом осталась как деталь перекрытия.
+    const bgX = 4.55, bgZ = -18.20;
+    const bgBase = glassCase(bgX, bgZ, 1.45, 1.45, 2.00, 0.45, 'Барнакл', 'ОБРАЗЕЦ Б-1');
+    // предупреждающий кант вокруг тумбы, как у зомби
+    addBox(1.51, 0.036, 1.51, bgX, 0.058, bgZ, M.hazard);
     const darkFlesh = new THREE.MeshBasicMaterial({ color: 0x241610, vertexColors: true, fog: true });
     const muscle = new THREE.MeshBasicMaterial({ color: 0x6a5a4a, vertexColors: true, fog: true });
-    // анкер на балке
-    addBox(0.46, 0.10, 0.46, bx, bTop - 0.06, bz, M.metalDark);
-    addBox(0.56, 0.035, 0.56, bx, bTop - 0.005, bz, M.metal);
+    // анкер под верхней рамой: плита, корпус и латунные болты. Он опущен
+    // ниже световой панели камеры (та занимает 2.40…2.42), иначе они бы
+    // пересекались.
+    const bgCeil = bgBase + 2.00;                 // 2.45 — верхняя рама
+    addBox(0.44, 0.022, 0.44, bgX, bgCeil - 0.063, bgZ, M.metal);
+    addBox(0.30, 0.075, 0.30, bgX, bgCeil - 0.112, bgZ, M.metalDark);
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
-      addCyl(0.015, 0.015, 0.018, 6, bx + c[0] * 0.19, bTop - 0.128, bz + c[1] * 0.19, M.brass);
+      addCyl(0.011, 0.011, 0.012, 6, bgX + c[0] * 0.165, bgCeil - 0.063, bgZ + c[1] * 0.165, M.brass);
     });
+    const bgTop = bgCeil - 0.150;                 // 2.30 — низ анкера, к нему присос
     // настоящий барнакл свисает с анкера; пока GLB грузится (или если его
-    // нет), под потолком висит собранный из примитивов
+    // нет), в камере висит собранный из примитивов
     const bFallback = [];
-    bFallback.push(addCyl(0.20, 0.28, 0.18, 10, bx, bTop - 0.20, bz, M.metalDark));
-    bFallback.push(addRod(bx, bTop - 0.26, bz, bx, 2.56, bz, 0.085, muscle, 9));
+    bFallback.push(addCyl(0.20, 0.28, 0.18, 10, bgX, bgTop - 0.07, bgZ, M.metalDark));
+    bFallback.push(addRod(bgX, bgTop - 0.14, bgZ, bgX, bgTop - 0.92, bgZ, 0.085, muscle, 9));
     for (let i = 0; i < 4; i++) {
-      bFallback.push(addCyl(0.088 - i * 0.003, 0.088 - i * 0.003, 0.026, 8, bx, 2.58 + i * 0.30, bz, darkFlesh));
+      bFallback.push(addCyl(0.088 - i * 0.003, 0.088 - i * 0.003, 0.026, 8, bgX, bgTop - 0.88 + i * 0.22, bgZ, darkFlesh));
     }
-    bFallback.push(addSphere(0.30, bx, 2.40, bz, M.bone, 1.0, 0.8, 1.0, 12));
-    bFallback.push(addSphere(0.20, bx, 2.20, bz, darkFlesh, 1.0, 0.72, 1.0, 10));
+    bFallback.push(addSphere(0.30, bgX, bgTop - 1.02, bgZ, M.bone, 1.0, 0.8, 1.0, 12));
+    bFallback.push(addSphere(0.20, bgX, bgTop - 1.20, bgZ, darkFlesh, 1.0, 0.72, 1.0, 10));
     for (let i = 0; i < 10; i++) {
       const a = i / 10 * Math.PI * 2;
       bFallback.push(addCone(0.017, 0.075, 4,
-        bx + Math.cos(a) * 0.155, 2.105, bz + Math.sin(a) * 0.155, M.bone, Math.PI, 0, 0));
+        bgX + Math.cos(a) * 0.155, bgTop - 1.315, bgZ + Math.sin(a) * 0.155, M.bone, Math.PI, 0, 0));
     }
-    bFallback.push(addRod(bx - 0.05, 2.06, bz + 0.02, bx - 0.09, 2.00, bz + 0.04, 0.007, M.bone, 3));
-    bFallback.push(addRod(bx + 0.06, 2.05, bz - 0.01, bx + 0.10, 2.01, bz - 0.03, 0.007, M.bone, 3));
-    bFallback.push(addRod(bx + 0.02, 2.04, bz + 0.06, bx + 0.01, 2.02, bz + 0.08, 0.006, M.bone, 3));
-    mountBarnacle(bx, bTop - 0.105, bz, 1.25, bFallback);
-    // силовой кабель к потолочной разводке
-    addRod(bx - 0.20, bTop - 0.10, bz, bx - 0.20, 4.12, bz - 1.4, 0.012, M.pipe, 4);
-    // подвесная табличка на двух нитях
-    addRod(bx + 0.55, bTop - 0.12, bz, bx + 0.55, 3.42, bz, 0.005, M.metalDark, 3);
-    addRod(bx + 0.75, bTop - 0.12, bz, bx + 0.75, 3.42, bz, 0.005, M.metalDark, 3);
-    labelPlane('Барнакл', 'ОБРАЗЕЦ Б-1 · ПОДВЕС', bx + 0.65, 3.30, bz, 0.44, 0.17, 0, 0);
+    bFallback.push(addRod(bgX - 0.05, bgTop - 1.36, bgZ + 0.02, bgX - 0.09, bgTop - 1.42, bgZ + 0.04, 0.007, M.bone, 3));
+    bFallback.push(addRod(bgX + 0.06, bgTop - 1.37, bgZ - 0.01, bgX + 0.10, bgTop - 1.41, bgZ - 0.03, 0.007, M.bone, 3));
+    bFallback.push(addRod(bgX + 0.02, bgTop - 1.38, bgZ + 0.06, bgX + 0.01, bgTop - 1.40, bgZ + 0.08, 0.006, M.bone, 3));
+    mountBarnacle(bgX, bgTop, bgZ, 1.30, bFallback);
     addExhibit(
       (function () {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.25, 0.95), M.proxy);
-        p.position.set(bx, 3.18, bz);
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.95, 1.32), M.proxy);
+        p.position.set(bgX, 1.45, bgZ);
         group.add(p);
         return p;
-      })(), bx, 3.18, bz,
+      })(), bgX, 1.45, bgZ,
       'ОБРАЗЕЦ Б-1', 'Барнакл',
-      'Хищник-ловушка: свешивается с потолка и ждёт, пока под ним пройдут. Этот экземпляр подвешен над декоративной балкой, якорь закреплён по технике безопасности — в отличие от оригинала.'
+      'Хищник-ловушка: в оригинале свешивается с потолка и ждёт, пока под ним пройдут. Этот экземпляр закреплён на анкере внутри стеклянной камеры — стекло держит не столько его, сколько посетителей: щупальца реагируют на движение.'
     );
-    // балка, с которой свисает
-    addBox(9.0, 0.18, 0.22, 0, 4.02, bz, M.metalDark);
+    // балка над проходом — осталась как деталь перекрытия
+    addBox(9.0, 0.18, 0.22, 0, 4.02, -21.0, M.metalDark);
 
     /* ---------------- зал резонанса ---------------- */
     // платформа машины
