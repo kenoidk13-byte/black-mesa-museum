@@ -53,6 +53,12 @@ async function main() {
     if (await evalJs('!!window.__ready').catch(() => false)) break;
     await sleep(200);
   }
+  // ждём настоящую 3D-модель хедкраба (GLB грузится асинхронно)
+  for (let i = 0; i < 60; i++) {
+    const st = await evalJs('window.__headcrab || ""').catch(() => '');
+    if (st === 'ok' || st === 'failed') break;
+    await sleep(200);
+  }
   await sleep(800);
 
   const shots = [
@@ -72,6 +78,7 @@ async function main() {
     { name: '08_bio_entry', go: [0, -17.6, 0] },
     { name: '08b_door2_open', go: [0, -14.6, 0], wait: 1400 },
     { name: '09_bio_headcrab', go: [-2.6, -19.6, 0] },
+    { name: '09b_bio_crab_close', go: [-2.6, -20.35, 0] },
     { name: '10_bio_jars', go: [4.6, -23.2, -70] },
     { name: '11_res_lambda', go: [0, -30.2, 0] },
     { name: '11b_door3_open', go: [0, -26.4, 0], wait: 1600 },

@@ -842,6 +842,12 @@
       ray.material.opacity = 0.45 + 0.20 * Math.sin(elapsed * 1.6 + i);
       ray.quaternion.copy(camera.quaternion);
     }
+    for (let i = 0; i < animated.crabs.length; i++) {
+      // чучело не дышит: под стеклом только еле заметная дрожь
+      const c = animated.crabs[i];
+      c.rig.position.y = c.y + Math.sin(elapsed * 0.7 + c.ph) * 0.0018;
+      c.rig.rotation.y = c.yaw + Math.sin(elapsed * 0.23 + c.ph) * 0.010;
+    }
 
     // мигающая лампа в галерее
     for (let i = 0; i < level.flickerMats.length; i++) {

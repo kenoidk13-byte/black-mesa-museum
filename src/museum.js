@@ -34,7 +34,7 @@
   const colliders = [];       // [x, z, w, d]
   const rings = [];          // [cx, cz, r] — ограждения из канатов, сквозь них не пройти
   const doors = [];           // автоматические створки
-  const animated = { crystals: [], rings: [], beacons: [], rays: [] };
+  const animated = { crystals: [], rings: [], beacons: [], rays: [], crabs: [] };
   const flickerMats = [];
 
   /* ---------------- материалы ---------------- */
@@ -411,20 +411,20 @@
     return new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, fog: true });
   }
   const ART = [
-    { tex: 'paintTest',     title: 'Сольвеевский конгресс',    tag: 'БРЮССЕЛЬ · 1927' },
-    { tex: 'paintXen',      title: 'Бор и Эйнштейн',           tag: 'П. ЭРЕНФЕСТ · 1925' },
-    { tex: 'paintCascade',  title: 'Первый Сольвей',           tag: 'БРЮССЕЛЬ · 1911' },
-    { tex: 'paintSpecimen', title: 'Мария Кюри',               tag: 'ФОТО · 1920-Е' },
-    { tex: 'paintBlueprint',title: 'Джеймс Клерк Максвелл',    tag: 'ДЖ. СТОДАРТ · 1890' },
-    { tex: 'paintLambda',   title: 'Альберт Эйнштейн',         tag: 'Ф. ШМУЦЕР · 1921' },
-    { tex: 'paintPortrait', title: 'Исаак Ньютон',             tag: 'Г. КНЕЛЛЕР · 1689' }
+    { tex: 'paintTest',     title: 'Никола Тесла',              tag: 'ФОТО · ОК. 1898' },
+    { tex: 'paintXen',      title: 'Макс Планк',                tag: 'ФОТО · НАЧ. XX В.' },
+    { tex: 'paintCascade',  title: 'Джеймс Клерк Максвелл',     tag: 'Л. ДИКИНСОН · XIX В.' },
+    { tex: 'paintSpecimen', title: 'Мария Кюри',                tag: 'ФОТО · 1920-Е' },
+    { tex: 'paintBlueprint',title: 'Нильс Бор',                 tag: 'ФОТО · 1920-Е' },
+    { tex: 'paintLambda',   title: 'Альберт Эйнштейн',          tag: 'Ф. ШМУЦЕР · 1921' },
+    { tex: 'paintPortrait', title: 'Исаак Ньютон',              tag: 'Г. КНЕЛЛЕР · 1689' }
   ];
   const ART_TEXT = [
-    'Пятый Сольвеевский конгресс, Брюссель, 1927. Двадцать девять человек — Эйнштейн, Бор, Кюри, Планк, Шрёдингер, Гейзенберг, Дирак: самый известный групповой портрет физики XX века. Общественное достояние.',
-    'Нильс Бор и Альберт Эйнштейн, 1925. Их спор о квантовой механике длился всю жизнь — «Бог не играет в кости». Фотография Пауля Эренфеста. Общественное достояние.',
-    'Первый Сольвеевский конгресс, Брюссель, 1911: Планк, Эйнштейн, Пуанкаре, Лоренц, Кюри, Резерфорд. Здесь квант впервые обсуждали как физику, а не как догадку. Общественное достояние.',
+    'Никола Тесла, студийный портрет Сарони, около 1898 года. Переменный ток, вращающееся магнитное поле и катушка, носящая его имя. Общественное достояние.',
+    'Макс Планк — автор квантовой гипотезы 1900 года: энергия излучается порциями. Сам он называл это «актом отчаяния». Общественное достояние.',
+    'Джеймс Клерк Максвелл, портрет Лоуиса Кейто Дикинсона, Тринити-колледж. Четыре уравнения, которые свели электричество, магнетизм и свет в одну теорию. Общественное достояние.',
     'Мария Склодовская-Кюри — единственный человек с Нобелевскими премиями по двум разным наукам, физике и химии. Радий, полоний и передвижные рентгеновские установки на фронтах Первой мировой. Общественное достояние.',
-    'Джеймс Клерк Максвелл, гравюра Дж. Дж. Стодарта, 1890. Четыре уравнения, которые свели электричество, магнетизм и свет в одну теорию. Общественное достояние.',
+    'Нильс Бор, фотография 1920-х. Планетарная модель атома и принцип дополнительности; спор с Эйнштейном о квантовой механике длился всю жизнь — «Бог не играет в кости». Общественное достояние.',
     'Альберт Эйнштейн, офорт Фердинанда Шмуцера, 1921. Год, за который ему дали Нобелевскую премию — за фотоэффект, а не за относительность. Общественное достояние.',
     'Сэр Исаак Ньютон, 1689, кисти Годфри Кнеллера. «Начала» и три закона движения — точка отсчёта всей классической физики. Общественное достояние.'
   ];
@@ -741,6 +741,70 @@
       }
     }
   }
+  /* Настоящая 3D-модель хедкраба (GLB) в витрине.
+     Пока грузится — стоит собранный из примитивов; если файл недоступен
+     (например, страница открыта по file://), он и остаётся. */
+  function mountHeadcrab(x, footY, z, s, placeholder) {
+    const YAW = 0.42;
+    const rig = new THREE.Group();
+    rig.name = 'headcrab';
+    rig.position.set(x, footY, z);
+    group.add(rig);
+
+    // Свет нужен только модели: все остальные материалы в музее —
+    // MeshBasicMaterial с запечённым светом, их лампы не трогают.
+    const key = new THREE.DirectionalLight(0xffe0b4, 0.92);
+    key.name = 'crab-key';
+    key.position.set(x + 0.52, footY + 1.05, z + 0.72);
+    key.target.position.set(x, footY + 0.20, z);
+    const rim = new THREE.DirectionalLight(0x9cc3e8, 0.50);
+    rim.name = 'crab-rim';
+    rim.position.set(x - 0.78, footY + 0.58, z - 0.86);
+    rim.target.position.set(x, footY + 0.20, z);
+    const top = new THREE.PointLight(0xffedd2, 0.22, 1.5, 2);
+    top.name = 'crab-top';
+    top.position.set(x, footY + 0.84, z);
+    const amb = new THREE.AmbientLight(0x3d352c, 0.66);
+    amb.name = 'crab-amb';
+    [key, key.target, rim, rim.target, top, amb].forEach(function (o) { group.add(o); });
+
+    window.__headcrab = 'loading';
+    if (!THREE.GLTFLoader) { window.__headcrab = 'no-loader'; return; }
+
+    new THREE.GLTFLoader().load('assets/models/headcrab.glb', function (gltf) {
+      const root = gltf.scene;
+      root.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.raycast = function () {};        // наведение идёт по прокси витрины
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) {
+          // Пиксели текстур не трогаем — только параметры света под
+          // палитру музея: в остальном зале нет гамма-коррекции,
+          // а metallic=1 без окружения уводит модель в чёрное.
+          m.metalness = 0.0;
+          m.roughness = Math.min(1.0, m.roughness === undefined ? 1.0 : m.roughness);
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 4; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 4; }
+          if (m.metalnessMap) m.metalnessMap = null;
+          m.needsUpdate = true;
+        });
+      });
+      // нормализуем: центр по X/Z, лапы на подушку
+      const box = new THREE.Box3().setFromObject(root);
+      const ctr = box.getCenter(new THREE.Vector3());
+      root.position.set(-ctr.x, -box.min.y, -ctr.z);
+      rig.add(root);
+      rig.scale.setScalar(s);
+      rig.rotation.y = YAW;
+      placeholder.forEach(function (m) { group.remove(m); });
+      animated.crabs.push({ rig: rig, y: footY, yaw: YAW, ph: Math.random() * 6.283 });
+      window.__headcrab = 'ok';
+    }, undefined, function (err) {
+      window.__headcrab = 'failed';
+      if (window.console) console.warn('headcrab.glb:', err);
+    });
+  }
   /* банка с биомассой: стекло, жидкость, осадок, пузырьки, крышка, бирка */
   function specimenJar(x, y, z, s, tint) {
     s = s || 1;
@@ -851,15 +915,15 @@
     const right = [-3.8, -8.0, -12.2];
     // левая стена: смотрит в +X
     // рамки по пропорциям самих полотен — как в настоящей развеске
-    paintOnX(HALLS.art.x0, left[0], y, 1.26, 0.91, 'paintXen', 1, 1, 1.26);
-    paintOnX(HALLS.art.x0, left[1], y, 1.00, 1.14, 'paintLambda', 1, 5, 1.30);
-    paintOnX(HALLS.art.x0, left[2], y, 0.96, 1.22, 'paintPortrait', 1, 6, 1.28);
+    paintOnX(HALLS.art.x0, left[0], y, 0.90, 1.26, 'paintXen', 1, 1, 1.26);
+    paintOnX(HALLS.art.x0, left[1], y, 0.98, 1.12, 'paintLambda', 1, 5, 1.30);
+    paintOnX(HALLS.art.x0, left[2], y, 0.94, 1.20, 'paintPortrait', 1, 6, 1.28);
     // правая стена: смотрит в -X
-    paintOnX(HALLS.art.x1, right[0], y, 1.24, 0.92, 'paintTest', -1, 0, 1.30);
-    paintOnX(HALLS.art.x1, right[1], y, 1.30, 0.84, 'paintCascade', -1, 2, 1.26);
-    paintOnX(HALLS.art.x1, right[2], y, 0.92, 1.32, 'paintSpecimen', -1, 3, 1.06);
-    // чертёж — на торцевой стене галереи, справа от прохода
-    paintOnZ(-16.0, 4.20, 1.98, 1.10, 0.79, 'paintBlueprint', 1, 4, 0.92);
+    paintOnX(HALLS.art.x1, right[0], y, 0.94, 1.20, 'paintTest', -1, 0, 1.30);
+    paintOnX(HALLS.art.x1, right[1], y, 0.94, 1.16, 'paintCascade', -1, 2, 1.26);
+    paintOnX(HALLS.art.x1, right[2], y, 0.86, 1.23, 'paintSpecimen', -1, 3, 1.06);
+    // последний портрет — на торцевой стене галереи, справа от прохода
+    paintOnZ(-16.0, 4.20, 1.98, 0.90, 1.26, 'paintBlueprint', 1, 4, 0.92);
   }
 
   /* ---------------- двери ---------------- */
@@ -1249,7 +1313,13 @@
     /* ---------------- ксенобиология ---------------- */
     // витрина с хедкрабом
     const hbTop = glassCase(-2.6, -21.5, 1.15, 1.15, 0.90, 1.06, 'Хедкраб', 'ОБРАЗЕЦ X-07');
-    buildHeadcrab(-2.6, hbTop + 0.06, -21.5, 1.05);
+    // бархатная подушка под экспонат
+    addCyl(0.41, 0.41, 0.016, 24, -2.6, 0.958, -21.5, M.velvet);
+    // «собранный из примитивов» хедкраб виден, пока грузится настоящая
+    // модель (и остаётся запасным вариантом, если GLB недоступен)
+    const hbFrom = group.children.length;
+    buildHeadcrab(-2.6, 0.966, -21.5, 1.05);
+    mountHeadcrab(-2.6, 0.966, -21.5, 0.78, group.children.slice(hbFrom));
     // наклейки клеятся на стекло (3 мм от плоскости), а не висят в воздухе
     const hbGlassZ = -21.5 + 1.15 / 2 - 0.02;      // передняя плоскость стекла витрины
     decal('z', hbGlassZ - 0.012, -2.40, -2.10, 1.66, 1.80, 1, M.signSector);

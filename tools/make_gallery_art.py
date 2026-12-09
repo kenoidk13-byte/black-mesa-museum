@@ -1,8 +1,9 @@
 # tools/make_gallery_art.py — реальные портреты физиков для Галереи I.
 #
 # Раньше картины в галерее рисовались кодом. Теперь это настоящие
-# изображения из общественного достояния (Wikimedia Commons): Ньютон,
-# Эйнштейн, Кюри, Бор, Максвелл и два Сольвеевских конгресса (1911, 1927).
+# портреты из общественного достояния (Wikimedia Commons): Ньютон,
+# Эйнштейн, Кюри, Максвелл, Планк, Бор и Тесла — по одному человеку
+# на полотно, как в галерее героев.
 # Скрипт скачивает их, приводит к палитре музея (низкая палитра, зерно,
 # виньетка), режет под рамки и вшивает в src/galleryart.js как data-URL,
 # чтобы страница работала и по file://.
@@ -31,20 +32,20 @@ UA = {'User-Agent': 'black-mesa-museum/1.0 (educational demo)'}
 # пропорции текстуры = пропорции рамки в museum.js (galleryPaintings)
 ITEMS = [
     ('paintTest',
-     'Solvay conference 1927 Version2.jpg',
-     320, 237, 0.52),
+     'Nikola Tesla by Sarony c1898.jpg',
+     232, 296, 0.30),
     ('paintXen',
-     'Niels Bohr Albert Einstein3 by Ehrenfest.jpg',
-     320, 231, 0.55),
+     'Max Planck (1858-1947).jpg',
+     230, 323, 0.24),
     ('paintCascade',
-     'First solvay conference updated.png',
-     320, 207, 0.50),
+     'Lowes Cato Dickinson (1819-1908) - James Clerk-Maxwell (1831\u20131879), Fellow, Physicist - TC Oils P 38 - Trinity College.jpg',
+     240, 297, 0.24),
     ('paintSpecimen',
      'Marie Curie c. 1920s.jpg',
      200, 287, 0.30),
     ('paintBlueprint',
-     'James Clerk Maxwell, G.J. Stodart, 1890.jpg',
-     300, 215, 0.28),
+     'Niels Bohr.jpg',
+     230, 323, 0.24),
     ('paintLambda',
      'Albert Einstein 1921 by F Schmutzer.jpg',
      232, 265, 0.26),
@@ -120,20 +121,24 @@ def grade(im):
 
 
 def tone(im, target=0.24):
-    """Выровнять среднюю яркость гаммой: тёмные гравюры не тонут, светлые фото
-    не выжигаются — в отличие от умножения, гамма не срезает света."""
+    """Растянуть уровни по перцентилям и выровнять среднюю яркость гаммой.
+    Гравюры и выцветшие фото не тонут в сером, светлые снимки не выжигаются."""
     a = np.asarray(im).astype(np.float32) / 255.0
+    lo, hi = np.percentile(a, 2.0), np.percentile(a, 99.0)
+    if hi - lo > 0.05:
+        a = (a - lo) / (hi - lo)
+    a = np.clip(a, 0.0, 1.0)
     m = float(a.mean())
     if m <= 0.002:
         return im
-    lo, hi = 0.2, 3.0
+    g_lo, g_hi = 0.2, 3.0
     for _ in range(40):
-        g = (lo + hi) * 0.5
+        g = (g_lo + g_hi) * 0.5
         if float((a ** g).mean()) > target:
-            lo = g
+            g_lo = g
         else:
-            hi = g
-    b = np.clip(a ** ((lo + hi) * 0.5), 0.0, 1.0)
+            g_hi = g
+    b = np.clip(a ** ((g_lo + g_hi) * 0.5), 0.0, 1.0)
     return Image.fromarray((b * 255.0).round().astype(np.uint8))
 
 
@@ -153,7 +158,8 @@ def main():
     entries = []
     credits = []
     for key, title, tw, th, bias in ITEMS:
-        raw_path = os.path.join(SRC, key + '.jpg')
+        slug = urllib.parse.quote(title.rsplit('.', 1)[0], safe='').replace('%', '')
+        raw_path = os.path.join(SRC, key + '__' + slug + '.jpg')
         if os.path.exists(raw_path) and os.path.getsize(raw_path) > 2000:
             print('cached', key)
             raw = open(raw_path, 'rb').read()
@@ -179,7 +185,7 @@ def main():
 
     with open(JS, 'w') as f:
         f.write('/* galleryart.js — сгенерировано tools/make_gallery_art.py.\n'
-                '   Реальные полотна из общественного достояния (Wikimedia Commons),\n'
+                '   Реальные портреты из общественного достояния (Wikimedia Commons),\n'
                 '   приведённые к палитре музея. Вшиты data-URL для работы по file://. */\n')
         f.write('window.GALLERY_ART = {\n')
         for key, data in entries:
