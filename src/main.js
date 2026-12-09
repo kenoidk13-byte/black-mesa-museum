@@ -189,7 +189,7 @@
   let yaw = start.yaw, pitch = 0;
   let bobDist = 0, lastStepIdx = 0, lastStepAt = 0;
   let elapsed = 0;
-  const TURN = Math.PI * 2 / 80;   // полный оборот экспоната за 80 секунд
+  const TURN = Math.PI * 2 / 58;   // полный оборот экспоната за 58 секунд
   let fade = params.get('still') ? 0 : 1;
   let hintDone = false;
   let activeEx = null, cardOpen = false;
@@ -844,7 +844,7 @@
       ray.quaternion.copy(camera.quaternion);
     }
     for (let i = 0; i < animated.crabs.length; i++) {
-      // экспонат на вращающемся подиуме: полный оборот за 80 секунд,
+      // экспонат на вращающемся подиуме: полный оборот за 58 секунд,
       // плюс еле заметное покачивание по высоте — чучело не дышит, но
       // и не выглядит вклеенным в подушку
       const c = animated.crabs[i];
