@@ -753,25 +753,25 @@
 
     // Свет нужен только модели: все остальные материалы в музее —
     // MeshBasicMaterial с запечённым светом, их лампы не трогают.
-    const key = new THREE.DirectionalLight(0xffe0b4, 0.92);
+    const key = new THREE.DirectionalLight(0xffeed8, 1.06);
     key.name = 'crab-key';
     key.position.set(x + 0.52, footY + 1.05, z + 0.72);
     key.target.position.set(x, footY + 0.20, z);
-    const rim = new THREE.DirectionalLight(0x9cc3e8, 0.50);
+    const rim = new THREE.DirectionalLight(0x9cc3e8, 0.55);
     rim.name = 'crab-rim';
     rim.position.set(x - 0.78, footY + 0.58, z - 0.86);
     rim.target.position.set(x, footY + 0.20, z);
-    const top = new THREE.PointLight(0xffedd2, 0.22, 1.5, 2);
+    const top = new THREE.PointLight(0xffedd2, 0.26, 1.5, 2);
     top.name = 'crab-top';
     top.position.set(x, footY + 0.84, z);
-    const amb = new THREE.AmbientLight(0x3d352c, 0.66);
+    const amb = new THREE.AmbientLight(0x3d352c, 0.82);
     amb.name = 'crab-amb';
     [key, key.target, rim, rim.target, top, amb].forEach(function (o) { group.add(o); });
 
     window.__headcrab = 'loading';
     if (!THREE.GLTFLoader) { window.__headcrab = 'no-loader'; return; }
 
-    new THREE.GLTFLoader().load('assets/models/headcrab.glb', function (gltf) {
+    function applyModel(gltf) {
       const root = gltf.scene;
       root.traverse(function (o) {
         if (!o.isMesh) return;
@@ -800,8 +800,41 @@
       placeholder.forEach(function (m) { group.remove(m); });
       animated.crabs.push({ rig: rig, y: footY, yaw: YAW, ph: Math.random() * 6.283 });
       window.__headcrab = 'ok';
-    }, undefined, function (err) {
-      window.__headcrab = 'failed';
+    }
+
+    // По file:// браузер не отдаёт .glb — там модель берётся из data-URL
+    // (src/headcrab_data.js, генерируется tools/make_headcrab_data.py).
+    function loadInline() {
+      try {
+        const bin = atob(window.HEADCRAB_GLB);
+        const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+          window.__headcrab = 'failed';
+        });
+      } catch (e) {
+        window.__headcrab = 'failed';
+        if (window.console) console.warn('headcrab data:', e);
+      }
+    }
+
+    function loadFile() {
+      if (window.HEADCRAB_GLB) { loadInline(); return; }
+      const tag = document.createElement('script');
+      tag.src = 'src/headcrab_data.js';
+      tag.onload = loadInline;
+      tag.onerror = function () { window.__headcrab = 'failed'; };
+      document.head.appendChild(tag);
+    }
+
+    if (location.protocol === 'file:') { loadFile(); return; }
+    new THREE.GLTFLoader().load('assets/models/headcrab.glb', applyModel, undefined, function (err) {
+      // на всякий случай: если сервер не отдал файл — пробуем data-URL
+      if (err && err.target && err.target.status === 404) {
+        window.__headcrab = 'failed';
+      } else {
+        loadFile();
+      }
       if (window.console) console.warn('headcrab.glb:', err);
     });
   }
@@ -1313,13 +1346,16 @@
     /* ---------------- ксенобиология ---------------- */
     // витрина с хедкрабом
     const hbTop = glassCase(-2.6, -21.5, 1.15, 1.15, 0.90, 1.06, 'Хедкраб', 'ОБРАЗЕЦ X-07');
-    // бархатная подушка под экспонат
-    addCyl(0.41, 0.41, 0.016, 24, -2.6, 0.958, -21.5, M.velvet);
+    // подиум внутри витрины и бархатная подушка на нём: чучело оказывается
+    // на уровне глаз посетителя, а не на самом дне ящика
+    addCyl(0.36, 0.40, 0.17, 18, -2.6, 1.195, -21.5, M.metalDark);
+    addCyl(0.412, 0.412, 0.035, 18, -2.6, 1.262, -21.5, M.brass);
+    addCyl(0.41, 0.41, 0.016, 24, -2.6, 1.288, -21.5, M.velvet);
     // «собранный из примитивов» хедкраб виден, пока грузится настоящая
     // модель (и остаётся запасным вариантом, если GLB недоступен)
     const hbFrom = group.children.length;
-    buildHeadcrab(-2.6, 0.966, -21.5, 1.05);
-    mountHeadcrab(-2.6, 0.966, -21.5, 0.78, group.children.slice(hbFrom));
+    buildHeadcrab(-2.6, 1.296, -21.5, 1.05);
+    mountHeadcrab(-2.6, 1.296, -21.5, 0.82, group.children.slice(hbFrom));
     // наклейки клеятся на стекло (3 мм от плоскости), а не висят в воздухе
     const hbGlassZ = -21.5 + 1.15 / 2 - 0.02;      // передняя плоскость стекла витрины
     decal('z', hbGlassZ - 0.012, -2.40, -2.10, 1.66, 1.80, 1, M.signSector);
