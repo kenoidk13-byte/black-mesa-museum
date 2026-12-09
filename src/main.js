@@ -867,6 +867,8 @@
 
     // экраны мониторов живут: журнал ползёт, курсор мигает (не чаще 11 Гц)
     if (window.TEX && window.TEX.tickScreens) window.TEX.tickScreens(elapsed);
+    // телевизор на стойке: в кадр перерисовывается текущий кадр ролика
+    if (window.TEX && window.TEX.tickTV) window.TEX.tickTV(elapsed);
 
     // мигающая лампа в галерее
     for (let i = 0; i < level.flickerMats.length; i++) {

@@ -71,6 +71,8 @@
       brass: mat(TEX.brass),
       light: matLit(TEX.light),
       screen: matLit(TEX.screen),
+      // кинескоп на стойке смотрителя: на него зациклено видео из textures.js
+      tv: new THREE.MeshBasicMaterial({ map: TEX.tv, fog: true }),
       banner: matLit(TEX.banner),
       signExit: matLit(TEX.signExit),
       signSector: matLit(TEX.signSector),
@@ -2012,7 +2014,7 @@
     addBox(0.46, 0.030, 0.02, 4.95, 1.146, 8.086, M.metalDark);
     addBox(0.030, 0.30, 0.02, 4.735, 1.31, 8.086, M.metalDark);
     addBox(0.030, 0.30, 0.02, 5.165, 1.31, 8.086, M.metalDark);
-    wallZ(8.084, 4.72, 5.13, 1.165, 1.455, -1, M.screen, { su: 1, sv: 1, tileU: 0.41, tileV: 0.29 });
+    wallZ(8.084, 4.72, 5.13, 1.165, 1.455, -1, M.tv, { su: 1, sv: 1, tileU: 0.41, tileV: 0.29 });
     // кнопки и индикаторы на подставке
     addBox(0.26, 0.026, 0.05, 4.95, 1.076, 8.145, M.metalDark);
     for (let i = 0; i < 3; i++) {

@@ -691,6 +691,144 @@
   };
   TEX.screen = screenState(3).tex;
 
+  /* ---------------- телевизор в вестибюле ----------------
+     На стойке смотрителя стоит ЭЛТ-монитор, и на его кинескоп зациклено
+     короткое видео без звука. Кадр ролика каждый раз перерисовывается
+     в маленький canvas: так картинка получает тот же вид, что и остальные
+     экраны музея — приглушённые цвета, зелёный «фосфор», виньетка по краям
+     и редкие срывы развёртки. Если файл не открылся (нет рядом с index.html
+     или браузер не даёт видео), экран возвращается к терминальному журналу. */
+  const TV_W = 136, TV_H = 96;                 // пропорции кинескопа на стойке
+  const tvCanvas = document.createElement('canvas');
+  tvCanvas.width = TV_W; tvCanvas.height = TV_H;
+  const tvG = tvCanvas.getContext('2d');
+  const tvTex = new THREE.CanvasTexture(tvCanvas);
+  tvTex.magFilter = THREE.LinearFilter;
+  tvTex.minFilter = THREE.LinearFilter;
+  tvTex.generateMipmaps = false;
+  tvTex.wrapS = tvTex.wrapT = THREE.ClampToEdgeWrapping;
+  TEX.tv = tvTex;
+
+  const tvVideo = document.createElement('video');
+  tvVideo.muted = true;
+  tvVideo.defaultMuted = true;
+  tvVideo.loop = true;
+  tvVideo.playsInline = true;
+  tvVideo.autoplay = true;
+  tvVideo.preload = 'auto';
+  tvVideo.setAttribute('muted', '');
+  tvVideo.setAttribute('playsinline', '');
+  tvVideo.setAttribute('webkit-playsinline', '');
+  tvVideo.setAttribute('disablepictureinpicture', '');
+  // ролик вшит в src/reception_tv_data.js: data-URL не «пачкает» canvas,
+  // поэтому экран работает и при открытии музея прямо с диска
+  tvVideo.src = window.RECEPTION_TV || 'assets/media/reception-tv.mp4';
+  // сам элемент в разметке не нужен: он только источник кадров
+  tvVideo.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;' +
+    'opacity:0;pointer-events:none;z-index:-1;';
+  document.body.appendChild(tvVideo);
+
+  let tvFailed = false;
+  tvVideo.addEventListener('error', function () { tvFailed = true; });
+  function tvPlay() {
+    if (tvFailed) return;
+    const p = tvVideo.play();
+    if (p && p.catch) p.catch(function () {});
+  }
+  tvPlay();
+  // если браузер не пустил автозапуск без звука — включаем по первому действию
+  document.addEventListener('pointerdown', tvPlay, { passive: true });
+  document.addEventListener('keydown', tvPlay);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) tvPlay();
+  });
+
+  // виньетка кинескопа: считается один раз, дальше только накладывается
+  const tvVig = tvG.createRadialGradient(TV_W / 2, TV_H / 2, TV_H * 0.30,
+                                         TV_W / 2, TV_H / 2, TV_H * 0.86);
+  tvVig.addColorStop(0, 'rgba(0,0,0,0)');
+  tvVig.addColorStop(0.72, 'rgba(0,0,0,0.18)');
+  tvVig.addColorStop(1, 'rgba(0,0,0,0.55)');
+
+  function drawTV(time) {
+    const w = TV_W, h = TV_H;
+    const vw = tvVideo.videoWidth, vh = tvVideo.videoHeight;
+    const live = !tvFailed && vw > 0 && vh > 0 && tvVideo.readyState >= 2;
+
+    tvG.globalAlpha = 1;
+    tvG.globalCompositeOperation = 'source-over';
+    tvG.fillStyle = '#050c08';
+    tvG.fillRect(0, 0, w, h);
+
+    if (live) {
+      // кадр вписываем целиком: ролик квадратный, по бокам остаются поля
+      const k = Math.min(w / vw, h / vh);
+      const dw = Math.round(vw * k), dh = Math.round(vh * k);
+      const dx = (w - dw) >> 1, dy = (h - dh) >> 1;
+      tvG.imageSmoothingEnabled = true;
+      // ролик снят очень темным — на маленьком кинескопе его приходится
+      // чуть поднять по яркости, иначе экран читается как чёрный
+      tvG.filter = 'brightness(1.30) contrast(1.06) saturate(1.05)';
+      tvG.drawImage(tvVideo, dx, dy, dw, dh);
+      tvG.filter = 'none';
+      // мягкое свечение люминофора: размытая копия кадра поверх резкой
+      if (tvG.filter !== undefined) {
+        tvG.globalCompositeOperation = 'lighter';
+        tvG.globalAlpha = 0.22;
+        tvG.filter = 'blur(2px)';
+        tvG.drawImage(tvCanvas, dx, dy, dw, dh, dx, dy, dw, dh);
+        tvG.filter = 'none';
+        tvG.globalAlpha = 1;
+        tvG.globalCompositeOperation = 'source-over';
+      }
+      // зелёный налёт — ролик попадает в палитру музея, а не светит
+      tvG.fillStyle = 'rgba(104,214,144,0.06)';
+      tvG.fillRect(0, 0, w, h);
+    } else {
+      // запасной вариант — прежний терминальный журнал
+      const term = TEX.screens[0] && TEX.screens[0].g.canvas;
+      if (term) {
+        tvG.imageSmoothingEnabled = false;
+        tvG.drawImage(term, 0, 0, w, h);
+        tvG.imageSmoothingEnabled = true;
+      }
+    }
+
+    // бегущая полоса развёртки
+    const band = ((time * 0.42) % 1) * (h + 18) - 9;
+    const bg = tvG.createLinearGradient(0, band - 9, 0, band + 9);
+    bg.addColorStop(0, 'rgba(150,255,180,0)');
+    bg.addColorStop(0.5, 'rgba(150,255,180,0.055)');
+    bg.addColorStop(1, 'rgba(150,255,180,0)');
+    tvG.fillStyle = bg;
+    tvG.fillRect(0, band - 9, w, 18);
+
+    // редкий срыв строки: полоса кадра уезжает вбок
+    const gt = Math.floor(time * 5);
+    if (scrHash(gt * 3 + 11) < 0.14) {
+      const gy = Math.floor(scrHash(gt * 7 + 3) * (h - 7));
+      tvG.drawImage(tvCanvas, 0, gy, w, 6, 2, gy, w, 6);
+    }
+    // и такое же редкое притухание всего кадра
+    if (scrHash(Math.floor(time * 9) + 31) < 0.05) {
+      tvG.fillStyle = 'rgba(0,0,0,0.20)';
+      tvG.fillRect(0, 0, w, h);
+    }
+
+    tvG.fillStyle = tvVig;
+    tvG.fillRect(0, 0, w, h);
+  }
+
+  let tvNext = 0;
+  TEX.tickTV = function (time) {
+    if (time < tvNext) return;
+    tvNext = time + 0.04;                       // 25 кадров в секунду
+    drawTV(time);
+    tvTex.needsUpdate = true;
+  };
+  drawTV(0);
+  tvTex.needsUpdate = true;
+
   /* ---------------- таблички ---------------- */
   function signPlate(title, sub, accent) {
     return mk(256, 64, function (g, w, h) {
