@@ -904,13 +904,6 @@
       c.rig.rotation.y = c.yaw + elapsed * TURN * (c.speed === undefined ? 1 : c.speed);
     }
 
-    for (let i = 0; i < animated.hangers.length; i++) {
-      // барнакл висит неподвижно, но на присосе еле-еле покачивается
-      const h = animated.hangers[i];
-      h.rig.rotation.z = Math.sin(elapsed * 0.62 + h.ph) * 0.012;
-      h.rig.rotation.x = Math.sin(elapsed * 0.47 + h.ph * 1.7) * 0.009;
-      h.rig.position.y = h.y + Math.sin(elapsed * 0.88 + h.ph) * 0.004;
-    }
 
     // мигающая лампа в галерее
     for (let i = 0; i < level.flickerMats.length; i++) {

@@ -34,7 +34,7 @@
   const colliders = [];       // [x, z, w, d]
   const rings = [];          // [cx, cz, r] — ограждения из канатов, сквозь них не пройти
   const doors = [];           // автоматические створки
-  const animated = { crystals: [], rings: [], beacons: [], rays: [], crabs: [], hangers: [] };
+  const animated = { crystals: [], rings: [], beacons: [], rays: [], crabs: [] };
   const flickerMats = [];
 
   /* ---------------- материалы ---------------- */
@@ -1230,14 +1230,15 @@
       if (window.console) console.warn('nihilanth.glb:', err);
     });
   }
-  /* Настоящий барнакл (GLB) под потолком. В модели он уже сориентирован
-     верно: широкий присос сверху, тело с пастью и свисающая нить снизу,
-     поэтому её остаётся только подвесить и осветить. */
-  function mountBarnacle(x, topY, z, s, placeholder) {
+  /* Настоящий барнакл (GLB) в стеклянной камере ксенобиологии. Он не
+     прикреплён и не висит на подвесе: модель парит у верха камеры,
+     медленно поворачивается вокруг своей оси и еле заметно покачивается
+     по высоте — как Нихилант напротив. */
+  function mountBarnacle(x, floatY, z, s, placeholder) {
     const YAW = 2.05;
     const rig = new THREE.Group();
     rig.name = 'barnacle';
-    rig.position.set(x, topY, z);
+    rig.position.set(x, floatY, z);
     group.add(rig);
 
     // Свет только для модели; все лампы точечные с ограниченным радиусом,
@@ -1245,13 +1246,13 @@
     // экспонату, чем прежние потолочные, поэтому мощность ниже.
     const key = new THREE.PointLight(0xffe9cc, 2.10, 2.2, 2);
     key.name = 'barnacle-key';
-    key.position.set(x + 0.58, topY - 0.85, z + 0.72);
+    key.position.set(x + 0.60, floatY + 1.15, z + 0.70);
     const rim = new THREE.PointLight(0x9cc3e8, 1.15, 2.0, 2);
     rim.name = 'barnacle-rim';
-    rim.position.set(x - 0.70, topY - 0.60, z - 0.68);
+    rim.position.set(x - 0.68, floatY + 1.24, z - 0.66);
     const fill = new THREE.PointLight(0xffd9b0, 0.80, 1.7, 2);
     fill.name = 'barnacle-fill';
-    fill.position.set(x + 0.05, topY - 1.25, z + 0.30);
+    fill.position.set(x + 0.04, floatY + 0.42, z + 0.58);
     [key, rim, fill].forEach(function (o) { group.add(o); });
 
     window.__barnacle = 'loading';
@@ -1275,17 +1276,22 @@
           m.needsUpdate = true;
         });
       });
-      // Присос прижимаем к анкеру, тело центрируем по оси подвеса.
+      // Центрируем модель по оси вращения, низ — на floatY: она парит,
+      // а не стоит на дне камеры.
       const box = new THREE.Box3().setFromObject(root);
       const ctr = box.getCenter(new THREE.Vector3());
-      root.position.set(-ctr.x, -box.max.y, -ctr.z);
+      root.position.set(-ctr.x, -box.min.y, -ctr.z);
       rig.add(root);
       rig.scale.setScalar(s);
       rig.rotation.y = YAW;
       window.__barnacleBox = [box.min.toArray(), box.max.toArray()];
       if (placeholder) placeholder.forEach(function (m) { if (m) group.remove(m); });
-      // он не вращается, но чуть покачивается на присосе
-      animated.hangers.push({ rig: rig, y: topY, ph: Math.random() * 6.283 });
+      // парит и вращается, как Нихилант напротив: оборот медленнее
+      // остальных витрин, покачивание чуть заметнее
+      animated.crabs.push({
+        rig: rig, y: floatY, yaw: YAW, ph: Math.random() * 6.283,
+        bob: 0.016, speed: 0.70
+      });
       window.__barnacle = 'ok';
     }
 
@@ -2185,18 +2191,13 @@
     addBox(1.51, 0.036, 1.51, bgX, 0.058, bgZ, M.hazard);
     const darkFlesh = new THREE.MeshBasicMaterial({ color: 0x241610, vertexColors: true, fog: true });
     const muscle = new THREE.MeshBasicMaterial({ color: 0x6a5a4a, vertexColors: true, fog: true });
-    // анкер под верхней рамой: плита, корпус и латунные болты. Он опущен
-    // ниже световой панели камеры (та занимает 2.40…2.42), иначе они бы
-    // пересекались.
-    const bgCeil = bgBase + 2.00;                 // 2.45 — верхняя рама
-    addBox(0.44, 0.022, 0.44, bgX, bgCeil - 0.063, bgZ, M.metal);
-    addBox(0.30, 0.075, 0.30, bgX, bgCeil - 0.112, bgZ, M.metalDark);
-    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (c) {
-      addCyl(0.011, 0.011, 0.012, 6, bgX + c[0] * 0.165, bgCeil - 0.063, bgZ + c[1] * 0.165, M.brass);
-    });
-    const bgTop = bgCeil - 0.150;                 // 2.30 — низ анкера, к нему присос
-    // настоящий барнакл свисает с анкера; пока GLB грузится (или если его
-    // нет), в камере висит собранный из примитивов
+    // Барнакл просто парит в воздухе у верха камеры: ни крепления, ни
+    // кольца под ним нет. Он вращается и еле заметно покачивается, а до
+    // верхней рамы остаётся зазор — видно, что объект держится в воздухе.
+    const bgFloat = bgBase + 0.535;               // 0.985 — низ парящей модели
+    const bgTop = bgFloat + 1.325;                // 2.31 — верх модели (масштаб 1.30)
+    // пока GLB грузится (или если его нет), в камере висит собранный из
+    // примитивов барнакл
     const bFallback = [];
     bFallback.push(addCyl(0.20, 0.28, 0.18, 10, bgX, bgTop - 0.07, bgZ, M.metalDark));
     bFallback.push(addRod(bgX, bgTop - 0.14, bgZ, bgX, bgTop - 0.92, bgZ, 0.085, muscle, 9));
@@ -2213,7 +2214,7 @@
     bFallback.push(addRod(bgX - 0.05, bgTop - 1.36, bgZ + 0.02, bgX - 0.09, bgTop - 1.42, bgZ + 0.04, 0.007, M.bone, 3));
     bFallback.push(addRod(bgX + 0.06, bgTop - 1.37, bgZ - 0.01, bgX + 0.10, bgTop - 1.41, bgZ - 0.03, 0.007, M.bone, 3));
     bFallback.push(addRod(bgX + 0.02, bgTop - 1.38, bgZ + 0.06, bgX + 0.01, bgTop - 1.40, bgZ + 0.08, 0.006, M.bone, 3));
-    mountBarnacle(bgX, bgTop, bgZ, 1.30, bFallback);
+    mountBarnacle(bgX, bgFloat, bgZ, 1.30, bFallback);
     addExhibit(
       (function () {
         const p = new THREE.Mesh(new THREE.BoxGeometry(1.32, 1.95, 1.32), M.proxy);
@@ -2222,7 +2223,7 @@
         return p;
       })(), bgX, 1.45, bgZ,
       'ОБРАЗЕЦ Б-1', 'Барнакл',
-      'Хищник-ловушка: в оригинале свешивается с потолка и ждёт, пока под ним пройдут. Этот экземпляр закреплён на анкере внутри стеклянной камеры — стекло держит не столько его, сколько посетителей: щупальца реагируют на движение.'
+      'Хищник-ловушка: в оригинале свешивается с потолка и ждёт, пока под ним пройдут. Этот экземпляр просто парит у верха камеры — без крепления и без опоры, как Нихилант напротив. Он медленно поворачивается, так что видны и присос, и щупальца. Стекло держит не столько его, сколько посетителей: щупальца реагируют на движение.'
     );
     // балка над проходом — осталась как деталь перекрытия
     addBox(9.0, 0.18, 0.22, 0, 4.02, -21.0, M.metalDark);
