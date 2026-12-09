@@ -1306,8 +1306,8 @@
       'КЛАДКА', 'Выводковая камера',
       'Яйца извлечены из гнезда на нижнем уровне. Оболочка тёплая на ощупь даже спустя годы; по документам одно яйцо до сих пор числится как «inert». Рядом лежит журнал наблюдений без последних страниц.'
     );
-    // барнакл под потолком
-    const bx = 0.0, bz = -18.2, bTop = 3.95;
+    // барнакл под потолком (сдвинут от входа вглубь зала)
+    const bx = 3.8, bz = -20.2, bTop = 3.95;
     const darkFlesh = new THREE.MeshBasicMaterial({ color: 0x241610, vertexColors: true, fog: true });
     const muscle = new THREE.MeshBasicMaterial({ color: 0x6a5a4a, vertexColors: true, fog: true });
     // анкер на балке
