@@ -347,7 +347,7 @@
         this.samples = {};
         this.sampleEls = {};
         const self = this;
-        const SAMPLE_FILES = [['card', 'assets/audio/button3.mp3', 0.55],
+        const SAMPLE_FILES = [['card', 'assets/audio/wpn_select.mp3', 0.55],
                               ['door', 'assets/audio/doormove5.mp3', 0.50]];
         if (location.protocol === 'file:') {
           SAMPLE_FILES.forEach(function (s) {
