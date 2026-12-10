@@ -348,7 +348,8 @@
         this.sampleEls = {};
         const self = this;
         const SAMPLE_FILES = [['card', 'assets/audio/wpn_select.mp3', 0.55],
-                              ['door', 'assets/audio/doormove5.mp3', 0.50]];
+                              ['door', 'assets/audio/doormove5.mp3', 0.50],
+                              ['valve', 'assets/audio/valve-logo-1998.mp3', 0.72]];
         if (location.protocol === 'file:') {
           SAMPLE_FILES.forEach(function (s) {
             try {
@@ -388,8 +389,13 @@
       return false;
     },
     /* звук открытия описания экспоната — только на открытие, на закрытие молчит */
-    card: function () {
-      if (this.playSample('card', 0.85)) return;
+    card: function (opts) {
+      opts = opts || {};
+      if (opts.valve) {
+        if (this.playSample('valve', 0.72)) return;
+      } else {
+        if (this.playSample('card', 0.85)) return;
+      }
       if (this.ctx) this.beep();
     },
     /* створки двери трогаются с места; без файла — прежний синтез */
@@ -559,7 +565,7 @@
     cardTitle.textContent = ex.title;
     cardBody.textContent = ex.body;
     cardEl.classList.add('show');
-    Snd.card();
+    Snd.card({ valve: !!(ex && ex.valveSound) });
   }
   function closeCard() {
     if (!cardOpen) return;

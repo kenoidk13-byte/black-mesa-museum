@@ -1006,11 +1006,13 @@
      героев. Модель уже стоит на ногах и смотрит в +Z — то есть навстречу
      посетителям, входящим из двери; остаётся поставить её на диск,
      осветить и медленно поворачивать в общем ритме музея. */
-  function mountFreeman(x, footY, z, s) {
+  function mountFreeman(x, footY, z, s, opts) {
+    opts = opts || {};
     const YAW = 0.0;
     const rig = new THREE.Group();
     rig.name = 'freeman';
-    rig.position.set(x, footY, z);
+    const ox = opts.ox || 0, oz = opts.oz || 0;
+    rig.position.set(x + ox, footY, z + oz);
     group.add(rig);
 
     // Свет только для модели: у остальных материалов свет запечён в
@@ -1018,16 +1020,16 @@
     // витрины в других залах.
     const key = new THREE.PointLight(0xffeedd, 5.4, 4.2, 2);
     key.name = 'freeman-key';
-    key.position.set(x + 0.78, footY + 1.78, z + 0.98);
+    key.position.set(x + ox + 0.78, footY + 1.78, z + oz + 0.98);
     const rim = new THREE.PointLight(0x9cc3e8, 2.6, 3.8, 2);
     rim.name = 'freeman-rim';
-    rim.position.set(x - 0.96, footY + 1.56, z - 0.96);
+    rim.position.set(x + ox - 0.96, footY + 1.56, z + oz - 0.96);
     const fill = new THREE.PointLight(0xffd9b0, 1.9, 3.2, 2);
     fill.name = 'freeman-fill';
-    fill.position.set(x + 0.16, footY + 0.58, z + 0.96);
+    fill.position.set(x + ox + 0.16, footY + 0.58, z + oz + 0.96);
     const top = new THREE.PointLight(0xffe9cc, 2.4, 3.0, 2);
     top.name = 'freeman-top';
-    top.position.set(x, footY + 2.26, z);
+    top.position.set(x + ox, footY + 2.26, z + oz);
     [key, rim, fill, top].forEach(function (o) { group.add(o); });
 
     window.__freeman = 'loading';
@@ -1051,15 +1053,17 @@
           m.needsUpdate = true;
         });
       });
-      // Ноги — на диск, сам — по оси вращения.
+      // Ноги — на диск; центрируем по горизонтали (если модель смещена в файле)
       const box = new THREE.Box3().setFromObject(root);
       const ctr = box.getCenter(new THREE.Vector3());
-      root.position.set(-ctr.x, -box.min.y, -ctr.z);
+      const cxOff = ctr.x;
+      const czOff = ctr.z;
+      root.position.set(-cxOff, -box.min.y, -czOff);
       rig.add(root);
+      rig.position.set(rig.position.x - cxOff * s, rig.position.y, rig.position.z - czOff * s);
       rig.scale.setScalar(s);
       rig.rotation.y = YAW;
       window.__freemanBox = [box.min.toArray(), box.max.toArray()];
-      // статуя на вертушке: тот же оборот, что у кристалла, хедкраба и лома
       animated.crabs.push({ rig: rig, y: footY, yaw: YAW, ph: Math.random() * 6.283 });
       window.__freeman = 'ok';
     }
@@ -1767,25 +1771,24 @@
 
     /* ---- лампы для сканированного камня: тёплый ключевой, холодный
        контровой, мягкая подсветка снизу и общий заполняющий свет ---- */
-    const key = new THREE.PointLight(0xffeedd, 1.05, 3.4, 2);
+    const key = new THREE.PointLight(0xffeedd, 1.12, 3.4, 2);
     key.position.set(0.58, 0.98, 0.78);
-    const rim = new THREE.PointLight(0x9cc3e8, 0.50, 3.2, 2);
+    const rim = new THREE.PointLight(0x9cc3e8, 0.52, 3.2, 2);
     rim.position.set(-0.66, 0.86, -0.72);
-    const fill = new THREE.PointLight(0xffd9b0, 0.32, 2.6, 2);
+    const fill = new THREE.PointLight(0xffd9b0, 0.34, 2.6, 2);
     fill.position.set(0.10, 0.32, 0.92);
-    const topL = new THREE.PointLight(0xfff0d8, 0.55, 2.2, 2);
+    const topL = new THREE.PointLight(0xfff0d8, 0.58, 2.3, 2);
     topL.position.set(0, 1.95, 0.16);
-    const amb = new THREE.AmbientLight(0x4a4034, 0.30);
+    const amb = new THREE.AmbientLight(0x4a4034, 0.31);
     [key, rim, fill, topL, amb].forEach(function (l) { root.add(l); });
 
-    /* ---- небольшое свечение: тёплый ореол за камнем и слабый свет
-       изнутри самого минерала (без вспышек и пульсации) ---- */
+    /* ---- небольшое свечение: тёплый ореол и мягкий свет вокруг ---- */
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: TEX.glow, color: 0xffb45c, transparent: true, opacity: 0.17,
+      map: TEX.glow, color: 0xffb45c, transparent: true, opacity: 0.22,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     }));
-    halo.scale.set(1.28, 1.88, 1);
-    halo.position.set(0, 0.725, -0.30);
+    halo.scale.set(1.35, 2.0, 1);
+    halo.position.set(0, 0.76, -0.29);
     root.add(halo);
 
     window.__crystal = 'loading';
@@ -2290,9 +2293,9 @@
     // (образец X-07 остаётся в витрине ксенобиологии). Сидит неподвижно
     // и смотрит в зал, как человек, присевший на лавку.
     const benchCrabFrom = group.children.length;
-    buildHeadcrab(-4.02, 0.497, 6.00, 0.50);
-    mountHeadcrab(-4.02, 0.497, 6.00, 0.50, group.children.slice(benchCrabFrom),
-      { still: true, yaw: 0, amb: false });
+    buildHeadcrab(-4.10, 0.497, 6.40, 0.50);
+    mountHeadcrab(-4.10, 0.497, 6.40, 0.50, group.children.slice(benchCrabFrom),
+      { yaw: 0, still: true, amb: false });
     // урна
     addCyl(0.22, 0.26, 0.62, 8, -5.9, 0.31, 9.9, M.metalDark);
     // стопка ящиков у стены — чёрный ход
@@ -2814,8 +2817,8 @@
         group.add(p);
         return p;
       })(), 0, 2.0, -36.2,
-      'СТЕНД · C-33', 'Антимасс-спектрометр',
-      'Полноразмерный макет камеры C-33. Кольца вращаются вхолостую: источника образца внутри нет, кнопка запуска отсутствует. Пульт управления заперт, ключ — у смотрителя.'
+      'АНТИМАСС-СПЕКТРОМЕТР', 'Стенд',
+      'Полноразмерный макет. Кольца вращаются вхолостую: образца внутри нет, запуск заблокирован. Пульт закрыт, доступ по регламенту.'
     );
     ropeRing(0, -37.0, 3.8, 10);
 
@@ -2847,8 +2850,7 @@
     });
     addRod(3.52, 0.96, -34.98, 3.57, 1.13, -34.90, 0.014, M.metalDark, 4);
     addSphere(0.028, 3.57, 1.14, -34.90, M.metalDark, 1, 1, 1, 6);
-    // предупреждающая табличка на корпусе
-    addBox(0.24, 0.16, 0.02, 3.58, 0.70, -34.815, M.hazard);
+
     // боковой шкаф с вентиляцией
     addBox(0.44, 0.86, 0.44, 3.98, 0.43, -35.05, M.metalDark);
     addBox(0.34, 0.50, 0.02, 3.98, 0.55, -34.82, M.vent);
@@ -2859,73 +2861,8 @@
     addRod(2.95, 0.12, -35.30, 2.30, 0.09, -35.80, 0.016, M.pipe, 4);
     addRod(3.40, 0.12, -35.32, 3.85, 0.10, -35.62, 0.016, M.pipe, 4);
     addBox(2.9, 0.03, 0.14, 3.9, 0.015, -35.75, M.metalDark);
-    floorLabel('Антимасс-спектрометр', 'СТЕНД · C-33', 1.35, -32.55, 0);
-    // диорама в витрине слева
-    addBox(2.60, 1.02, 1.05, -6.40, 0.51, -33.20, M.metalDark);
-    addBox(2.66, 0.05, 1.11, -6.40, 1.045, -33.20, M.metal);
-    addBox(2.54, 0.05, 1.00, -6.40, 0.055, -33.20, M.metal);
-    // каркас витрины
-    [[-1.27, -0.51], [1.27, -0.51], [-1.27, 0.51], [1.27, 0.51]].forEach(function (c) {
-      addBox(0.035, 1.12, 0.035, -6.40 + c[0], 1.62, -33.20 + c[1], M.metalDark);
-    });
-    addBox(2.58, 0.035, 0.035, -6.40, 2.18, -32.69, M.metalDark);
-    addBox(2.58, 0.035, 0.035, -6.40, 2.18, -33.71, M.metalDark);
-    const diorama = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.10, 1.0), M.glass);
-    diorama.position.set(-6.40, 1.62, -33.20);
-    group.add(diorama);
-    // сцена: мостик с ограждением, две фигуры, пульты
-    addBox(1.55, 0.03, 0.24, -6.40, 1.17, -33.10, M.metal);
-    [-1, 1].forEach(function (e) {
-      addBox(0.04, 0.20, 0.04, -6.40 + e * 0.74, 1.27, -33.10, M.metalDark);
-    });
-    addRod(-7.12, 1.36, -33.10, -5.68, 1.36, -33.10, 0.012, M.metalDark, 4);
-    for (let i = -3; i <= 3; i++) {
-      addRod(-6.40 + i * 0.20, 1.17, -33.10, -6.40 + i * 0.20, 1.36, -33.10, 0.008, M.metalDark, 3);
-    }
-    function miniPerson(px, cloth) {
-      const cm = new THREE.MeshBasicMaterial({ color: cloth, fog: true });
-      addCyl(0.020, 0.024, 0.10, 6, px, 1.235, -32.98, cm);
-      addSphere(0.018, px, 1.30, -32.98, M.bone, 1, 1, 1, 6);
-      addRod(px - 0.012, 1.185, -32.98, px - 0.017, 1.152, -32.96, 0.006, M.metalDark, 3);
-      addRod(px + 0.012, 1.185, -32.98, px + 0.017, 1.152, -32.96, 0.006, M.metalDark, 3);
-    }
-    miniPerson(-6.72, 0xc06a28);
-    miniPerson(-6.12, 0xd8d4c4);
-    // мини-камера и луч
-    addCyl(0.36, 0.40, 0.10, 12, -6.40, 1.12, -33.30, M.metal);
-    addCyl(0.10, 0.10, 0.55, 8, -6.40, 1.45, -33.30, M.metalDark);
-    addSphere(0.09, -6.40, 1.20, -33.30, M.bone, 1.0, 1.0, 1.0, 7);
-    const miniBeam = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.72), beamMat);
-    miniBeam.position.set(-6.40, 1.72, -33.30);
-    miniBeam.rotation.y = Math.PI / 4;
-    group.add(miniBeam);
-    // мини-пульты
-    addBox(0.16, 0.08, 0.10, -7.02, 1.22, -33.32, M.metalDark);
-    addBox(0.10, 0.05, 0.02, -7.02, 1.25, -33.263, ledMat(0x9ff2e0, 1.0));
-    addBox(0.14, 0.07, 0.09, -5.86, 1.21, -33.34, M.metalDark);
-    // опоры под камерой
-    addBox(0.05, 0.30, 0.05, -5.70, 1.30, -33.20, M.metalDark);
-    addBox(0.05, 0.24, 0.05, -7.10, 1.27, -33.20, M.metalDark);
-    // блик на стекле
-    const dgl = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 1.0), new THREE.MeshBasicMaterial({
-      map: TEX.glow, color: 0xcfeae2, transparent: true, opacity: 0.12,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
-    }));
-    dgl.position.set(-5.86, 1.64, -32.683);
-    dgl.rotation.z = 0.16;
-    group.add(dgl);
-    labelPlane('Камера C-33 · 1:50', 'ДИОРАМА · ПОД СТЕКЛОМ', -5.082, 0.78, -33.20, 0.62, 0.19, Math.PI / 2, 0);
-    colliders.push([-6.40, -33.20, 2.7, 1.15]);
-    addExhibit(
-      (function () {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.4, 1.3), M.proxy);
-        p.position.set(-6.40, 1.6, -33.20);
-        group.add(p);
-        return p;
-      })(), -6.40, 1.6, -33.20,
-      'ДИОРАМА', 'Камера C-33 · 1:50',
-      'Восстановлены платформа, луч и две фигуры на мостике. Стекло в витрине мутнеет изнутри — по заключению мастерской, «не подлежит чистке».'
-    );
+    floorLabel('Антимасс-спектрометр', 'Экспонат', 1.35, -32.55, 0);
+    // (диорама «Камера C-33 · 1:50» удалена по запросу)
     // решётка/вентиляция и трубы
     for (let i = 0; i < 3; i++) {
       addCyl(0.10, 0.10, 12.0, 8, -8.30 + i * 0.32, 6.10 - i * 0.16, -37.4, M.pipe, 'z');
@@ -2993,10 +2930,10 @@
 
     // статуя Гордона Фримена в центре зала
     const frY = pedestal(0, -51.0, 0.92, 0.70);
-    addCyl(0.42, 0.44, 0.050, 28, 0, frY + 0.025, -51.0, M.metalDark);
-    addCyl(0.425, 0.425, 0.014, 28, 0, frY + 0.057, -51.0, M.brass);
-    addCyl(0.36, 0.36, 0.012, 24, 0, frY + 0.068, -51.0, M.metal);
-    mountFreeman(0, frY + 0.074, -51.0, 1.7565);
+    addCyl(0.65, 0.68, 0.050, 28, 0, frY + 0.025, -51.0, M.metalDark);
+    addCyl(0.655, 0.655, 0.014, 28, 0, frY + 0.057, -51.0, M.brass);
+    addCyl(0.58, 0.58, 0.012, 24, 0, frY + 0.068, -51.0, M.metal);
+    mountFreeman(0, frY + 0.074, -51.0, 1.7565, { ox: 0, oz: 0 });
     labelPlane('Гордон Фримен', 'ЭКСПОНАТ · H-02', 0, 0.575, -50.518, 0.62, 0.17, 0, 0);
     addExhibit(
       (function () {
@@ -3039,7 +2976,8 @@
         return p;
       })(), 0, 1.5, -55.0,
       'ЭКСПОНАТ H-01', 'Лом Гордона Фримена',
-      'Самый узнаваемый инструмент Чёрной Мезы. По легенде, этим ломом Фримен открыл не меньше дверей, чем сломал. Найден в подсобке; происхождение подтвердить не удалось.'
+      'Самый узнаваемый инструмент Чёрной Мезы. По легенде, этим ломом Фримен открыл не меньше дверей, чем сломал. Найден в подсобке; происхождение подтвердить не удалось.',
+      { valveSound: true }
     );
 
     // указатели и подпись зала
