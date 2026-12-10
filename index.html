@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BLACK MESA · ARCHIVE</title>
+<meta name="description" content="Интерактивный 3D-музей Black Mesa: вестибюль, галерея кристалла, ксенобиология, зал резонанса и галерея героев. Ходите, смотрите, открывайте архивные карточки экспонатов.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BLACK MESA · ARCHIVE">
+<meta property="og:title" content="BLACK MESA · ARCHIVE">
+<meta property="og:description" content="Интерактивный 3D-музей Black Mesa: пять залов, настоящие модели и архивные карточки экспонатов.">
+<meta property="og:url" content="https://kenoidk13-byte.github.io/black-mesa-museum/">
+<meta property="og:image" content="https://kenoidk13-byte.github.io/black-mesa-museum/shots/01_vestibule.png">
+<meta property="og:locale" content="ru_RU">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20fill='%230b0d0b'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='7.5'%20fill='none'%20stroke='%23c8a24a'%20stroke-width='2'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='2.5'%20fill='%23c8a24a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -32,17 +42,6 @@
      подписи в углах остаются читаемыми, а сама сцена — по-прежнему пиксельная */
   #hud { pointer-events: none; image-rendering: auto; }
 
-  #hint {
-    position: absolute; left: 50%; bottom: calc(6% - 120px);
-    transform: translateX(-50%);
-    color: #bcae82; font-size: 9px; letter-spacing: 0.12em;
-    text-transform: uppercase; text-align: center;
-    max-width: 94vw; line-height: 1.6;
-    opacity: 0.9; transition: opacity 1.6s ease;
-    text-shadow: 0 1px 10px #000, 0 0 3px #000, 0 0 1px #000;
-    pointer-events: none;
-  }
-  #hint b { font-weight: 700; color: #e6cf94; }
 
   /* название зала при входе */
   #zone {
@@ -153,8 +152,14 @@
   #cardFoot b { color: #b39a5e; font-weight: 700; }
 
   #fail {
-    position: fixed; inset: 0; display: none; place-items: center;
+    position: fixed; inset: 0; display: none;
+    flex-direction: column; align-items: center; justify-content: center;
     color: #c8a24a; font-size: 13px; letter-spacing: .2em; text-align: center; padding: 30px;
+  }
+  #fail small {
+    display: block; margin-top: 16px; max-width: 440px;
+    color: #8a8065; font-size: 11px; letter-spacing: .04em;
+    line-height: 1.7; text-transform: none;
   }
 </style>
 </head>
@@ -169,11 +174,11 @@
   <div id="card">
     <h1 id="cardTitle"></h1>
     <p id="cardBody"></p>
-    <div id="cardFoot"><b>E</b> — close &nbsp;·&nbsp; <b>ESC</b> — back to view</div>
+    <div id="cardFoot"><b>E</b> / <b>ESC</b> — close</div>
   </div>
   <div id="hud-bottom"><span id="hud-bottom-left">BLACK MESA · ARCHIVE</span><span id="hud-bottom-center">Kenoidk13@gmail.com</span><span id="hud-bottom-right">© Kenoid13</span></div>
 </div>
-<div id="fail">WebGL required</div>
+<div id="fail"><div>WEBGL REQUIRED</div><small>Нужен WebGL: включите аппаратное ускорение в браузере или откройте сайт в свежем Chrome, Firefox или Safari.</small></div>
 <pre id="err" style="display:none"></pre>
 
 <script>
@@ -188,21 +193,21 @@
   console.error = function () { __logErr('CONSOLE ' + Array.prototype.join.call(arguments, ' ')); __ce.apply(console, arguments); };
 </script>
 
-<script src="src/reception_tv_data.js?v=20261211g"></script>
-<script src="src/hologram_data.js?v=20261211g"></script>
-  <script src="vendor/three.min.js?v=20261211g"></script>
-<script src="vendor/GLTFLoader.js?v=20261211g"></script>
-<script src="src/textures.js?v=20261211g"></script>
-<script src="src/portraits.js?v=20261211g"></script>
-<script src="src/galleryart.js?v=20261211g"></script>
-<script src="src/art.js?v=20261211g"></script>
-<script src="src/hologram.js?v=20261211g"></script>
-<script src="src/museum.js?v=20261211g"></script>
-<script src="src/main.js?v=20261211g"></script>
+<script src="src/reception_tv_data.js?v=20261211h"></script>
+<script src="src/hologram_data.js?v=20261211h"></script>
+  <script src="vendor/three.min.js?v=20261211h"></script>
+<script src="vendor/GLTFLoader.js?v=20261211h"></script>
+<script src="src/textures.js?v=20261211h"></script>
+<script src="src/portraits.js?v=20261211h"></script>
+<script src="src/galleryart.js?v=20261211h"></script>
+<script src="src/art.js?v=20261211h"></script>
+<script src="src/hologram.js?v=20261211h"></script>
+<script src="src/museum.js?v=20261211h"></script>
+<script src="src/main.js?v=20261211h"></script>
 <script>
   if (!window.THREE) {
     document.getElementById('stage').style.display = 'none';
-    document.getElementById('fail').style.display = 'grid';
+    document.getElementById('fail').style.display = 'flex';
   }
 </script>
 </body>

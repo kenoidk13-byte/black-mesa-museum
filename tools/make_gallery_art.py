@@ -2,7 +2,7 @@
 #
 # Раньше картины в галерее рисовались кодом. Теперь это настоящие
 # портреты из общественного достояния (Wikimedia Commons): Ньютон,
-# Эйнштейн, Кюри, Максвелл, Планк, Бор и Тесла — по одному человеку
+# Эйнштейн, Кюри, Максвелл, Планк и Тесла — по одному человеку
 # на полотно, как в галерее героев.
 # Скрипт скачивает их, приводит к палитре музея (низкая палитра, зерно,
 # виньетка), режет под рамки и вшивает в src/galleryart.js как data-URL,
@@ -43,9 +43,6 @@ ITEMS = [
     ('paintSpecimen',
      'Marie Curie c. 1920s.jpg',
      200, 287, 0.30),
-    ('paintBlueprint',
-     'Niels Bohr.jpg',
-     230, 323, 0.24),
     ('paintLambda',
      'Albert Einstein 1921 by F Schmutzer.jpg',
      232, 265, 0.26),
@@ -53,6 +50,13 @@ ITEMS = [
      'Portrait of Sir Isaac Newton, 1689.jpg',
      220, 280, 0.24),
 ]
+
+# примечания к источникам — попадают в CREDITS.md рядом со ссылкой
+NOTES = {
+    'paintTest': 'Файл на Commons назван «c1898», но Сарони умер в 1896-м; '
+                 'в карточке дата исправлена на «около 1890 года». '
+                 'Датировка требует проверки по оригиналу.',
+}
 
 LEVELS = 24
 GRAIN = 5.0
@@ -198,7 +202,11 @@ def main():
                 'Все изображения — общественное достояние (public domain), Wikimedia Commons.\n'
                 'Скачаны и приведены к палитре музея скриптом `tools/make_gallery_art.py`.\n\n')
         for key, title, url in credits:
-            f.write('* **%s** — `%s`  \n  %s\n' % (key, title, url))
+            note = NOTES.get(key)
+            if note:
+                f.write('* **%s** — `%s`  \n  %s  \n  %s\n' % (key, title, url, note))
+            else:
+                f.write('* **%s** — `%s`  \n  %s\n' % (key, title, url))
     print('wrote credits')
 
 
