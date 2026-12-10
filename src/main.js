@@ -12,10 +12,9 @@
   const viewEl = document.getElementById('view');
   const glCanvas = document.getElementById('gl');
   const hudCanvas = document.getElementById('hud');
-  const hintEl = document.getElementById('hint');
   const zoneEl = document.getElementById('zone');
   const cardEl = document.getElementById('card');
-  const cardTag = document.getElementById('cardTag');
+  const cardOverlayEl = document.getElementById('card-overlay');
   const cardTitle = document.getElementById('cardTitle');
   const cardBody = document.getElementById('cardBody');
   // HUD рисуем крупнее (в 3×) и выводим со сглаживанием — подписи в углах
@@ -36,7 +35,7 @@
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x0c1110, 7.0, 40);
 
-  const camera = new THREE.PerspectiveCamera(62, W / H, 0.05, 70);
+  const camera = new THREE.PerspectiveCamera(66, W / H, 0.05, 70);
   camera.rotation.order = 'YXZ';
   if (params.get('nofog')) scene.fog = null;
 
@@ -117,7 +116,12 @@
       uFade: { value: 1 },
       uGain: { value: 1 },
       uVig: { value: 1 },
-      uBloom: { value: 1 }
+      uBloom: { value: 1 },
+      uIntro: { value: 1 },
+      uCrtDistort: { value: 0.02 },
+      uCrtAberr: { value: 0.10 },
+      uCrtScan: { value: 0.0 },
+      uCrtNoise: { value: 0.0 }
     },
     vertexShader: [
       'varying vec2 vUv;',
@@ -133,45 +137,73 @@
       'uniform float uGain;',
       'uniform float uVig;',
       'uniform float uBloom;',
+      'uniform float uIntro;',
+      'uniform float uCrtDistort;',
+      'uniform float uCrtAberr;',
+      'uniform float uCrtScan;',
+      'uniform float uCrtNoise;',
       'varying vec2 vUv;',
       'void main(){',
       '  vec2 uv = vUv;',
       '  vec2 tx = 1.0 / uRes;',
-      '  vec3 c = texture2D(tDiffuse, uv).rgb * uGain;',
-      // мягкое повышение резкости (unsharp): края читаются чётче
-      '  vec3 nb = (texture2D(tDiffuse, uv + vec2(tx.x, 0.0)).rgb',
-      '          + texture2D(tDiffuse, uv - vec2(tx.x, 0.0)).rgb',
-      '          + texture2D(tDiffuse, uv + vec2(0.0, tx.y)).rgb',
-      '          + texture2D(tDiffuse, uv - vec2(0.0, tx.y)).rgb) * 0.25 * uGain;',
-      '  c += (c - nb) * 0.15;',
-      // дешёвый «bloom»: два кольца выборок, только яркие пиксели —
-      // лампы, экраны и указатели начинают светиться
-      '  vec3 gl = vec3(0.0);',
-      '  gl += max(texture2D(tDiffuse, uv + vec2( 3.0, 0.0) * tx).rgb * uGain - 0.72, 0.0);',
-      '  gl += max(texture2D(tDiffuse, uv + vec2(-3.0, 0.0) * tx).rgb * uGain - 0.72, 0.0);',
-      '  gl += max(texture2D(tDiffuse, uv + vec2( 0.0, 3.0) * tx).rgb * uGain - 0.72, 0.0);',
-      '  gl += max(texture2D(tDiffuse, uv + vec2( 0.0,-3.0) * tx).rgb * uGain - 0.72, 0.0);',
-      '  vec3 go = vec3(0.0);',
-      '  go += max(texture2D(tDiffuse, uv + vec2( 6.0, 3.0) * tx).rgb * uGain - 0.72, 0.0);',
-      '  go += max(texture2D(tDiffuse, uv + vec2(-6.0, 3.0) * tx).rgb * uGain - 0.72, 0.0);',
-      '  go += max(texture2D(tDiffuse, uv + vec2( 6.0,-3.0) * tx).rgb * uGain - 0.72, 0.0);',
-      '  go += max(texture2D(tDiffuse, uv + vec2(-6.0,-3.0) * tx).rgb * uGain - 0.72, 0.0);',
-      '  go += max(texture2D(tDiffuse, uv + vec2( 3.0, 6.0) * tx).rgb * uGain - 0.72, 0.0);',
-      '  go += max(texture2D(tDiffuse, uv + vec2(-3.0, 6.0) * tx).rgb * uGain - 0.72, 0.0);',
-      '  go += max(texture2D(tDiffuse, uv + vec2( 3.0,-6.0) * tx).rgb * uGain - 0.72, 0.0);',
-      '  go += max(texture2D(tDiffuse, uv + vec2(-3.0,-6.0) * tx).rgb * uGain - 0.72, 0.0);',
-      '  c += (gl * 0.075 + go * 0.045) * vec3(1.0, 0.94, 0.82) * uBloom;',
-      // лёгкий цветовой сдвиг: тёплые света, холодные тени
-      '  c = c * vec3(1.025, 1.0, 0.965) + vec3(0.004, 0.006, 0.010);',
-      '  vec2 px = floor(uv * uRes);',
-      '  float d = texture2D(uBayer, (floor(mod(px, 4.0)) + 0.5) / 4.0).r - 0.5;',
-      '  float levels = 30.0;',
-      '  c = floor(c * levels + d * 1.05) / levels;',
-      '  c *= 1.0 - 0.030 * mod(px.y, 2.0);',
-      '  vec2 v = (uv - 0.5) * vec2(1.0, 1.3);',
-      '  c *= 1.0 - uVig * 0.33 * dot(v, v);',
-      '  float n = fract(sin(dot(px + uTime * vec2(13.0, 7.0), vec2(12.9898, 78.233))) * 43758.5453);',
-      '  c += (n - 0.5) * 0.012;',
+      '  float intro = clamp(uIntro, 0.0, 1.0);',
+      '  vec2 cc = (uv - 0.5) * 2.0;',
+      '  float r2 = dot(cc, cc);',
+      "  float barrel = (0.02 + uCrtDistort * 0.40) * (1.0 + 0.35 * intro);",
+      '  cc *= 1.0 + barrel * r2 + 0.12 * barrel * r2 * r2;',
+      '  vec2 uvd = cc * 0.5 + 0.5;',
+      '  float wob = (sin(uvd.y * 60.0 + uTime * 6.0) * 0.00025 + sin(uTime * 91.0) * 0.00015) * uCrtAberr * 0.5;',
+      '  uvd.x += wob;',
+      '  if (intro > 0.001) {',
+      '    float band = floor(uv.y * 28.0);',
+      '    float gn = fract(sin((band + floor(uTime * 11.0)) * 91.7) * 43758.5453);',
+      '    uvd.x += (gn - 0.5) * 0.012 * intro * intro * (0.4 + uCrtAberr);',
+      '  }',
+      '  if (uvd.x < 0.0 || uvd.x > 1.0 || uvd.y < 0.0 || uvd.y > 1.0) {',
+      '    gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);',
+      '    return;',
+      '  }',
+      "  float caBase = uCrtAberr * (0.0015 + 0.009 * smoothstep(0.35, 1.15, length(cc)));",
+      '  vec3 c;',
+      '  c.r = texture2D(tDiffuse, uvd + vec2(caBase, 0.0)).r;',
+      '  c.g = texture2D(tDiffuse, uvd).g;',
+      '  c.b = texture2D(tDiffuse, uvd - vec2(caBase, 0.0)).b;',
+      '  c *= uGain;',
+      '  vec3 nb = (texture2D(tDiffuse, uvd + vec2(tx.x, 0.0)).rgb',
+      '          + texture2D(tDiffuse, uvd - vec2(tx.x, 0.0)).rgb',
+      '          + texture2D(tDiffuse, uvd + vec2(0.0, tx.y)).rgb',
+      '          + texture2D(tDiffuse, uvd - vec2(0.0, tx.y)).rgb) * 0.25 * uGain;',
+      '  c += (c - nb) * 0.08;',
+      '  vec3 glb = vec3(0.0);',
+      '  glb += max(texture2D(tDiffuse, uvd + vec2( 3.0, 0.0) * tx).rgb * uGain - 0.70, 0.0);',
+      '  glb += max(texture2D(tDiffuse, uvd + vec2(-3.0, 0.0) * tx).rgb * uGain - 0.70, 0.0);',
+      '  glb += max(texture2D(tDiffuse, uvd + vec2( 0.0, 3.0) * tx).rgb * uGain - 0.70, 0.0);',
+      '  glb += max(texture2D(tDiffuse, uvd + vec2( 0.0,-3.0) * tx).rgb * uGain - 0.70, 0.0);',
+      '  c += glb * 0.06 * vec3(1.0, 0.96, 0.85) * uBloom;',
+      '  c = c * vec3(1.02, 1.0, 0.97) + vec3(0.003, 0.005, 0.008);',
+      '  vec2 px = floor(uvd * uRes);',
+      '  float scv = uCrtScan;',
+      '  float scan = 0.92 - 0.30 * scv * (0.5 + 0.5 * sin(uvd.y * uRes.y * 3.14159));',
+      '  c *= mix(1.0, scan, scv);',
+      '  float ln2 = sin(uvd.y * uRes.y * 3.14159 * 2.0 + uTime * 2.0) * 0.5 + 0.5;',
+      '  c *= 1.0 - scv * 0.28 * (1.0 - ln2);',
+      '  float m = mod(uvd.x * uRes.x, 3.0);',
+      '  vec3 mm = vec3(m < 1.0 ? 1.0 : 0.0, (m >= 1.0 && m < 2.0) ? 1.0 : 0.0, m >= 2.0 ? 1.0 : 0.0);',
+      '  c *= 1.0 - scv * 0.14 * mm;',
+      '  float bar = smoothstep(0.0, 0.2, fract(uvd.y * 0.7 - uTime * 0.08));',
+      '  c += (1.0 - bar) * 0.06 * scv;',
+      '  float dither = texture2D(uBayer, (floor(mod(px, 4.0)) + 0.5) / 4.0).r - 0.5;',
+      '  c = floor(c * 26.0 + dither * (0.5 + 0.5 * (1.0 - scv))) / 26.0;',
+      '  c *= 1.0 - scv * 0.05 * mod(floor(uvd.y * uRes.y), 2.0);',
+      '  c *= 1.0 + 0.04 * scv * sin(uTime * 60.0);',
+      '  vec2 vv = (uvd - 0.5);',
+      '  float v = smoothstep(0.98, 0.22, length(vv * vec2(1.0, 0.85)));',
+      '  c *= mix(1.0, v, 0.95 * scv + 0.35 * (1.0 - scv));',
+      '  c *= 1.0 - uVig * (0.08 + 0.18 * scv) * dot(vv * vec2(1.0, 1.12), vv * vec2(1.0, 1.12));',
+      '  float n = fract(sin(dot(px + uTime * vec2(17.0, 9.0), vec2(12.9898, 78.233))) * 43758.5453);',
+      '  c += (n - 0.5) * (0.26 * uCrtNoise + 0.08 * intro * uCrtNoise);',
+      '  c = clamp(c, 0.0, 1.0);',
+      '  c *= smoothstep(0.52, 0.46, max(abs(uvd.x - 0.5), abs(uvd.y - 0.5)));',
       '  c = mix(c, vec3(0.0), uFade);',
       '  gl_FragColor = vec4(c, 1.0);',
       '}'
@@ -197,7 +229,8 @@
   let elapsed = 0;
   const TURN = 0.18;               // как у кристалла Ксена: полный оборот ≈ 35 с
   let fade = params.get('still') ? 0 : 1;
-  let hintDone = false;
+  let introT = 0;
+  const INTRO_DUR = 5.0;
   let activeEx = null, cardOpen = false;
   let hovered = null;
   let hoverT = 0;
@@ -222,6 +255,26 @@
     if (!isFinite(s) || s <= 0.2) return 0.75;
     return Math.min(1, s);
   })();
+
+  function applyViewScale() {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    let cw = Math.round(vw * SCALE);
+    let ch = Math.round(cw * H / W);
+    if (ch > vh * SCALE) { ch = Math.round(vh * SCALE); cw = Math.round(ch * W / H); }
+    viewEl.style.width = cw + 'px';
+    viewEl.style.height = ch + 'px';
+    const hb = document.getElementById('hud-bottom');
+    if (hb) {
+      hb.style.width = cw + 'px';
+      hb.style.left = Math.round((vw - cw) / 2) + 'px';
+      hb.style.transform = 'none';
+      hb.style.visibility = 'visible';
+    }
+  }
+  applyViewScale();
+
+
 
   /* --------------------- столкновения --------------------- */
   const HALLS = level.halls;
@@ -561,23 +614,29 @@
   function openCard(ex) {
     activeEx = ex;
     cardOpen = true;
-    cardTag.textContent = ex.tag;
     cardTitle.textContent = ex.title;
-    cardBody.textContent = ex.body;
-    cardEl.classList.add('show');
+    cardBody.textContent = ex.body || '';
+    if (cardEl) {
+      cardEl.classList.add('in-center');
+      requestAnimationFrame(function () { cardEl.classList.add('show'); });
+    }
+    if (cardOverlayEl) requestAnimationFrame(function () { cardOverlayEl.classList.add('show'); });
     Snd.card({ valve: !!(ex && ex.valveSound) });
   }
   function closeCard() {
     if (!cardOpen) return;
     cardOpen = false;
     activeEx = null;
-    cardEl.classList.remove('show');
-    // на закрытие описания звука нет — щелчок только при открытии
+    if (cardEl) cardEl.classList.remove('show');
+    if (cardOverlayEl) cardOverlayEl.classList.remove('show');
+    window.setTimeout(function () {
+      if (!cardOpen && cardEl) cardEl.classList.remove('in-center');
+    }, 380);
   }
   function useAtCrosshair() {
     if (cardOpen) { closeCard(); return; }
     const ex = pickExhibit();
-    if (ex) { openCard(ex); hideHint(); }
+    if (ex) { openCard(ex); }
   }
 
   /* блик-подсказка у экспоната, на который смотрим */
@@ -645,26 +704,14 @@
       hx.textAlign = 'left';
     }
 
-    // подпись зала — в углах кадра
-    hx.font = 'bold 7px ' + HUD_FONT;
-    hx.textAlign = 'left';
-    hx.textBaseline = 'bottom';
-    hx.fillStyle = 'rgba(0,0,0,0.85)';
-    hx.fillText('BLACK MESA · ARCHIVE', 11, H - 7);
-    hx.textAlign = 'right';
-    hx.fillText(zoneTag, W - 9, H - 7);
-    hx.fillStyle = 'rgba(206,188,138,0.62)';
-    hx.textAlign = 'left';
-    hx.fillText('BLACK MESA · ARCHIVE', 10, H - 8);
-    hx.textAlign = 'right';
-    hx.fillStyle = 'rgba(206,188,138,0.55)';
-    hx.fillText(zoneTag, W - 10, H - 8);
+  }
 
-    // подсказка у экспоната гаснет через пару секунд
-    if (hintEl && !hintDone && elapsed > 9.0) {
-      hintDone = true;
-      hintEl.style.opacity = '0.28';
-    }
+
+
+  if (cardOverlayEl) {
+    cardOverlayEl.addEventListener('click', function () {
+      if (cardOpen) closeCard();
+    });
   }
 
   /* ------------------------- ввод ------------------------- */
@@ -683,8 +730,8 @@
 
   window.addEventListener('keydown', function (e) {
     const k = KEYMAP[e.code];
-    if (k) { keys[k] = 1; e.preventDefault(); audioOn(); hideHint(); lockMouse(); return; }
-    if (e.code === 'KeyE') { audioOn(); hideHint(); lockMouse(); useAtCrosshair(); return; }
+    if (k) { keys[k] = 1; e.preventDefault(); audioOn(); lockMouse(); return; }
+    if (e.code === 'KeyE') { audioOn(); lockMouse(); useAtCrosshair(); return; }
     if (e.code === 'Escape') { closeCard(); return; }
     if (e.code === 'KeyM') {
       audioOn();
@@ -723,14 +770,8 @@
     pitch -= dy * SENS;
     pitch = Math.max(-1.15, Math.min(1.15, pitch));
   }
-  function hideHint() {
-    if (hintEl) hintEl.style.opacity = '0';
-    hintDone = true;
-  }
-
   glCanvas.addEventListener('click', function (e) {
     audioOn();
-    hideHint();
     if (clickDrag > 8) return;
     if (document.pointerLockElement === glCanvas) return;
     lockMouse();
@@ -746,13 +787,10 @@
   document.addEventListener('pointerlockchange', function () {
     const locked = document.pointerLockElement === glCanvas;
     document.body.classList.toggle('locked', locked);
-    if (locked) hideHint();
-    else if (hintEl) { hintEl.style.opacity = '0.5'; hintDone = true; }
   });
 
   glCanvas.addEventListener('pointerdown', function (e) {
     audioOn();
-    hideHint();
     clickDrag = 0;
     if (document.pointerLockElement === glCanvas) return;
     if (e.pointerType === 'mouse') return;
@@ -770,15 +808,18 @@
 
   /* ------------------------- размер ------------------------- */
   function resize() {
-    const vw = window.innerWidth, vh = window.innerHeight;
-    // окно 16:9, вписанное в SCALE от экрана (по умолчанию 75%)
-    let cw = Math.round(vw * SCALE);
-    let ch = Math.round(cw * H / W);
-    if (ch > vh * SCALE) { ch = Math.round(vh * SCALE); cw = Math.round(ch * W / H); }
-    viewEl.style.width = cw + 'px';
-    viewEl.style.height = ch + 'px';
+    applyViewScale();
   }
   window.addEventListener('resize', resize);
+  window.addEventListener('pageshow', function () {
+    applyViewScale();
+  });
+  window.addEventListener('load', function () {
+    requestAnimationFrame(function () {
+      applyViewScale();
+      requestAnimationFrame(applyViewScale);
+    });
+  });
   resize();
 
   /* ------------------------- цикл ------------------------- */
@@ -789,6 +830,14 @@
     requestAnimationFrame(frame);
     let dt = Math.min(clock.getDelta(), 0.1);
     elapsed += dt;
+    if (introT < INTRO_DUR) {
+      introT += dt;
+      const it = Math.min(1, introT / INTRO_DUR);
+      const ease = 1 - Math.pow(1 - it, 2);
+      postMat.uniforms.uIntro.value = 1 - ease;
+    } else {
+      postMat.uniforms.uIntro.value = 0;
+    }
 
     // ---------- ходьба ----------
     let fwd = 0, strafe = 0;

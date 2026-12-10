@@ -829,6 +829,8 @@
   drawTV(0);
   tvTex.needsUpdate = true;
 
+
+
   /* ---------------- таблички ---------------- */
   function signPlate(title, sub, accent) {
     return mk(256, 64, function (g, w, h) {
