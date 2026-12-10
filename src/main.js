@@ -46,6 +46,9 @@
   const exhibits = level.exhibits;
   const proxies = exhibits.map(function (e) { return e.proxy; });
   const animated = level.animated;
+  // голограмма в центре вестибюля: собирается в museum.js, оживает здесь
+  const holo = (window.HOLO && window.HOLO.update) ? window.HOLO : null;
+  let holoSnd = false;
 
   /* --------------------- пылинки в воздухе --------------------- */
   const dust = (function () {
@@ -117,7 +120,6 @@
       uGain: { value: 1 },
       uVig: { value: 1 },
       uBloom: { value: 1 },
-      uIntro: { value: 1 },
       uCrtDistort: { value: 0.02 },
       uCrtAberr: { value: 0.10 },
       uCrtScan: { value: 0.0 },
@@ -137,7 +139,6 @@
       'uniform float uGain;',
       'uniform float uVig;',
       'uniform float uBloom;',
-      'uniform float uIntro;',
       'uniform float uCrtDistort;',
       'uniform float uCrtAberr;',
       'uniform float uCrtScan;',
@@ -146,19 +147,13 @@
       'void main(){',
       '  vec2 uv = vUv;',
       '  vec2 tx = 1.0 / uRes;',
-      '  float intro = clamp(uIntro, 0.0, 1.0);',
       '  vec2 cc = (uv - 0.5) * 2.0;',
       '  float r2 = dot(cc, cc);',
-      "  float barrel = (0.02 + uCrtDistort * 0.40) * (1.0 + 0.35 * intro);",
+      "  float barrel = 0.02 + uCrtDistort * 0.40;",
       '  cc *= 1.0 + barrel * r2 + 0.12 * barrel * r2 * r2;',
       '  vec2 uvd = cc * 0.5 + 0.5;',
       '  float wob = (sin(uvd.y * 60.0 + uTime * 6.0) * 0.00025 + sin(uTime * 91.0) * 0.00015) * uCrtAberr * 0.5;',
       '  uvd.x += wob;',
-      '  if (intro > 0.001) {',
-      '    float band = floor(uv.y * 28.0);',
-      '    float gn = fract(sin((band + floor(uTime * 11.0)) * 91.7) * 43758.5453);',
-      '    uvd.x += (gn - 0.5) * 0.012 * intro * intro * (0.4 + uCrtAberr);',
-      '  }',
       '  if (uvd.x < 0.0 || uvd.x > 1.0 || uvd.y < 0.0 || uvd.y > 1.0) {',
       '    gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);',
       '    return;',
@@ -201,7 +196,7 @@
       '  c *= mix(1.0, v, 0.95 * scv + 0.35 * (1.0 - scv));',
       '  c *= 1.0 - uVig * (0.08 + 0.18 * scv) * dot(vv * vec2(1.0, 1.12), vv * vec2(1.0, 1.12));',
       '  float n = fract(sin(dot(px + uTime * vec2(17.0, 9.0), vec2(12.9898, 78.233))) * 43758.5453);',
-      '  c += (n - 0.5) * (0.26 * uCrtNoise + 0.08 * intro * uCrtNoise);',
+      '  c += (n - 0.5) * 0.26 * uCrtNoise;',
       '  c = clamp(c, 0.0, 1.0);',
       '  c *= smoothstep(0.52, 0.46, max(abs(uvd.x - 0.5), abs(uvd.y - 0.5)));',
       '  c = mix(c, vec3(0.0), uFade);',
@@ -229,8 +224,6 @@
   let elapsed = 0;
   const TURN = 0.18;               // как у кристалла Ксена: полный оборот ≈ 35 с
   let fade = params.get('still') ? 0 : 1;
-  let introT = 0;
-  const INTRO_DUR = 5.0;
   let activeEx = null, cardOpen = false;
   let hovered = null;
   let hoverT = 0;
@@ -572,6 +565,40 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
       src.connect(bp).connect(g).connect(this.master);
       src.start(t); src.stop(t + 0.6);
+    },
+    /* включение голограммы: нарастающий шум развёртки, низкий подъём
+       и короткий щелчок, когда кадр «встаёт» на место */
+    holo: function () {
+      const ctx = this.ctx; if (!ctx) return;
+      const t = ctx.currentTime;
+      const src = ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.4;
+      bp.frequency.setValueAtTime(240, t);
+      bp.frequency.exponentialRampToValueAtTime(2500, t + 0.78);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.050, t + 0.42);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      src.connect(bp).connect(g).connect(this.master);
+      if (this.verb) g.connect(this.verb);
+      src.start(t); src.stop(t + 1.0);
+      const o = ctx.createOscillator(); o.type = 'triangle';
+      o.frequency.setValueAtTime(50, t);
+      o.frequency.exponentialRampToValueAtTime(138, t + 0.72);
+      const og = ctx.createGain();
+      og.gain.setValueAtTime(0.0001, t);
+      og.gain.linearRampToValueAtTime(0.038, t + 0.55);
+      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+      o.connect(og).connect(this.master); o.start(t); o.stop(t + 1.0);
+      // кадр встал на место — и сразу начинается запись
+      const b = ctx.createOscillator(); b.type = 'sine';
+      b.frequency.setValueAtTime(1280, t + 0.82);
+      b.frequency.exponentialRampToValueAtTime(960, t + 0.98);
+      const bg = ctx.createGain();
+      bg.gain.setValueAtTime(0.0001, t + 0.82);
+      bg.gain.linearRampToValueAtTime(0.020, t + 0.84);
+      bg.gain.exponentialRampToValueAtTime(0.0001, t + 1.04);
+      b.connect(bg).connect(this.master); b.start(t + 0.82); b.stop(t + 1.06);
     }
   };
 
@@ -579,6 +606,19 @@
     if (params.get('still')) return;
     Snd.init();
     if (Snd.ctx && Snd.ctx.state === 'suspended') Snd.ctx.resume();
+  }
+
+  // Звук поднимаем сразу, ещё до первого нажатия: если браузер доверяет сайту
+  // (разрешён автоплей или он уже набран по статистике взаимодействий), музей
+  // и голограмма заговорят сами. Если нет — контекст останется suspended,
+  // и его разбудит первое действие игрока (audioOn). Видео голограммы в этом
+  // случае само сообщит, что ждёт нажатия.
+  if (!params.get('still')) {
+    Snd.init();
+    if (Snd.ctx && Snd.ctx.state !== 'running' && Snd.ctx.resume) {
+      const r = Snd.ctx.resume();
+      if (r && r.catch) r.catch(function () { /* пустит после жеста */ });
+    }
   }
 
   /* --------------------- осмотр экспонатов --------------------- */
@@ -653,11 +693,11 @@
 
   /* ------------------------- залы по z ------------------------- */
   const ZONES = [
-    { min: 0, tag: 'ВЕСТИБЮЛЬ', sub: 'BLACK MESA · SECTOR C ARCHIVE' },
-    { min: -16, tag: 'ГАЛЕРЕЯ КРИСТАЛЛА', sub: 'GALLERY I · КРИСТАЛЛ КСЕНА' },
-    { min: -31, tag: 'КСЕНОБИОЛОГИЯ', sub: 'ГАЛЕРЕЯ II' },
-    { min: -44, tag: 'ЗАЛ РЕЗОНАНСА', sub: 'КРИТИЧЕСКАЯ ЗОНА · C-33' },
-    { min: -Infinity, tag: 'ГАЛЕРЕЯ ГЕРОЕВ', sub: 'HALL OF HEROES · BLACK MESA' }
+    { min: 0, tag: 'VESTIBULE', sub: 'BLACK MESA · SECTOR C ARCHIVE' },
+    { min: -16, tag: 'CRYSTAL GALLERY', sub: 'GALLERY I · XEN CRYSTAL' },
+    { min: -31, tag: 'XENOBIOLOGY', sub: 'GALLERY II' },
+    { min: -44, tag: 'RESONANCE CHAMBER', sub: 'CRITICAL SECTOR · C-33' },
+    { min: -Infinity, tag: 'HALL OF HEROES', sub: 'HALL OF HEROES · BLACK MESA' }
   ];
   function zoneFor(z) {
     for (let i = 0; i < ZONES.length; i++) if (z > ZONES[i].min) return ZONES[i];
@@ -677,6 +717,28 @@
   }
 
   /* ------------------------- HUD ------------------------- */
+  // Голограмма — такой же объект, как экспонаты: подойдя и взглянув на неё,
+  // зритель видит ту же подпись с клавишей. Возвращает состояние проектора,
+  // если он в пределах 4 м и примерно впереди, иначе null.
+  function holoUnderKey() {
+    if (!window.HOLO || !HOLO.debug || !HOLO.toggle) return null;
+    const d = HOLO.debug();
+    if (!d || d.state === 'none') return null;
+    const dx = -px, dz = 6.0 - pz;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 4.0) return null;
+    if (dist > 0.35) {
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      if ((dx * fx + dz * fz) / dist < 0.55) return null;
+    }
+    return d;
+  }
+
+  function holoRunning(d) {
+    return d.state === 'playing' || d.state === 'fading' ||
+      (d.state === 'idle' && d.triggered);
+  }
+
   function drawHud() {
     hx.clearRect(0, 0, W, H);
     const amber = '#c8a24a';
@@ -688,19 +750,24 @@
     hx.fillRect(W / 2, H / 2 - 4, 1, 3);
     hx.fillRect(W / 2, H / 2 + 2, 1, 3);
 
-    if (hovered && !cardOpen) {
-      const a = 0.55 + 0.35 * Math.min(1, hoverT / 0.5);
+    const holoKey = cardOpen ? null : holoUnderKey();
+    if ((hovered || holoKey) && !cardOpen) {
+      const a = (holoKey && !hovered) ? 0.9 : 0.55 + 0.35 * Math.min(1, hoverT / 0.5);
       hx.font = 'bold 7px ' + HUD_FONT;
       hx.textAlign = 'center';
       hx.textBaseline = 'top';
-      const label = 'E — ОСМОТРЕТЬ';
+      const running = holoKey && !hovered && holoRunning(holoKey);
+      const label = hovered ? 'E — EXAMINE'
+        : running ? 'E — TURN OFF' : 'E — TURN ON';
+      const tag = hovered ? hovered.tag
+        : running ? 'HOLOGRAM · LIVE' : 'HOLOGRAM · STANDBY';
       hx.fillStyle = 'rgba(0,0,0,0.75)';
       hx.fillText(label, W / 2 + 1, H / 2 + 13);
       hx.fillStyle = 'rgba(216,178,92,' + a.toFixed(2) + ')';
       hx.fillText(label, W / 2, H / 2 + 12);
       hx.font = 'bold 6px ' + HUD_FONT;
       hx.fillStyle = 'rgba(150,140,110,0.85)';
-      hx.fillText(hovered.tag, W / 2, H / 2 + 22);
+      hx.fillText(tag, W / 2, H / 2 + 22);
       hx.textAlign = 'left';
     }
 
@@ -725,13 +792,20 @@
 
   window.addEventListener('wheel', function (e) {
     e.preventDefault();
-    audioOn(); hideHint();
+    audioOn();
   }, { passive: false });
 
   window.addEventListener('keydown', function (e) {
     const k = KEYMAP[e.code];
     if (k) { keys[k] = 1; e.preventDefault(); audioOn(); lockMouse(); return; }
-    if (e.code === 'KeyE') { audioOn(); lockMouse(); useAtCrosshair(); return; }
+    if (e.code === 'KeyE') {
+      audioOn(); lockMouse();
+      // рядом с проектором E включает и гасит голограмму — по той же
+      // подписи, что видит зритель; у витрин E по-прежнему открывает карточку
+      if (!cardOpen && !pickExhibit() && holoUnderKey()) { HOLO.toggle(); return; }
+      useAtCrosshair();
+      return;
+    }
     if (e.code === 'Escape') { closeCard(); return; }
     if (e.code === 'KeyM') {
       audioOn();
@@ -830,14 +904,6 @@
     requestAnimationFrame(frame);
     let dt = Math.min(clock.getDelta(), 0.1);
     elapsed += dt;
-    if (introT < INTRO_DUR) {
-      introT += dt;
-      const it = Math.min(1, introT / INTRO_DUR);
-      const ease = 1 - Math.pow(1 - it, 2);
-      postMat.uniforms.uIntro.value = 1 - ease;
-    } else {
-      postMat.uniforms.uIntro.value = 0;
-    }
 
     // ---------- ходьба ----------
     let fwd = 0, strafe = 0;
@@ -982,6 +1048,17 @@
     // телевизор на стойке: в кадр перерисовывается текущий кадр ролика
     if (window.TEX && window.TEX.tickTV) window.TEX.tickTV(elapsed);
 
+    // голограмма в центре вестибюля: включается сама через HOLO.delay секунд
+    if (holo) {
+      holo.update(elapsed, dt);
+      if (!holoSnd && holo.enabled !== false && elapsed >= holo.delay) {
+        holoSnd = true;
+        // если браузер ещё не разрешил звук, включение пройдёт молча —
+        // иначе щелчок проектора выстрелит позже, не к месту
+        if (Snd.ctx && Snd.ctx.state === 'running') Snd.holo();
+      }
+    }
+
     // мигающая лампа в галерее
     for (let i = 0; i < level.flickerMats.length; i++) {
       const mat = level.flickerMats[i];
@@ -1043,6 +1120,12 @@
       card: cardOpen ? (activeEx ? activeEx.title : true) : false,
       doors: doors.map(function (d) { return { z: d.z, open: +d.open.toFixed(2) }; }),
       exhibits: exhibits.length,
+      holo: holo ? holo.debug() : null,
+      holoKey: (function () {
+        const d = holoUnderKey();
+        if (!d) return null;
+        return holoRunning(d) ? 'TURN OFF' : 'TURN ON';
+      })(),
       errs: window.__errs.length
     };
   };

@@ -297,9 +297,9 @@
     g.textAlign = 'left'; g.textBaseline = 'middle';
     g.font = 'bold 7px ' + UI_FONT;
     g.fillStyle = 'rgba(201,189,146,0.6)';
-    g.fillText('ЭКСПОЗИЦИЯ', 36, 250);
-    const names = ['ВЕСТИБЮЛЬ · ВХОД', 'ГАЛЕРЕЯ I · КРИСТАЛЛ', 'КСЕНОБИОЛОГИЯ',
-                   'ЗАЛ РЕЗОНАНСА', 'ГАЛЕРЕЯ ГЕРОЕВ'];
+    g.fillText('EXHIBITION', 36, 250);
+    const names = ['VESTIBULE · ENTRANCE', 'GALLERY I · CRYSTAL', 'XENOBIOLOGY',
+                   'RESONANCE CHAMBER', 'HALL OF HEROES'];
     for (let i = 0; i < names.length; i++) {
       const y = 266 + i * 13;
       g.fillStyle = 'rgba(201,189,146,0.88)';

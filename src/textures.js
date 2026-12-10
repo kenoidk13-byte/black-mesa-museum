@@ -57,10 +57,10 @@
     t.anisotropy = 4;
     return t;
   }
-  /* Таблички набираются тем же Trebuchet MS, что и интерфейс Half-Life. */
-  const UI_FONT = '"Trebuchet MS", "Segoe UI", Tahoma, Verdana, sans-serif';
+  /* Таблички: Inter Bold (тот же, что в UI). */
+  const UI_FONT = '"Inter", "Trebuchet MS", "Segoe UI", Tahoma, Verdana, sans-serif';
   function textWidth(g, txt, size, spacing) {
-    g.font = 'bold ' + size + 'px ' + UI_FONT;
+    g.font = '700 ' + size + 'px ' + UI_FONT;
     let total = 0;
     for (const ch of txt) total += g.measureText(ch).width + spacing;
     return total - spacing;
@@ -69,7 +69,7 @@
     const maxW = g.canvas.width - 10;
     let sz = size;
     while (sz > 5 && textWidth(g, txt, sz, spacing) > maxW) sz -= 0.5;
-    g.font = 'bold ' + sz + 'px ' + UI_FONT;
+    g.font = '700 ' + sz + 'px ' + UI_FONT;
     g.textBaseline = 'middle';
     const total = textWidth(g, txt, sz, spacing);
     let x = cx - total / 2;

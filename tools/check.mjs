@@ -96,12 +96,29 @@ async function main() {
   }
   await sleep(800);
 
+  // голограмма включается только после действия зрителя: жмём клавишу,
+  // иначе в кадре так и останется выключенный проектор. Дальше ждём её
+  // включения — в headless кадры идут редко и сюжет ползёт медленно
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', code: 'ShiftLeft', key: 'Shift', windowsVirtualKeyCode: 16 });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', code: 'ShiftLeft', key: 'Shift', windowsVirtualKeyCode: 16 });
+  for (let i = 0; i < 300; i++) {
+    const st = await evalJs(`(() => {
+      if (!window.HOLO) return { on: 1, scale: 1, en: false, st: 'none' };
+      const d = window.HOLO.debug();
+      return { on: d.on, scale: d.scale, en: window.HOLO.enabled, st: d.state };
+    })()`).catch(() => ({ on: 1, scale: 1, en: false, st: 'none' }));
+    if (!st.en || st.st === 'fading' || st.st === 'off' ||
+        (st.scale >= 1 && st.on >= 1.35)) break;
+    await sleep(200);
+  }
+
   const shots = [
     { name: '01_vestibule', go: [0, 9.2, 0] },
+    { name: '01d_hologram', go: [0, 8.2, 0], wait: 900 },
     { name: '02_vestibule_desk', go: [3.0, 9.6, -34] },
     { name: '01b_vestibule_back', go: [0, 8.6, 180] },
     { name: '01c_vestibule_back_close', go: [0, 10.2, 180] },
-    { name: '03_door1_closed', go: [0, 6.5, 0], wait: 300 },
+    { name: '03_door1_closed', go: [2.4, 6.6, 20], wait: 300 },
     { name: '03b_door1_open', go: [0, 2.5, 0], wait: 1400 },
     { name: '03c_door1_open_side', go: [3.1, 2.3, 142], wait: 1400 },
     { name: '03d_door1_from_gallery', go: [3.0, -2.6, 210], wait: 1400 },
