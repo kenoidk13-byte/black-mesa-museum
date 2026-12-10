@@ -823,8 +823,18 @@
     if (opts.amb === false) lights.pop();
     lights.forEach(function (o) { group.add(o); });
 
+    // запасной краб из примитивов (его строит buildHeadcrab) нужен только
+    // если настоящая модель не загрузится: до этого он не рисуется —
+    // иначе на скамье на мгновение мелькает «нарисованный» краб, а потом
+    // его подменяет GLB. Показываем его только при ошибке загрузки.
+    placeholder.forEach(function (m) { m.visible = false; });
+    function fail() {
+      placeholder.forEach(function (m) { m.visible = true; });
+      window.__headcrab = 'failed';
+    }
+
     window.__headcrab = 'loading';
-    if (!THREE.GLTFLoader) { window.__headcrab = 'no-loader'; return; }
+    if (!THREE.GLTFLoader) { window.__headcrab = 'no-loader'; fail(); return; }
 
     function applyModel(gltf) {
       const root = gltf.scene;
@@ -869,10 +879,10 @@
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
         new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
-          window.__headcrab = 'failed';
+          fail();
         });
       } catch (e) {
-        window.__headcrab = 'failed';
+        fail();
         if (window.console) console.warn('headcrab data:', e);
       }
     }
@@ -882,7 +892,7 @@
       const tag = document.createElement('script');
       tag.src = 'src/headcrab_data.js';
       tag.onload = loadInline;
-      tag.onerror = function () { window.__headcrab = 'failed'; };
+      tag.onerror = function () { fail(); };
       document.head.appendChild(tag);
     }
 
@@ -890,7 +900,7 @@
     new THREE.GLTFLoader().load('assets/models/headcrab.glb', applyModel, undefined, function (err) {
       // на всякий случай: если сервер не отдал файл — пробуем data-URL
       if (err && err.target && err.target.status === 404) {
-        window.__headcrab = 'failed';
+        fail();
       } else {
         loadFile();
       }
@@ -993,8 +1003,16 @@
     fill.position.set(x + 0.10, footY + 0.10, z + 0.70);
     [key, rim, top, fill].forEach(function (o) { group.add(o); });
 
+    // запасной вариант из примитивов виден только при ошибке загрузки:
+    // иначе он на мгновение мелькает и его подменяет настоящая модель
+    if (placeholder) placeholder.forEach(function (m) { if (m) m.visible = false; });
+    function fail() {
+      if (placeholder) placeholder.forEach(function (m) { if (m) m.visible = true; });
+      window.__crowbar = 'failed';
+    }
+
     window.__crowbar = 'loading';
-    if (!THREE.GLTFLoader) { window.__crowbar = 'no-loader'; return; }
+    if (!THREE.GLTFLoader) { window.__crowbar = 'no-loader'; fail(); return; }
 
     function applyModel(gltf) {
       const root = gltf.scene;
@@ -1045,10 +1063,10 @@
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
         new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
-          window.__crowbar = 'failed';
+          fail();
         });
       } catch (e) {
-        window.__crowbar = 'failed';
+        fail();
         if (window.console) console.warn('crowbar data:', e);
       }
     }
@@ -1058,14 +1076,14 @@
       const tag = document.createElement('script');
       tag.src = 'src/crowbar_data.js';
       tag.onload = loadInline;
-      tag.onerror = function () { window.__crowbar = 'failed'; };
+      tag.onerror = function () { fail(); };
       document.head.appendChild(tag);
     }
 
     if (location.protocol === 'file:') { loadFile(); return; }
     new THREE.GLTFLoader().load('assets/models/crowbar.glb', applyModel, undefined, function (err) {
       if (err && err.target && err.target.status === 404) {
-        window.__crowbar = 'failed';
+        fail();
       } else {
         loadFile();
       }
@@ -1388,8 +1406,16 @@
     fill.position.set(x + 0.04, floatY + 0.42, z + 0.58);
     [key, rim, fill].forEach(function (o) { group.add(o); });
 
+    // запасной вариант из примитивов виден только при ошибке загрузки:
+    // иначе он на мгновение мелькает и его подменяет настоящая модель
+    if (placeholder) placeholder.forEach(function (m) { if (m) m.visible = false; });
+    function fail() {
+      if (placeholder) placeholder.forEach(function (m) { if (m) m.visible = true; });
+      window.__barnacle = 'failed';
+    }
+
     window.__barnacle = 'loading';
-    if (!THREE.GLTFLoader) { window.__barnacle = 'no-loader'; return; }
+    if (!THREE.GLTFLoader) { window.__barnacle = 'no-loader'; fail(); return; }
 
     function applyModel(gltf) {
       const root = gltf.scene;
@@ -1436,10 +1462,10 @@
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
         new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
-          window.__barnacle = 'failed';
+          fail();
         });
       } catch (e) {
-        window.__barnacle = 'failed';
+        fail();
         if (window.console) console.warn('barnacle data:', e);
       }
     }
@@ -1449,14 +1475,14 @@
       const tag = document.createElement('script');
       tag.src = 'src/barnacle_data.js';
       tag.onload = loadInline;
-      tag.onerror = function () { window.__barnacle = 'failed'; };
+      tag.onerror = function () { fail(); };
       document.head.appendChild(tag);
     }
 
     if (location.protocol === 'file:') { loadFile(); return; }
     new THREE.GLTFLoader().load('assets/models/barnacle.glb', applyModel, undefined, function (err) {
       if (err && err.target && err.target.status === 404) {
-        window.__barnacle = 'failed';
+        fail();
       } else {
         loadFile();
       }
@@ -2380,11 +2406,6 @@
       // голограмма — свет, а не препятствие: сквозь неё можно пройти
       HOLO.build(group, 0, 6.0);
     }
-    // стопка ящиков у стены — чёрный ход
-    addBox(0.72, 0.72, 0.72, 6.30, 0.36, 2.10, M.wood, 0.14);
-    addBox(0.62, 0.62, 0.62, 6.36, 0.98, 2.02, M.wood, -0.08);
-    colliders.push([6.3, 2.1, 0.8, 0.8]);
-
     /* ---------------- галерея ---------------- */
     galleryPaintings();
     // центральный подиум с кристаллом
