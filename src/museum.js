@@ -64,6 +64,12 @@
   function gltfLoad(z, url, ok, err) {
     lazyLoad(z, function () { glbLoader().load(url, ok, undefined, err); });
   }
+  /* модель, которая должна быть готова сразу: кристалл виден из вестибюля,
+     поэтому его нельзя подгружать «по подходу» — иначе посетитель сначала
+     видит процедурную заготовку, а потом она подменяется сканом */
+  function gltfLoadNow(url, ok, err) {
+    glbLoader().load(url, ok, undefined, err);
+  }
 
   /* ---------------- материалы ---------------- */
   function mat(tex, extra) {
@@ -1886,6 +1892,10 @@
     shard(0.250, 1.46, 7, 7, 0, 0, 0, 0.030, 0.018);                 // главный шпиль
     shard(0.098, 0.46, 5, 11, 0.196, -0.014, 0.062, 0.10, -0.30);    // сростки
     shard(0.074, 0.34, 5, 14, -0.190, -0.014, -0.086, -0.14, 0.32);
+    // Пока скан в пути, заготовку не показываем: посетитель не должен
+    // принимать процедурный камень за экспонат. Она появится только
+    // если модель так и не загрузилась.
+    fallback.visible = false;
     grp.add(fallback);
 
     /* ---- лампы для сканированного камня: тёплый ключевой, холодный
@@ -1911,6 +1921,10 @@
     root.add(halo);
 
     window.__crystal = 'loading';
+    function crystalFailed() {
+      window.__crystal = 'failed';
+      fallback.visible = true;
+    }
     function applyModel(gltf) {
       const model = gltf.scene;
       model.traverse(function (o) {
@@ -1954,11 +1968,9 @@
         const bin = atob(window.XEN_CRYSTAL_GLB);
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
-          window.__crystal = 'failed';
-        });
+        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, crystalFailed);
       } catch (e) {
-        window.__crystal = 'failed';
+        crystalFailed();
         if (window.console) console.warn('crystal data:', e);
       }
     }
@@ -1967,18 +1979,19 @@
       const tag = document.createElement('script');
       tag.src = 'src/xen_crystal_data.js';
       tag.onload = loadInline;
-      tag.onerror = function () { window.__crystal = 'failed'; };
+      tag.onerror = crystalFailed;
       document.head.appendChild(tag);
     }
 
     if (!THREE.GLTFLoader) {
       window.__crystal = 'no-loader';
+      fallback.visible = true;
       animated.crystals.push({ group: grp });
       return grp;
     }
     if (location.protocol === 'file:') { loadFile(); }
     else {
-      gltfLoad(z, 'assets/models/xen-crystal.glb', applyModel, function () {
+      gltfLoadNow('assets/models/xen-crystal.glb', applyModel, function () {
         loadFile();
       });
     }
