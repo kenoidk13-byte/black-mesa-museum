@@ -34,7 +34,7 @@
   body.locked, body.locked #stage, body.locked canvas { cursor: none; }
 
   /* Прелоадер: чёрный экран, значок 36×36 вращается вокруг оси Y, вокруг него
-     заполняется латунное кольцо 3 px и замыкается на 100 %. Кадры вращения —
+     заполняется латунное кольцо 4 px и замыкается на 100 %. Кадры вращения —
      готовый спрайт-лист assets/preloader/icon-sheet.png (собирается
      tools/make_preloader_sheet.mjs). Поэтому значок крутится на композиторе
      и не ждёт загрузки three.js; прогресс ведёт скрипт-загрузчик ниже. */
@@ -49,7 +49,7 @@
   #preloader.pl-gone { display: none; }
   .pl-spinner { position: relative; width: 80px; height: 80px; }
   .pl-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-  .pl-ring circle { fill: none; stroke-width: 3; }
+  .pl-ring circle { fill: none; stroke-width: 4; }
   .pl-track { stroke: rgba(238, 192, 96, .12); }
   .pl-arc { stroke: #eec060; stroke-linecap: round; }
   .pl-icon {
