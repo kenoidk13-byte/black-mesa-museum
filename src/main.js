@@ -263,12 +263,12 @@
   postMat.uniforms.uVig.value = params.get('novig') ? 0 : 1;
   postMat.uniforms.uBloom.value = params.get('nobloom') ? 0 : 1;
 
-  // окно игры: 16:9, по умолчанию 83,6% экрана (75% + 15% − 5% + 2%, ?scale=1 — на весь экран)
+  // окно игры: 16:9, по умолчанию 91,9% экрана (75% + 15% − 5% + 2% и ещё +10%, ?scale=1 — на весь экран)
   const SCALE = (function () {
     const s = parseFloat(params.get('scale'));
     if (isFinite(s) && s > 0.2) return Math.min(1, s);
     if (TOUCH) return 1;                       // на телефоне — во всю ширину
-    return 0.75 * 1.15 * 0.95 * 1.02;
+    return 0.75 * 1.15 * 0.95 * 1.02 * 1.1;   // последняя 1.1 — кадр крупнее на 10 %
   })();
 
   function applyViewScale() {
