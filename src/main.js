@@ -242,10 +242,10 @@
   postMat.uniforms.uVig.value = params.get('novig') ? 0 : 1;
   postMat.uniforms.uBloom.value = params.get('nobloom') ? 0 : 1;
 
-  // окно игры: 16:9, по умолчанию 75% экрана (?scale=1 — на весь экран)
+  // окно игры: 16:9, по умолчанию 86% экрана (75% + 15%, ?scale=1 — на весь экран)
   const SCALE = (function () {
     const s = parseFloat(params.get('scale'));
-    if (!isFinite(s) || s <= 0.2) return 0.75;
+    if (!isFinite(s) || s <= 0.2) return 0.75 * 1.15;
     return Math.min(1, s);
   })();
 
