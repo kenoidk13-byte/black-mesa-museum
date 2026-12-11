@@ -45,6 +45,31 @@
      подписи в углах остаются читаемыми, а сама сцена — по-прежнему пиксельная */
   #hud { pointer-events: none; image-rendering: auto; }
 
+  /* включение экрана «как кинескоп»: из точки в центре по всей ширине
+     вырастает яркая линия, затем кадр расходится вверх и вниз, ловит
+     помехи и прогревается по цвету. Геометрию и тайминги задаёт
+     crtBoot() в src/main.js — здесь только сами слои. */
+  #crtfx { position: absolute; inset: 0; z-index: 3; display: none; overflow: hidden; pointer-events: none; }
+  #view.boot #crtfx { display: block; }
+  #crtGlow {
+    position: absolute; left: 0; top: 50%; width: 100%; height: 140%;
+    transform: translateY(-50%); opacity: 0;
+    background: radial-gradient(ellipse 60% 48% at 50% 50%,
+      rgba(255,238,196,0.98) 0%, rgba(224,198,136,0.62) 24%,
+      rgba(200,162,74,0.24) 48%, rgba(150,122,54,0.07) 64%, transparent 76%);
+  }
+  #crtNoise {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; mix-blend-mode: screen; image-rendering: pixelated;
+  }
+  #crtDot {
+    position: fixed; left: 0; top: 0; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px;
+    border-radius: 50%; background: #f6e6bc; opacity: 0; display: none; z-index: 4;
+    pointer-events: none;
+    box-shadow: 0 0 14px 6px rgba(240,214,150,0.95), 0 0 52px 20px rgba(200,162,74,0.45);
+  }
+  #view.boot ~ #crtDot { display: block; }
+  @media (prefers-reduced-motion: reduce) { #crtfx, #crtDot { display: none !important; } }
 
   /* название зала при входе */
   #zone {
@@ -255,7 +280,12 @@
     <canvas id="hud"></canvas>
     <div id="zone">VESTIBULE<small>BLACK MESA · SECTOR C ARCHIVE</small></div>
     <div id="hint"></div>
+    <div id="crtfx" aria-hidden="true">
+      <div id="crtGlow"></div>
+      <canvas id="crtNoise" width="320" height="180"></canvas>
+    </div>
   </div>
+  <div id="crtDot" aria-hidden="true"></div>
   <div id="card-overlay"></div>
   <div id="card">
     <h1 id="cardTitle"></h1>
@@ -289,18 +319,18 @@
   console.error = function () { __logErr('CONSOLE ' + Array.prototype.join.call(arguments, ' ')); __ce.apply(console, arguments); };
 </script>
 
-<script src="src/reception_tv_data.js?v=20261212f"></script>
-<script src="src/hologram_data.js?v=20261212f"></script>
-  <script src="vendor/three.min.js?v=20261212f"></script>
-<script src="vendor/meshopt_decoder.js?v=20261212f"></script>
-<script src="vendor/GLTFLoader.js?v=20261212f"></script>
-<script src="src/textures.js?v=20261212f"></script>
-<script src="src/portraits.js?v=20261212f"></script>
-<script src="src/galleryart.js?v=20261212f"></script>
-<script src="src/art.js?v=20261212f"></script>
-<script src="src/hologram.js?v=20261212f"></script>
-<script src="src/museum.js?v=20261212f"></script>
-<script src="src/main.js?v=20261212f"></script>
+<script src="src/reception_tv_data.js?v=20261212g"></script>
+<script src="src/hologram_data.js?v=20261212g"></script>
+  <script src="vendor/three.min.js?v=20261212g"></script>
+<script src="vendor/meshopt_decoder.js?v=20261212g"></script>
+<script src="vendor/GLTFLoader.js?v=20261212g"></script>
+<script src="src/textures.js?v=20261212g"></script>
+<script src="src/portraits.js?v=20261212g"></script>
+<script src="src/galleryart.js?v=20261212g"></script>
+<script src="src/art.js?v=20261212g"></script>
+<script src="src/hologram.js?v=20261212g"></script>
+<script src="src/museum.js?v=20261212g"></script>
+<script src="src/main.js?v=20261212g"></script>
 <script>
   if (!window.THREE) {
     document.getElementById('stage').style.display = 'none';

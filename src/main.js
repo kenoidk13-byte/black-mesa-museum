@@ -228,12 +228,20 @@
   let bobDist = 0, lastStepIdx = 0, lastStepAt = 0;
   let elapsed = 0;
   const TURN = 0.18;               // как у кристалла Ксена: полный оборот ≈ 35 с
-  let fade = params.get('still') ? 0 : 1;
+  const REDUCED_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // при включении «кинескопом» сцена стартует сразу: её и так скрывает
+  // свёрнутый в линию кадр, поэтому чёрный фейд не нужен
+  const CRT_BOOT = !params.get('still') && !REDUCED_MOTION;
+  let fade = params.get('still') ? 0 : (CRT_BOOT ? 0 : 1);
+  // пока не началось «включение», кадр прозрачен: иначе между первым
+  // отрисованным кадром и стартом анимации мелькала бы готовая сцена
+  if (CRT_BOOT) viewEl.style.opacity = '0';
   let activeEx = null, cardOpen = false;
   let hovered = null;
   let hoverT = 0;
   let nextClank = 14 + Math.random() * 12;
   let zoneTag = '';
+  let bootFrames = 0;               // сколько кадров уже отрисовано до «включения»
 
   const keys = { fwd: 0, back: 0, left: 0, right: 0, run: 0 };
   let dragging = false, dragX = 0, dragY = 0, clickDrag = 0;
@@ -1216,6 +1224,9 @@
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
     renderer.render(postScene, postCam);
+
+    // «кинескоп» включаем, когда под ним уже есть настоящий кадр сцены
+    if (CRT_BOOT && ++bootFrames === 2) crtBoot();
   }
 
   /* ------------------------- отладка ------------------------- */
@@ -1312,6 +1323,94 @@
   window.__closeCard = closeCard;
   window.__click = function () { useAtCrosshair(); };
   window.__examine = examine;
+  /* Включение экрана как у старого кинескопа (по образцу
+     crt-power-on.html): точка в центре -> яркая линия во всю ширину ->
+     кадр расходится вверх и вниз -> всплеск помех -> прогрев по цвету.
+     Всё это время сам #view масштабируется, поэтому в кадре не видно
+     ни чёрных полос, ни скачка: картинка действительно «раскрывается».
+     Запускается один раз, только после первого настоящего кадра. */
+  function crtBoot() {
+    if (!CRT_BOOT) return;
+    const view = viewEl;
+    const dot = document.getElementById('crtDot');
+    const glow = document.getElementById('crtGlow');
+    const noise = document.getElementById('crtNoise');
+    if (!view || !dot || !glow || !noise) { view.style.opacity = ''; return; }
+
+    // кадр ещё прозрачный и не масштабирован — меряем его настоящий прямоугольник
+    const rect = view.getBoundingClientRect();
+    dot.style.left = (rect.left + rect.width / 2) + 'px';
+    dot.style.top = (rect.top + rect.height / 2) + 'px';
+    view.style.opacity = '';
+    view.classList.add('boot');
+
+    // #view в CSS сдвинут на 10 пикселей вверх (кроме телефона)
+    const base = TOUCH ? '' : 'translateY(-10px) ';
+    const T = 1700;
+
+    // геометрия кинескопа: точка -> линия -> кадр, с прогревом цвета
+    const geo = [
+      { transform: base + 'scale(0.003, 0.004)', filter: 'brightness(3) saturate(.3) blur(2px)', opacity: 0, offset: 0 },
+      { transform: base + 'scale(0.003, 0.004)', filter: 'brightness(3) saturate(.35) blur(2px)', opacity: 1, offset: 0.10, easing: 'cubic-bezier(.55,0,.25,1)' },
+      { transform: base + 'scale(1, 0.004)', filter: 'brightness(3) saturate(.4) blur(1.6px)', opacity: 1, offset: 0.42 },
+      { transform: base + 'scale(1, 0.004)', filter: 'brightness(3) saturate(.5) blur(1.4px)', opacity: 1, offset: 0.50, easing: 'cubic-bezier(.25,.8,.3,1)' },
+      { transform: base + 'scale(1, 1)', filter: 'brightness(1.6) saturate(.85) blur(.5px)', opacity: 1, offset: 0.86 },
+      { transform: base + 'scale(1, 1)', filter: 'brightness(1) saturate(1) blur(0px)', opacity: 1, offset: 1 }
+    ];
+    const anim = view.animate(geo, { duration: T, fill: 'none' });
+
+    // вспышка точки в самом начале
+    dot.animate([
+      { opacity: 0, transform: 'scale(.6)' },
+      { opacity: 1, transform: 'scale(1.35)', offset: 0.4 },
+      { opacity: 0, transform: 'scale(.8)' }
+    ], { duration: T * 0.22, fill: 'none', easing: 'ease-out' });
+
+    // свечение, которое при сжатии кадра и даёт яркую горизонтальную линию
+    glow.animate([
+      { opacity: 0, offset: 0 },
+      { opacity: 0.55, offset: 0.12 },
+      { opacity: 1, offset: 0.42 },
+      { opacity: 0.85, offset: 0.60 },
+      { opacity: 0.35, offset: 0.82 },
+      { opacity: 0, offset: 1 }
+    ], { duration: T * 0.96, fill: 'none' });
+
+    // помехи: короткий всплеск на раскрытии, потом гаснут
+    const nctx = noise.getContext('2d');
+    const nimg = nctx.createImageData(noise.width, noise.height);
+    let raf = 0;
+    function drawNoise() {
+      const d = nimg.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = (Math.random() * 255) | 0;
+        // помехи тёплые, в цвет латунных табличек, а не белый шум
+        d[i] = v;
+        d[i + 1] = (v * 0.84) | 0;
+        d[i + 2] = (v * 0.55) | 0;
+        d[i + 3] = 255;
+      }
+      nctx.putImageData(nimg, 0, 0);
+      raf = requestAnimationFrame(drawNoise);
+    }
+    drawNoise();
+    noise.animate([
+      { opacity: 0, offset: 0 },
+      { opacity: 0.20, offset: 0.18 },
+      { opacity: 0.07, offset: 0.55 },
+      { opacity: 0.006, offset: 1 }
+    ], { duration: 1200, delay: T * 0.46, fill: 'none', easing: 'ease-out' });
+
+    const finish = function () {
+      cancelAnimationFrame(raf);
+      view.classList.remove('boot');
+      try { anim.cancel(); } catch (e) { /* ignore */ }
+    };
+    anim.addEventListener('finish', finish);
+    // страховка, если finish по какой-то причине не придёт
+    setTimeout(finish, T + 1200);
+  }
+
   window.__ready = true;
 
   frame();
