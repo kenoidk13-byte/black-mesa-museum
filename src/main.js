@@ -242,19 +242,20 @@
   postMat.uniforms.uVig.value = params.get('novig') ? 0 : 1;
   postMat.uniforms.uBloom.value = params.get('nobloom') ? 0 : 1;
 
-  // окно игры: 16:9, по умолчанию 82% экрана (75% + 15% − 5%, ?scale=1 — на весь экран)
+  // окно игры: 16:9, по умолчанию 83,6% экрана (75% + 15% − 5% + 2%, ?scale=1 — на весь экран)
   const SCALE = (function () {
     const s = parseFloat(params.get('scale'));
-    if (!isFinite(s) || s <= 0.2) return 0.75 * 1.15 * 0.95;
+    if (!isFinite(s) || s <= 0.2) return 0.75 * 1.15 * 0.95 * 1.02;
     return Math.min(1, s);
   })();
 
   function applyViewScale() {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    let cw = Math.round(vw * SCALE);
-    let ch = Math.round(cw * H / W);
-    if (ch > vh * SCALE) { ch = Math.round(vh * SCALE); cw = Math.round(ch * W / H); }
+    // чётная ширина/высота: тогда кадр и нижняя строка встают ровно по центру
+    let cw = Math.round(vw * SCALE / 2) * 2;
+    let ch = Math.round(cw * H / W / 2) * 2;
+    if (ch > vh * SCALE) { ch = Math.round(vh * SCALE / 2) * 2; cw = Math.round(ch * W / H / 2) * 2; }
     viewEl.style.width = cw + 'px';
     viewEl.style.height = ch + 'px';
     const hb = document.getElementById('hud-bottom');
