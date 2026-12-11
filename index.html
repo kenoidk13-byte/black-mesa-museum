@@ -3,17 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BLACK MESA · ARCHIVE</title>
+<title>BLACK MESA · MUSEUM</title>
 <meta name="description" content="Интерактивный 3D-музей Black Mesa: вестибюль, галерея кристалла, ксенобиология, зал резонанса и галерея героев. Ходите, смотрите, открывайте архивные карточки экспонатов.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="BLACK MESA · ARCHIVE">
-<meta property="og:title" content="BLACK MESA · ARCHIVE">
+<meta property="og:site_name" content="BLACK MESA · MUSEUM">
+<meta property="og:title" content="BLACK MESA · MUSEUM">
 <meta property="og:description" content="Интерактивный 3D-музей Black Mesa: пять залов, настоящие модели и архивные карточки экспонатов.">
 <meta property="og:url" content="https://kenoidk13-byte.github.io/black-mesa-museum/">
 <meta property="og:image" content="https://kenoidk13-byte.github.io/black-mesa-museum/shots/01_vestibule.png">
 <meta property="og:locale" content="ru_RU">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20fill='%230b0d0b'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='7.5'%20fill='none'%20stroke='%23c8a24a'%20stroke-width='2'/%3E%3Ccircle%20cx='16'%20cy='16'%20r='2.5'%20fill='%23c8a24a'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/icons/favicon-16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icons/favicon-180.png">
+<meta name="theme-color" content="#0b0d0b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -120,7 +123,7 @@
     background: repeating-linear-gradient(180deg, rgba(255,255,255,0.015) 0 1px, transparent 1px 3px);
     border-radius: 10px;
   }
-  #card.show { opacity: 1; transform: translate(-50%, 0); }
+  #card.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
   #card.in-center {
     position: fixed; left: 50%; top: 50%; bottom: auto;
     transform: translate(-50%, calc(-50% + 14px));
@@ -151,6 +154,56 @@
   }
   #cardFoot b { color: #b39a5e; font-weight: 700; }
 
+  /* подсказка по управлению: тонкая строка внизу кадра, уходит сама */
+  #hint {
+    position: absolute; left: 50%; bottom: 13px;
+    transform: translate(-50%, 5px);
+    color: rgba(203,183,127,0.6); font-size: 9.5px; letter-spacing: 0.15em;
+    text-transform: uppercase; white-space: nowrap; font-weight: 700;
+    text-shadow: 0 0 3px #000, 0 1px 8px rgba(0,0,0,0.9);
+    pointer-events: none; opacity: 0;
+    transition: opacity 1.0s ease, transform 1.0s ease;
+    font-family: "Inter", "Trebuchet MS", "Segoe UI", sans-serif;
+  }
+  #hint.show { opacity: 1; transform: translate(-50%, 0); }
+  #hint b { color: #d8b25c; font-weight: 700; }
+
+  /* телефон: кадр во всю ширину, кнопки под большие пальцы */
+  body.touch { cursor: default; }
+  body.touch #view { transform: none; border-radius: 0; }
+  body.touch #stage, body.touch #view, body.touch #gl, body.touch #hud { touch-action: none; }
+  body.touch #zone { font-size: 15px; letter-spacing: 0.16em; top: calc(6% + 10px); }
+  body.touch #zone small { font-size: 7.5px; letter-spacing: 0.24em; }
+  body.touch #hint { font-size: 8.5px; letter-spacing: 0.1em; bottom: 9px; }
+  body.touch #card { width: min(560px, 91%); padding: 13px 16px 12px; }
+  body.touch #cardBody { font-size: 12px; line-height: 1.6; }
+
+  #rotate {
+    position: fixed; left: 0; right: 0; top: calc(50% + 28.2vw + 40px);
+    text-align: center; color: rgba(203,183,127,0.4);
+    font-size: 9px; letter-spacing: 0.24em; text-transform: uppercase; font-weight: 700;
+    pointer-events: none; display: none; z-index: 5;
+    font-family: "Inter", "Trebuchet MS", "Segoe UI", sans-serif;
+  }
+  body.touch #rotate { display: block; }
+  @media (orientation: landscape) { body.touch #rotate { display: none; } }
+
+  #touch { position: fixed; inset: 0; display: none; z-index: 6; pointer-events: none; }
+  body.touch #touch { display: block; }
+  .tpad { position: absolute; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; gap: 12px; }
+  .tpad-left { left: calc(16px + env(safe-area-inset-left)); flex-direction: column; }
+  .tpad-right { right: calc(16px + env(safe-area-inset-right)); }
+  #touch button {
+    pointer-events: auto; width: 54px; height: 54px; border-radius: 50%;
+    background: rgba(10,13,11,0.42); border: 1px solid rgba(200,162,74,0.42);
+    color: #d8b25c; font: 700 17px/1 "Inter", "Trebuchet MS", sans-serif;
+    display: grid; place-items: center; padding: 0;
+    -webkit-tap-highlight-color: transparent; touch-action: none;
+    -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+    transition: background .12s ease, border-color .12s ease, transform .12s ease;
+  }
+  #touch button.on { background: rgba(200,162,74,0.26); border-color: rgba(216,178,92,0.85); transform: scale(0.96); }
+
   #fail {
     position: fixed; inset: 0; display: none;
     flex-direction: column; align-items: center; justify-content: center;
@@ -169,6 +222,7 @@
     <canvas id="gl"></canvas>
     <canvas id="hud"></canvas>
     <div id="zone">VESTIBULE<small>BLACK MESA · SECTOR C ARCHIVE</small></div>
+    <div id="hint"></div>
   </div>
   <div id="card-overlay"></div>
   <div id="card">
@@ -177,6 +231,16 @@
     <div id="cardFoot"><b>E</b> — exit</div>
   </div>
   <div id="hud-bottom"><span id="hud-bottom-center">Kenoidk13@gmail.com</span></div>
+  <div id="rotate">Rotate the phone · wider frame</div>
+  <div id="touch">
+    <div class="tpad tpad-left">
+      <button id="tFwd" type="button" aria-label="Walk forward">↑</button>
+      <button id="tBack" type="button" aria-label="Walk back">↓</button>
+    </div>
+    <div class="tpad tpad-right">
+      <button id="tUse" type="button" aria-label="Examine">E</button>
+    </div>
+  </div>
 </div>
 <div id="fail"><div>WEBGL REQUIRED</div><small>Нужен WebGL: включите аппаратное ускорение в браузере или откройте сайт в свежем Chrome, Firefox или Safari.</small></div>
 <pre id="err" style="display:none"></pre>
@@ -193,18 +257,18 @@
   console.error = function () { __logErr('CONSOLE ' + Array.prototype.join.call(arguments, ' ')); __ce.apply(console, arguments); };
 </script>
 
-<script src="src/reception_tv_data.js?v=20261211r"></script>
-<script src="src/hologram_data.js?v=20261211r"></script>
-  <script src="vendor/three.min.js?v=20261211r"></script>
-<script src="vendor/meshopt_decoder.js?v=20261211r"></script>
-<script src="vendor/GLTFLoader.js?v=20261211r"></script>
-<script src="src/textures.js?v=20261211r"></script>
-<script src="src/portraits.js?v=20261211r"></script>
-<script src="src/galleryart.js?v=20261211r"></script>
-<script src="src/art.js?v=20261211r"></script>
-<script src="src/hologram.js?v=20261211r"></script>
-<script src="src/museum.js?v=20261211r"></script>
-<script src="src/main.js?v=20261211r"></script>
+<script src="src/reception_tv_data.js?v=20261211s"></script>
+<script src="src/hologram_data.js?v=20261211s"></script>
+  <script src="vendor/three.min.js?v=20261211s"></script>
+<script src="vendor/meshopt_decoder.js?v=20261211s"></script>
+<script src="vendor/GLTFLoader.js?v=20261211s"></script>
+<script src="src/textures.js?v=20261211s"></script>
+<script src="src/portraits.js?v=20261211s"></script>
+<script src="src/galleryart.js?v=20261211s"></script>
+<script src="src/art.js?v=20261211s"></script>
+<script src="src/hologram.js?v=20261211s"></script>
+<script src="src/museum.js?v=20261211s"></script>
+<script src="src/main.js?v=20261211s"></script>
 <script>
   if (!window.THREE) {
     document.getElementById('stage').style.display = 'none';

@@ -8,6 +8,11 @@
 
   const W = 640, H = 360;   // 16:9, внутреннее разрешение кадра
   const params = new URLSearchParams(location.search);
+  // телефон/планшет: другой кадр (во всю ширину) и экранные кнопки
+  const TOUCH = ('ontouchstart' in window) ||
+    (navigator.maxTouchPoints > 0) ||
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  if (TOUCH) document.body.classList.add('touch');
 
   const viewEl = document.getElementById('view');
   const glCanvas = document.getElementById('gl');
@@ -245,8 +250,9 @@
   // окно игры: 16:9, по умолчанию 83,6% экрана (75% + 15% − 5% + 2%, ?scale=1 — на весь экран)
   const SCALE = (function () {
     const s = parseFloat(params.get('scale'));
-    if (!isFinite(s) || s <= 0.2) return 0.75 * 1.15 * 0.95 * 1.02;
-    return Math.min(1, s);
+    if (isFinite(s) && s > 0.2) return Math.min(1, s);
+    if (TOUCH) return 1;                       // на телефоне — во всю ширину
+    return 0.75 * 1.15 * 0.95 * 1.02;
   })();
 
   function applyViewScale() {
@@ -263,12 +269,99 @@
       hb.style.width = cw + 'px';
       hb.style.left = Math.round((vw - cw) / 2) + 'px';
       hb.style.transform = 'none';
+      // на телефоне строка встаёт под кадром, а не в пустом углу экрана
+      if (TOUCH) {
+        const below = (vh + ch) / 2 + 12;
+        if (below < vh - 30) {
+          hb.style.top = Math.round(below) + 'px';
+          hb.style.bottom = 'auto';
+        } else {
+          hb.style.top = 'auto';
+          hb.style.bottom = '6px';
+        }
+      }
       hb.style.visibility = 'visible';
     }
   }
   applyViewScale();
 
+  /* ---------------- подсказка по управлению ---------------- */
+  // одна тихая строка внизу кадра; исчезает после первого действия зрителя
+  const hintEl = document.getElementById('hint');
+  if (hintEl) {
+    hintEl.innerHTML = TOUCH
+      ? '<b>drag</b> — look · <b>&uarr; &darr;</b> — walk · <b>E</b> — examine'
+      : '<b>WASD</b> — walk · <b>mouse</b> — look · <b>E</b> — examine · <b>shift</b> — run · <b>M</b> — sound';
+    let hintTimer = 0;
+    function hideHint() {
+      hintEl.classList.remove('show');
+      if (hintTimer) { clearTimeout(hintTimer); hintTimer = 0; }
+    }
+    // в тестовых снимках (?still=1) подсказка не рисуется
+    if (!params.get('still') || params.get('hint')) {
+      requestAnimationFrame(function () { hintEl.classList.add('show'); });
+      hintTimer = setTimeout(hideHint, 12000);
+    }
+    window.addEventListener('keydown', hideHint, { capture: true, once: true });
+    glCanvas.addEventListener('pointerdown', hideHint, { capture: true, once: true });
+  }
 
+  /* ---------------- экранные кнопки на телефоне ---------------- */
+  if (TOUCH) {
+    const btnFwd = document.getElementById('tFwd');
+    const btnBack = document.getElementById('tBack');
+    const btnUse = document.getElementById('tUse');
+    function holdKey(btn, key) {
+      if (!btn) return;
+      btn.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        audioOn(); keys[key] = 1; btn.classList.add('on');
+        try { btn.setPointerCapture(e.pointerId); } catch (err) { /* не критично */ }
+      });
+      btn.addEventListener('pointerup', function () { keys[key] = 0; btn.classList.remove('on'); });
+      btn.addEventListener('pointercancel', function () { keys[key] = 0; btn.classList.remove('on'); });
+      btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    }
+    holdKey(btnFwd, 'fwd');
+    holdKey(btnBack, 'back');
+    if (btnUse) {
+      let lastUse = 0;
+      btnUse.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        // после касания браузер иногда досылает синтетическое «мышиное»
+        // нажатие — второй вызов закрыл бы только что открытую карточку
+        const now = performance.now();
+        if (now - lastUse < 350) return;
+        lastUse = now;
+        btnUse.classList.add('on');
+        examine();
+      });
+      btnUse.addEventListener('pointerup', function () { btnUse.classList.remove('on'); });
+      btnUse.addEventListener('pointercancel', function () { btnUse.classList.remove('on'); });
+    }
+    // палец ушёл с кнопки, не отпустив её, — движение всё равно прекращаем
+    window.addEventListener('pointerup', function () {
+      keys.fwd = 0; keys.back = 0;
+      if (btnFwd) btnFwd.classList.remove('on');
+      if (btnBack) btnBack.classList.remove('on');
+    });
+
+    // Обзор: на телефоне тянем палец где угодно — по кадру или по чёрному
+    // полю вокруг него (в портрете кадр — узкая полоса, целиться в неё
+    // неудобно). Кнопки и карточка событие не перехватывают.
+    const stageEl = document.getElementById('stage');
+    stageEl.addEventListener('pointerdown', function (e) {
+      if (e.target.closest && e.target.closest('#touch, #card, #card-overlay')) return;
+      audioOn();
+      dragging = true; dragX = e.clientX; dragY = e.clientY;
+    });
+    stageEl.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      const dx = e.clientX - dragX, dy = e.clientY - dragY;
+      dragX = e.clientX; dragY = e.clientY;
+      rotateView(dx, dy);
+    });
+  }
 
   /* --------------------- столкновения --------------------- */
   const HALLS = level.halls;
@@ -679,6 +772,12 @@
     const ex = pickExhibit();
     if (ex) { openCard(ex); }
   }
+  // E: у витрины открывает карточку, у проектора включает голограмму
+  // (по той же подписи, что видит зритель), при открытой карточке — закрывает
+  function examine() {
+    if (!cardOpen && !pickExhibit() && holoUnderKey()) { HOLO.toggle(); return; }
+    useAtCrosshair();
+  }
 
   /* блик-подсказка у экспоната, на который смотрим */
   const hoverGlow = new THREE.Mesh(
@@ -777,7 +876,9 @@
 
 
   if (cardOverlayEl) {
-    cardOverlayEl.addEventListener('click', function () {
+    // закрываем по нажатию, а не по click: на телефоне браузер досылает
+    // click уже после того, как карточка открылась, и она тут же закрывалась
+    cardOverlayEl.addEventListener('pointerdown', function () {
       if (cardOpen) closeCard();
     });
   }
@@ -799,14 +900,7 @@
   window.addEventListener('keydown', function (e) {
     const k = KEYMAP[e.code];
     if (k) { keys[k] = 1; e.preventDefault(); audioOn(); lockMouse(); return; }
-    if (e.code === 'KeyE') {
-      audioOn(); lockMouse();
-      // рядом с проектором E включает и гасит голограмму — по той же
-      // подписи, что видит зритель; у витрин E по-прежнему открывает карточку
-      if (!cardOpen && !pickExhibit() && holoUnderKey()) { HOLO.toggle(); return; }
-      useAtCrosshair();
-      return;
-    }
+    if (e.code === 'KeyE') { audioOn(); lockMouse(); examine(); return; }
     if (e.code === 'Escape') { closeCard(); return; }
     if (e.code === 'KeyM') {
       audioOn();
@@ -826,7 +920,7 @@
     keys.fwd = keys.back = keys.left = keys.right = keys.run = 0;
   });
 
-  const SENS = 0.0030;
+  const SENS = TOUCH ? 0.0048 : 0.0030;
 
   function lockMouse() {
     if (document.pointerLockElement === glCanvas) return;
@@ -847,12 +941,13 @@
   }
   glCanvas.addEventListener('click', function (e) {
     audioOn();
-    if (clickDrag > 8) return;
+    if (TOUCH || clickDrag > 8) return;
     if (document.pointerLockElement === glCanvas) return;
     lockMouse();
   });
 
   document.addEventListener('mousemove', function (e) {
+    if (TOUCH) return;
     if (document.pointerLockElement !== glCanvas &&
         e.target !== glCanvas && e.target !== hudCanvas) return;
     const dx = e.movementX || 0, dy = e.movementY || 0;
@@ -865,6 +960,7 @@
   });
 
   glCanvas.addEventListener('pointerdown', function (e) {
+    if (TOUCH) return;
     audioOn();
     clickDrag = 0;
     if (document.pointerLockElement === glCanvas) return;
@@ -1207,6 +1303,7 @@
   };
   window.__closeCard = closeCard;
   window.__click = function () { useAtCrosshair(); };
+  window.__examine = examine;
   window.__ready = true;
 
   frame();
