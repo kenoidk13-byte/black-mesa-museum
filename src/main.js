@@ -693,11 +693,11 @@
 
   /* ------------------------- залы по z ------------------------- */
   const ZONES = [
-    { min: 0, tag: 'VESTIBULE', sub: 'BLACK MESA · SECTOR C ARCHIVE' },
+    { min: 0, tag: 'VESTIBULE', sub: 'RECEPTION · MAP · HOLOGRAM' },
     { min: -16, tag: 'CRYSTAL GALLERY', sub: 'GALLERY I · XEN CRYSTAL' },
-    { min: -31, tag: 'XENOBIOLOGY', sub: 'GALLERY II' },
-    { min: -44, tag: 'RESONANCE CHAMBER', sub: 'CRITICAL SECTOR · C-33' },
-    { min: -Infinity, tag: 'HALL OF HEROES', sub: 'HALL OF HEROES · BLACK MESA' }
+    { min: -31, tag: 'XENOBIOLOGY', sub: 'GALLERY II · XEN SPECIMENS' },
+    { min: -44, tag: 'RESONANCE CHAMBER', sub: 'C-33 · ANTIMASS SPECTROMETER' },
+    { min: -Infinity, tag: 'HALL OF HEROES', sub: 'PERSONNEL · HERO PORTRAITS' }
   ];
   function zoneFor(z) {
     for (let i = 0; i < ZONES.length; i++) if (z > ZONES[i].min) return ZONES[i];
