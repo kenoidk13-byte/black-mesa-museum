@@ -32,6 +32,41 @@
     display: grid; place-items: center;
   }
   body.locked, body.locked #stage, body.locked canvas { cursor: none; }
+
+  /* Прелоадер: чёрный экран, значок 30×30 вращается вокруг оси Y, вокруг него
+     заполняется латунное кольцо 3 px и замыкается на 100 %. Кадры вращения —
+     готовый спрайт-лист assets/preloader/icon-sheet.png (собирается
+     tools/make_preloader_sheet.mjs). Поэтому значок крутится на композиторе
+     и не ждёт загрузки three.js; прогресс ведёт скрипт-загрузчик ниже. */
+  #preloader {
+    position: fixed; inset: 0; z-index: 90;
+    display: grid; place-items: center;
+    background: #000;
+    opacity: 1;
+    transition: opacity .42s ease;
+  }
+  #preloader.pl-done { opacity: 0; }
+  #preloader.pl-gone { display: none; }
+  .pl-spinner { position: relative; width: 66px; height: 66px; }
+  .pl-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .pl-ring circle { fill: none; stroke-width: 3; }
+  .pl-track { stroke: rgba(238, 192, 96, .12); }
+  .pl-arc { stroke: #eec060; stroke-linecap: round; }
+  .pl-icon {
+    position: absolute; left: 50%; top: 50%;
+    width: 30px; height: 30px; margin: -15px 0 0 -15px;
+    overflow: hidden;
+  }
+  .pl-icon img {
+    display: block; width: auto; height: 30px; max-width: none;
+    image-rendering: pixelated;
+    animation: pl-spin 2.4s steps(120) infinite;
+    will-change: transform;
+  }
+  @keyframes pl-spin { to { transform: translateX(-3600px); } }
+  @media (prefers-reduced-motion: reduce) {
+    .pl-icon img { animation: none; }
+  }
   /* окно игры: 16:9, по умолчанию 75% экрана, оверлеи живут внутри него */
   #view { position: relative; overflow: hidden; background: #000; transform: translateY(-10px); border-radius: 20px; }
   #gl, #hud {
@@ -326,6 +361,86 @@
 </style>
 </head>
 <body class="crt-wait">
+<div id="preloader" role="status" aria-label="Loading the museum">
+  <div class="pl-spinner">
+    <svg class="pl-ring" viewBox="0 0 66 66" aria-hidden="true">
+      <circle class="pl-track" cx="33" cy="33" r="29"/>
+      <circle class="pl-arc" id="plArc" cx="33" cy="33" r="29"/>
+    </svg>
+    <div class="pl-icon"><img src="assets/preloader/icon-sheet.png?v=20261212i" alt="" draggable="false"></div>
+  </div>
+</div>
+<script>
+  // Кольцо и мягкое доведение прогресса. Полный круг — 100 %.
+  // set() задаёт цель, а rAF плавно тянет к ней дугу.
+  window.__pre = (function () {
+    var el = document.getElementById('preloader');
+    var arc = document.getElementById('plArc');
+    var R = 29;
+    var C = 2 * Math.PI * R;
+    var shown = 0, target = 0, raf = 0;
+    var released = false, finished = false, waiters = [];
+    var started = performance.now();
+    var MIN_SHOW = 750;   // кольцо не должно промелькнуть на быстрой сети
+
+    arc.style.strokeDasharray = C.toFixed(2);
+    arc.style.strokeDashoffset = C.toFixed(2);
+
+    function draw() {
+      arc.style.strokeDashoffset = (C * (1 - shown)).toFixed(2);
+    }
+    function step() {
+      raf = 0;
+      var d = target - shown;
+      if (Math.abs(d) < 0.002) { shown = target; draw(); return; }
+      shown += d * 0.14;
+      draw();
+      raf = requestAnimationFrame(step);
+    }
+    function set(p) {
+      target = Math.max(0, Math.min(1, p));
+      if (!raf) raf = requestAnimationFrame(step);
+    }
+    function release() {
+      if (released) return;
+      released = true;
+      // кинескоп включается прямо во время растворения прелоадера:
+      // точка в центре как раз на месте погасшего кольца
+      for (var i = 0; i < waiters.length; i++) { try { waiters[i](); } catch (e) {} }
+      waiters.length = 0;
+      setTimeout(function () {
+        el.classList.add('pl-gone');
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }, 460);
+    }
+    function finish() {
+      if (finished) return;
+      finished = true;
+      var wait = Math.max(0, MIN_SHOW - (performance.now() - started));
+      setTimeout(function () {
+        set(1);
+        // дуга замыкается в кольцо, короткая пауза, затем растворение
+        setTimeout(function () {
+          el.classList.add('pl-done');
+          release();
+        }, 360);
+      }, wait);
+    }
+    function skip() {
+      finished = true;
+      if (el.parentNode) el.parentNode.removeChild(el);
+      release();
+    }
+    return {
+      el: el,
+      set: set,
+      finish: finish,
+      skip: skip,
+      get released() { return released; },
+      onDone: function (fn) { if (released) fn(); else waiters.push(fn); }
+    };
+  })();
+</script>
 <div id="stage">
   <div id="view">
     <canvas id="gl"></canvas>
@@ -377,23 +492,63 @@
   console.error = function () { __logErr('CONSOLE ' + Array.prototype.join.call(arguments, ' ')); __ce.apply(console, arguments); };
 </script>
 
-<script src="src/reception_tv_data.js?v=20261212h"></script>
-<script src="src/hologram_data.js?v=20261212h"></script>
-  <script src="vendor/three.min.js?v=20261212h"></script>
-<script src="vendor/meshopt_decoder.js?v=20261212h"></script>
-<script src="vendor/GLTFLoader.js?v=20261212h"></script>
-<script src="src/textures.js?v=20261212h"></script>
-<script src="src/portraits.js?v=20261212h"></script>
-<script src="src/galleryart.js?v=20261212h"></script>
-<script src="src/art.js?v=20261212h"></script>
-<script src="src/hologram.js?v=20261212h"></script>
-<script src="src/museum.js?v=20261212h"></script>
-<script src="src/main.js?v=20261212h"></script>
 <script>
-  if (!window.THREE) {
-    document.getElementById('stage').style.display = 'none';
-    document.getElementById('fail').style.display = 'flex';
-  }
+  // Загрузчик: те же файлы и в том же порядке, что раньше стояли тегами, но
+  // по очереди и с прогрессом для прелоадера. Размеры — веса сегментов кольца.
+  (function () {
+    var V = '?v=20261212i';
+    var FILES = [
+      ['vendor/three.min.js', 623549],
+      ['vendor/meshopt_decoder.js', 29229],
+      ['vendor/GLTFLoader.js', 106366],
+      ['src/reception_tv_data.js', 132698],
+      ['src/hologram_data.js', 291225],
+      ['src/textures.js', 41221],
+      ['src/portraits.js', 255067],
+      ['src/galleryart.js', 192747],
+      ['src/art.js', 37874],
+      ['src/hologram.js', 46972],
+      ['src/museum.js', 172366],
+      ['src/main.js', 65876]
+    ];
+    var params = new URLSearchParams(location.search);
+    var pre = window.__pre || { set: function () {}, finish: function () {}, skip: function () {} };
+    if (params.has('still') || params.has('nopre')) pre.skip();
+
+    var total = 0;
+    for (var i = 0; i < FILES.length; i++) total += FILES[i][1];
+    var loaded = 0;
+
+    function next(i) {
+      if (i >= FILES.length) { afterLoad(); return; }
+      var s = document.createElement('script');
+      s.src = FILES[i][0] + V;
+      s.onload = s.onerror = function () {
+        loaded += FILES[i][1];
+        pre.set(0.05 + 0.90 * (loaded / total));
+        next(i + 1);
+      };
+      document.body.appendChild(s);
+    }
+
+    function afterLoad() {
+      if (!window.THREE) {
+        document.getElementById('stage').style.display = 'none';
+        document.getElementById('fail').style.display = 'flex';
+        pre.finish();
+        return;
+      }
+      var t0 = Date.now();
+      (function waitReady() {
+        // main.js выставляет __ready, когда сцена собрана и кадр готов.
+        // Страховка на 3 с — прелоадер не должен висеть вечно.
+        if (window.__ready || Date.now() - t0 > 3000) { pre.finish(); return; }
+        setTimeout(waitReady, 60);
+      })();
+    }
+
+    next(0);
+  })();
 </script>
 </body>
 </html>

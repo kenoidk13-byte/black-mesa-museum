@@ -224,6 +224,17 @@ python3 tools/serve.py 8123
   оборот вдвое медленнее прочих (≈ 64 с), покачивание по высоте заметнее;
   освещён тремя локальными точечными лампами — тёплой ключевой, зеленоватой
   «ксеновской» контровой и нижней фиолетовой подсветкой;
+- **прелоадер** — до включения кинескопа на чёрном экране по центру стоит
+  значок 30×30 (та же ламбда-эмблема, что на favicon): он непрерывно
+  вращается вокруг оси Y, а вокруг него заполняется латунное кольцо;
+  к 100 % дуга замыкается в полное кольцо и растворяется — в этот момент
+  в той же точке вспыхивает точка кинескопа. Вращение — готовый спрайт-лист
+  `assets/preloader/icon-sheet.png` (120 кадров, пиксельная сетка 15×15,
+  собрана из `assets/models/preloader.glb` скриптом
+  `tools/make_preloader_sheet.mjs`), поэтому значок крутится на композиторе
+  и не ждёт загрузки three.js. Прогресс кольца считает загрузчик скриптов
+  в `index.html` по уже скачанным файлам; оно и запускает кинескоп после
+  своего растворения. `?still=1` и `?nopre=1` отключают прелоадер.
 - **включение экрана** — первый кадр не появляется мгновенно: в центре
   вспыхивает точка, из неё по всей ширине вырастает яркая линия, затем кадр
   расходится вверх и вниз, на раскрытии проходит всплеск помех, и цвет
@@ -276,6 +287,8 @@ index.html          страница, DOM-оверлеи (подсказка, н
 src/textures.js     текстуры окружения (стены, металл, пол, знаки) — из коридора
 src/art.js          «картины», баннер, таблички, лямбда, стекло, дерево, латунь
 assets/models/      headcrab.glb, crowbar.glb, barnacle.glb, freeman.glb, zombie.glb, nihilanth.glb, vortigaunt.glb, tentacle.glb, xen-crystal.glb — модели экспонатов (сжаты gltf-transform)
+                    preloader.glb — ламбда-эмблема для спрайт-листа прелоадера (сжата из исходного GLB)
+assets/preloader/icon-sheet.png  120 кадров вращения значка, кадр 30×30 (собран tools/make_preloader_sheet.mjs)
 src/headcrab_data.js  тот же GLB в data-URL для открытия по file:// (генерируется)
 src/crowbar_data.js   лом в data-URL для открытия по file:// (генерируется)
 src/barnacle_data.js  барнакл в data-URL для открытия по file:// (генерируется)
@@ -300,6 +313,7 @@ src/main.js         рендер 640×360, bloom/дизеринг/зерно, х
 vendor/three.min.js three.js r140
 vendor/GLTFLoader.js загрузчик glTF/GLB для three r140
 tools/check.mjs     автотест в headless Chrome (CDP): скриншоты + проверки
+tools/make_preloader_sheet.mjs  ламбда-эмблема: GLB → спрайт-лист assets/preloader/icon-sheet.png
 tools/make_portraits.py  портреты героев: обрезка/палитра + src/portraits.js
 tools/make_gallery_art.py  полотна Галереи I (Wikimedia Commons) + src/galleryart.js
 tools/make_crowbar_data.py  лом: GLB → data-URL src/crowbar_data.js
@@ -321,8 +335,8 @@ shots/              последние скриншоты всех залов
 
 ## Отладка
 
-Параметры URL: `?x=0&z=-8&yaw=90&pitch=0`, `?still=1` (без звука и без
-затемнения на старте), `?gain=1.3`, `?novig=1`, `?nofog=1`, `?nobloom=1`,
+Параметры URL: `?x=0&z=-8&yaw=90&pitch=0`, `?still=1` (без звука, без
+затемнения на старте и без прелоадера), `?nopre=1` (только без прелоадера), `?gain=1.3`, `?novig=1`, `?nofog=1`, `?nobloom=1`,
 `?holo=1` (голограмма включается через секунду вместо трёх), `?holo=off`
 (совсем без голограммы).
 
