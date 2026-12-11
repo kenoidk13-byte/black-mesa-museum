@@ -53,48 +53,23 @@ async function main() {
     if (await evalJs('!!window.__ready').catch(() => false)) break;
     await sleep(200);
   }
-  // ждём настоящие 3D-модели (GLB грузится асинхронно)
-  for (let i = 0; i < 60; i++) {
-    const st = await evalJs('window.__headcrab || ""').catch(() => '');
-    if (st === 'ok' || st === 'failed') break;
-    await sleep(200);
+  // модели теперь грузятся лениво, по залам: проходим коридор целиком,
+  // чтобы запустить все загрузки и дождаться их (иначе на снимках
+  // дальних залов моделей ещё не будет)
+  const FLAGS = ['__headcrab', '__crystal', '__crowbar', '__barnacle', '__freeman',
+                 '__zombie', '__nihilanth', '__vortigaunt', '__tentacle'];
+  const modelStates = () => evalJs(`[${FLAGS.map((f) => `window.${f}||''`).join(',')}]`);
+  for (const z of [10.4, -12, -22, -36, -51]) {
+    await evalJs(`__go(0, ${z}, 0)`);
+    await sleep(500);
+    for (let i = 0; i < 80; i++) {
+      const st = await modelStates();
+      if (st.every((v) => v === 'ok' || v === 'failed')) break;
+      await sleep(250);
+    }
   }
-  for (let i = 0; i < 60; i++) {
-    const st = await evalJs('window.__crowbar || ""').catch(() => '');
-    if (st === 'ok' || st === 'failed') break;
-    await sleep(200);
-  }
-  for (let i = 0; i < 60; i++) {
-    const st = await evalJs('window.__barnacle || ""').catch(() => '');
-    if (st === 'ok' || st === 'failed') break;
-    await sleep(200);
-  }
-  for (let i = 0; i < 60; i++) {
-    const st = await evalJs('window.__freeman || ""').catch(() => '');
-    if (st === 'ok' || st === 'failed') break;
-    await sleep(200);
-  }
-  for (let i = 0; i < 60; i++) {
-    const st = await evalJs('window.__zombie || ""').catch(() => '');
-    if (st === 'ok' || st === 'failed') break;
-    await sleep(200);
-  }
-  for (let i = 0; i < 60; i++) {
-    const st = await evalJs('window.__nihilanth || ""').catch(() => '');
-    if (st === 'ok' || st === 'failed') break;
-    await sleep(200);
-  }
-  for (let i = 0; i < 60; i++) {
-    const st = await evalJs('window.__vortigaunt || ""').catch(() => '');
-    if (st === 'ok' || st === 'failed') break;
-    await sleep(200);
-  }
-  for (let i = 0; i < 60; i++) {
-    const st = await evalJs('window.__tentacle || ""').catch(() => '');
-    if (st === 'ok' || st === 'failed') break;
-    await sleep(200);
-  }
-  await sleep(800);
+  await evalJs('__go(0, 9.2, 0)');
+  await sleep(600);
 
   // голограмма включается только после действия зрителя: жмём клавишу,
   // иначе в кадре так и останется выключенный проектор. Дальше ждём её
@@ -231,6 +206,7 @@ async function main() {
     doorHeroes: { near: doorHeroesNear[3], after: walkedHeroes.z, hall: walkedHeroes.hall },
     models: {
       headcrab: await evalJs('window.__headcrab || "none"'),
+      crystal: await evalJs('window.__crystal || "none"'),
       crowbar: await evalJs('window.__crowbar || "none"'),
       crowbarBox: await evalJs('window.__crowbarBox || null'),
       barnacle: await evalJs('window.__barnacle || "none"'),

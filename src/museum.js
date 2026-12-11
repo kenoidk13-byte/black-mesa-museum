@@ -41,6 +41,30 @@
   const animated = { crystals: [], rings: [], beacons: [], rays: [], crabs: [] };
   const flickerMats = [];
 
+  /* --------------- ленивая подгрузка тяжёлых моделей ---------------
+     Раньше все девять GLB начинали качаться сразу при входе — 17 МБ
+     в холодную. Теперь каждая модель стартует, когда посетитель
+     подходит к её залу ближе чем на LOAD_RADIUS метров (и сразу, если
+     он уже там: стартовая точка, переход по ?z=, тесты). */
+  const PENDING = [];
+  const LOAD_RADIUS = 16;
+  function lazyLoad(z, start) { PENDING.push({ z: z, start: start, done: false }); }
+  function pumpLoads(z) {
+    for (let i = 0; i < PENDING.length; i++) {
+      const it = PENDING[i];
+      if (!it.done && Math.abs(z - it.z) <= LOAD_RADIUS) { it.done = true; it.start(); }
+    }
+  }
+  function glbLoader() {
+    const l = new THREE.GLTFLoader();
+    if (window.MeshoptDecoder) l.setMeshoptDecoder(window.MeshoptDecoder);
+    return l;
+  }
+  /* модель по сети — с отложенным стартом */
+  function gltfLoad(z, url, ok, err) {
+    lazyLoad(z, function () { glbLoader().load(url, ok, undefined, err); });
+  }
+
   /* ---------------- материалы ---------------- */
   function mat(tex, extra) {
     return new THREE.MeshBasicMaterial(Object.assign({ map: tex, vertexColors: true, fog: true }, extra || {}));
@@ -895,7 +919,7 @@
     }
 
     if (location.protocol === 'file:') { loadFile(); return; }
-    new THREE.GLTFLoader().load('assets/models/headcrab.glb', applyModel, undefined, function (err) {
+    gltfLoad(z, 'assets/models/headcrab.glb', applyModel, function (err) {
       // на всякий случай: если сервер не отдал файл — пробуем data-URL
       if (err && err.target && err.target.status === 404) {
         fail();
@@ -965,7 +989,7 @@
     }
 
     if (location.protocol === 'file:') { loadFile(); return; }
-    new THREE.GLTFLoader().load('assets/models/first-aid-kit.glb', applyModel, undefined, function (err) {
+    gltfLoad(z, 'assets/models/first-aid-kit.glb', applyModel, function (err) {
       if (err && err.target && err.target.status === 404) {
         window.__firstAidKit = 'failed';
       } else {
@@ -1079,7 +1103,7 @@
     }
 
     if (location.protocol === 'file:') { loadFile(); return; }
-    new THREE.GLTFLoader().load('assets/models/crowbar.glb', applyModel, undefined, function (err) {
+    gltfLoad(z, 'assets/models/crowbar.glb', applyModel, function (err) {
       if (err && err.target && err.target.status === 404) {
         fail();
       } else {
@@ -1180,7 +1204,7 @@
     }
 
     if (location.protocol === 'file:') { loadFile(); return; }
-    new THREE.GLTFLoader().load('assets/models/freeman.glb', applyModel, undefined, function (err) {
+    gltfLoad(z, 'assets/models/freeman.glb', applyModel, function (err) {
       if (err && err.target && err.target.status === 404) {
         window.__freeman = 'failed';
       } else {
@@ -1272,7 +1296,7 @@
     }
 
     if (location.protocol === 'file:') { loadFile(); return; }
-    new THREE.GLTFLoader().load('assets/models/zombie.glb', applyModel, undefined, function (err) {
+    gltfLoad(z, 'assets/models/zombie.glb', applyModel, function (err) {
       if (err && err.target && err.target.status === 404) {
         window.__zombie = 'failed';
       } else {
@@ -1370,7 +1394,7 @@
     }
 
     if (location.protocol === 'file:') { loadFile(); return; }
-    new THREE.GLTFLoader().load('assets/models/nihilanth.glb', applyModel, undefined, function (err) {
+    gltfLoad(z, 'assets/models/nihilanth.glb', applyModel, function (err) {
       if (err && err.target && err.target.status === 404) {
         window.__nihilanth = 'failed';
       } else {
@@ -1478,7 +1502,7 @@
     }
 
     if (location.protocol === 'file:') { loadFile(); return; }
-    new THREE.GLTFLoader().load('assets/models/barnacle.glb', applyModel, undefined, function (err) {
+    gltfLoad(z, 'assets/models/barnacle.glb', applyModel, function (err) {
       if (err && err.target && err.target.status === 404) {
         fail();
       } else {
@@ -1563,7 +1587,7 @@
     }
 
     if (location.protocol === 'file:') { loadFile(); return; }
-    new THREE.GLTFLoader().load('assets/models/vortigaunt.glb', applyModel, undefined, function (err) {
+    gltfLoad(z, 'assets/models/vortigaunt.glb', applyModel, function (err) {
       if (err && err.target && err.target.status === 404) {
         window.__vortigaunt = 'failed';
       } else {
@@ -1652,7 +1676,7 @@
     }
 
     if (location.protocol === 'file:') { loadFile(); return; }
-    new THREE.GLTFLoader().load('assets/models/tentacle.glb', applyModel, undefined, function (err) {
+    gltfLoad(z, 'assets/models/tentacle.glb', applyModel, function (err) {
       if (err && err.target && err.target.status === 404) {
         window.__tentacle = 'failed';
       } else {
@@ -1954,7 +1978,7 @@
     }
     if (location.protocol === 'file:') { loadFile(); }
     else {
-      new THREE.GLTFLoader().load('assets/models/xen-crystal.glb', applyModel, undefined, function () {
+      gltfLoad(z, 'assets/models/xen-crystal.glb', applyModel, function () {
         loadFile();
       });
     }
@@ -3151,6 +3175,7 @@
       animated: animated,
       flickerMats: flickerMats,
       halls: HALLS,
+      updateLoad: pumpLoads,
       start: { x: 0, z: 10.4, yaw: 0 },
       probes: [
         { x: 0, z: 10.4, yaw: 0 },

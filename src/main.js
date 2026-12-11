@@ -939,6 +939,9 @@
     const bobX = Math.cos(phase * 0.5) * 0.013 * walkBlend;
     const roll = Math.cos(phase * 0.5) * 0.005 * walkBlend;
 
+    // подгрузка моделей по залам: качаем только то, к чему подходим
+    if (level.updateLoad) level.updateLoad(pz);
+
     camera.position.set(px + bobX, EYE + bobY, pz);
     camera.rotation.set(pitch, yaw, roll);
 
