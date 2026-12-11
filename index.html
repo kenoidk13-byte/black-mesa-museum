@@ -46,6 +46,42 @@
   #hud { pointer-events: none; image-rendering: auto; }
 
 
+  /* включение экрана: кинескоп «открывается» — сначала по центру
+     вырастает тонкая горизонтальная линия, потом кадр расходится
+     вверх и вниз, как eyelids. Ставится только на первый кадр
+     (см. crtOpen() в src/main.js), поэтому в тестах и при
+     предпочтении «меньше движения» его нет. */
+  #crt { position: absolute; inset: 0; z-index: 30; pointer-events: none; display: none; }
+  #crt.on { display: block; }
+  #crtTop, #crtBot {
+    position: absolute; left: 0; width: 100%; height: 50%; background: #000;
+    will-change: transform;
+  }
+  #crtTop { top: 0; transform-origin: 50% 0; }
+  #crtBot { bottom: 0; transform-origin: 50% 100%; }
+  #crtLine {
+    position: absolute; left: 0; top: 50%; width: 100%; height: 2px; margin-top: -1px;
+    background: #f4fbff; opacity: 0;
+    box-shadow: 0 0 22px 5px rgba(190,232,255,0.55), 0 0 5px 1px rgba(255,255,255,0.9);
+  }
+  #crtFlash { position: absolute; inset: 0; background: #f2faff; opacity: 0; }
+  #view.boot #crtLine {
+    animation: crt-line 220ms cubic-bezier(.3,.7,.4,1) forwards,
+               crt-line-out 200ms linear 620ms forwards;
+  }
+  #view.boot #crtTop,
+  #view.boot #crtBot { animation: crt-open 380ms cubic-bezier(.22,.85,.3,1) 220ms forwards; }
+  #view.boot #crtFlash { animation: crt-flash 170ms ease-out 560ms forwards; }
+  @keyframes crt-line {
+    from { transform: scaleX(0); opacity: 0; }
+    20%  { opacity: 1; }
+    to   { transform: scaleX(1); opacity: 1; }
+  }
+  @keyframes crt-line-out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes crt-open { to { transform: scaleY(0); } }
+  @keyframes crt-flash { from { opacity: 0.26; } to { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #crt { display: none !important; } }
+
   /* название зала при входе */
   #zone {
     position: absolute; left: 50%; top: calc(7% + 20px);
@@ -255,6 +291,12 @@
     <canvas id="hud"></canvas>
     <div id="zone">VESTIBULE<small>BLACK MESA · SECTOR C ARCHIVE</small></div>
     <div id="hint"></div>
+    <div id="crt" aria-hidden="true">
+      <div id="crtTop"></div>
+      <div id="crtBot"></div>
+      <div id="crtLine"></div>
+      <div id="crtFlash"></div>
+    </div>
   </div>
   <div id="card-overlay"></div>
   <div id="card">
@@ -289,18 +331,18 @@
   console.error = function () { __logErr('CONSOLE ' + Array.prototype.join.call(arguments, ' ')); __ce.apply(console, arguments); };
 </script>
 
-<script src="src/reception_tv_data.js?v=20261212f"></script>
-<script src="src/hologram_data.js?v=20261212f"></script>
-  <script src="vendor/three.min.js?v=20261212f"></script>
-<script src="vendor/meshopt_decoder.js?v=20261212f"></script>
-<script src="vendor/GLTFLoader.js?v=20261212f"></script>
-<script src="src/textures.js?v=20261212f"></script>
-<script src="src/portraits.js?v=20261212f"></script>
-<script src="src/galleryart.js?v=20261212f"></script>
-<script src="src/art.js?v=20261212f"></script>
-<script src="src/hologram.js?v=20261212f"></script>
-<script src="src/museum.js?v=20261212f"></script>
-<script src="src/main.js?v=20261212f"></script>
+<script src="src/reception_tv_data.js?v=20261212g"></script>
+<script src="src/hologram_data.js?v=20261212g"></script>
+  <script src="vendor/three.min.js?v=20261212g"></script>
+<script src="vendor/meshopt_decoder.js?v=20261212g"></script>
+<script src="vendor/GLTFLoader.js?v=20261212g"></script>
+<script src="src/textures.js?v=20261212g"></script>
+<script src="src/portraits.js?v=20261212g"></script>
+<script src="src/galleryart.js?v=20261212g"></script>
+<script src="src/art.js?v=20261212g"></script>
+<script src="src/hologram.js?v=20261212g"></script>
+<script src="src/museum.js?v=20261212g"></script>
+<script src="src/main.js?v=20261212g"></script>
 <script>
   if (!window.THREE) {
     document.getElementById('stage').style.display = 'none';
