@@ -15,6 +15,10 @@
   if (TOUCH) document.body.classList.add('touch');
 
   const viewEl = document.getElementById('view');
+  // почта — часть картинки: на десктопе переносим её внутрь кадра, чтобы она
+  // сжималась в линию и раскрывалась вместе с кинескопом, а не висела поверх
+  const hudBottomEl = document.getElementById('hud-bottom');
+  if (hudBottomEl && !TOUCH) viewEl.appendChild(hudBottomEl);
   const glCanvas = document.getElementById('gl');
   const hudCanvas = document.getElementById('hud');
   const zoneEl = document.getElementById('zone');
@@ -236,6 +240,10 @@
   // пока не началось «включение», кадр прозрачен: иначе между первым
   // отрисованным кадром и стартом анимации мелькала бы готовая сцена
   if (CRT_BOOT) viewEl.style.opacity = '0';
+  // почта ждёт «включения» экрана и появляется вместе с кадром,
+  // а не висит на пустом чёрном поле до старта анимации
+  const bootWaitEl = document.body;
+  if ((!CRT_BOOT || !TOUCH) && bootWaitEl) bootWaitEl.classList.remove('crt-wait');
   let activeEx = null, cardOpen = false;
   let hovered = null;
   let hoverT = 0;
@@ -274,11 +282,12 @@
     viewEl.style.height = ch + 'px';
     const hb = document.getElementById('hud-bottom');
     if (hb) {
-      hb.style.width = cw + 'px';
-      hb.style.left = Math.round((vw - cw) / 2) + 'px';
-      hb.style.transform = 'none';
-      // на телефоне строка встаёт под кадром, а не в пустом углу экрана
+      // на телефоне строка живёт снаружи кадра и встаёт под ним,
+      // на десктопе она уже внутри #view — положение задаёт CSS
       if (TOUCH) {
+        hb.style.width = cw + 'px';
+        hb.style.left = Math.round((vw - cw) / 2) + 'px';
+        hb.style.transform = 'none';
         const below = (vh + ch) / 2 + 12;
         if (below < vh - 30) {
           hb.style.top = Math.round(below) + 'px';
@@ -1401,9 +1410,19 @@
       { opacity: 0.006, offset: 1 }
     ], { duration: 1200, delay: T * 0.46, fill: 'none', easing: 'ease-out' });
 
+    // почта (она снаружи кадра) проявляется в тот момент, когда нижний край
+    // раскрывающегося кадра проходит её линию, — одновременно со строкой WASD.
+    // По ключевым кадрам край доходит до неё на ~1050 мс из 1700, поэтому
+    // старт берём в 60 % длительности, а не в самом конце анимации.
+    const mailReveal = setTimeout(function () {
+      bootWaitEl.classList.remove('crt-wait');
+    }, T * 0.60);
+
     const finish = function () {
       cancelAnimationFrame(raf);
+      clearTimeout(mailReveal);
       view.classList.remove('boot');
+      bootWaitEl.classList.remove('crt-wait');
       try { anim.cancel(); } catch (e) { /* ignore */ }
     };
     anim.addEventListener('finish', finish);
