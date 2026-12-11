@@ -275,10 +275,10 @@
     g.textAlign = 'left';
     g.font = 'bold 15px ' + UI_FONT;
     g.fillStyle = '#ddd0a4';
-    g.fillText('ПЛАН КОРПУСА', 36, 32);
+    g.fillText('FLOOR PLAN', 36, 32);
     g.font = '8px ' + UI_FONT;
     g.fillStyle = 'rgba(201,189,146,0.68)';
-    g.fillText('СЕКТОР C · УРОВЕНЬ 3 · М 1:200', 36, 47);
+    g.fillText('SECTOR C · LEVEL 3 · SCALE 1:200', 36, 47);
     g.strokeStyle = 'rgba(201,189,146,0.45)'; g.lineWidth = 1;
     g.beginPath(); g.moveTo(36, 58.5); g.lineTo(476, 58.5); g.stroke();
 
@@ -327,7 +327,7 @@
     g.fillStyle = 'rgba(201,189,146,0.75)';
     g.fillText('0', sx - 1, sy - 10);
     g.fillText('5', sx + 26, sy - 10);
-    g.fillText('10 м', sx + 50, sy - 10);
+    g.fillText('10 m', sx + 50, sy - 10);
 
     // штамп чертежа
     g.strokeStyle = 'rgba(201,189,146,0.30)'; g.lineWidth = 1;
@@ -335,7 +335,7 @@
     g.font = '7px ' + UI_FONT;
     g.fillStyle = 'rgba(201,189,146,0.55)';
     g.fillText('BLACK MESA RESEARCH', 364, 330);
-    g.fillText('СЕКТОР C · ЛИСТ 3-04', 364, 342);
+    g.fillText('SECTOR C · SHEET 3-04', 364, 342);
 
     // износ: пыль, потёртости, залом
     for (let i = 0; i < 5; i++) blob(g, rr(0, w), rr(0, h), rr(40, 130), '12,13,10', rr(0.04, 0.11));
