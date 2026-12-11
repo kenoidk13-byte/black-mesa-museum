@@ -819,7 +819,7 @@
       zoneEl.innerHTML = zn.tag + '<small>' + zn.sub + '</small>';
       zoneEl.classList.add('show');
       zoneShownAt = elapsed;
-    } else if (elapsed - zoneShownAt > 3.4) {
+    } else if (elapsed - zoneShownAt > 2.5) {
       zoneEl.classList.remove('show');
     }
   }
