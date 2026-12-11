@@ -228,9 +228,7 @@
   let bobDist = 0, lastStepIdx = 0, lastStepAt = 0;
   let elapsed = 0;
   const TURN = 0.18;               // как у кристалла Ксена: полный оборот ≈ 35 с
-  // экран открывается как кинескоп (crtOpen ниже), поэтому сцена под ним
-  // уже почти прогрета: чёрный фейд короче, чтобы не гасить открывшийся кадр
-  let fade = params.get('still') ? 0 : 0.55;
+  let fade = params.get('still') ? 0 : 1;
   let activeEx = null, cardOpen = false;
   let hovered = null;
   let hoverT = 0;
@@ -1314,29 +1312,7 @@
   window.__closeCard = closeCard;
   window.__click = function () { useAtCrosshair(); };
   window.__examine = examine;
-
-  /* Включение экрана: первый настоящий кадр не появляется, а «загорается»
-     как кинескоп — линия по центру, затем кадр расходится вверх и вниз.
-     Разметка и анимация — в index.html (#crt). Запускаем после двух кадров,
-     чтобы под чёрным полотном уже лежала готовая сцена. */
-  function crtOpen() {
-    const view = document.getElementById('view');
-    const crt = document.getElementById('crt');
-    if (!view || !crt) return;
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    crt.classList.add('on');
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        view.classList.add('boot');
-        setTimeout(function () {
-          view.classList.remove('boot');
-          crt.classList.remove('on');
-        }, 1050);
-      });
-    });
-  }
-
   window.__ready = true;
-  if (!params.get('still')) crtOpen();
+
   frame();
 })();
