@@ -71,7 +71,7 @@
     .pl-icon img { animation: none; }
   }
   /* окно игры: 16:9, по умолчанию 75% экрана, оверлеи живут внутри него */
-  #view { position: relative; overflow: hidden; background: #000; transform: translateY(-10px); border-radius: 20px; }
+  #view { position: relative; overflow: hidden; background: #000; border-radius: 20px; }
   #gl, #hud {
     position: absolute; left: 0; top: 0;
     width: 100%; height: 100%; display: block;
@@ -255,7 +255,7 @@
 
   /* телефон: кадр во всю ширину, кнопки под большие пальцы */
   body.touch { cursor: default; }
-  body.touch #view { transform: none; border-radius: 0; }
+  body.touch #view { border-radius: 0; }
   body.touch #stage, body.touch #view, body.touch #gl, body.touch #hud { touch-action: none; }
   body.touch #zone { font-size: 15px; letter-spacing: 0.16em; top: calc(6% + 10px); }
   body.touch #zone small { font-size: 7.5px; letter-spacing: 0.24em; }

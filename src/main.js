@@ -1357,18 +1357,16 @@
     view.style.opacity = '';
     view.classList.add('boot');
 
-    // #view в CSS сдвинут на 10 пикселей вверх (кроме телефона)
-    const base = TOUCH ? '' : 'translateY(-10px) ';
     const T = 1700;
 
     // геометрия кинескопа: точка -> линия -> кадр, с прогревом цвета
     const geo = [
-      { transform: base + 'scale(0.003, 0.004)', filter: 'brightness(3) saturate(.3) blur(2px)', opacity: 0, offset: 0 },
-      { transform: base + 'scale(0.003, 0.004)', filter: 'brightness(3) saturate(.35) blur(2px)', opacity: 1, offset: 0.10, easing: 'cubic-bezier(.55,0,.25,1)' },
-      { transform: base + 'scale(1, 0.004)', filter: 'brightness(3) saturate(.4) blur(1.6px)', opacity: 1, offset: 0.42 },
-      { transform: base + 'scale(1, 0.004)', filter: 'brightness(3) saturate(.5) blur(1.4px)', opacity: 1, offset: 0.50, easing: 'cubic-bezier(.25,.8,.3,1)' },
-      { transform: base + 'scale(1, 1)', filter: 'brightness(1.6) saturate(.85) blur(.5px)', opacity: 1, offset: 0.86 },
-      { transform: base + 'scale(1, 1)', filter: 'brightness(1) saturate(1) blur(0px)', opacity: 1, offset: 1 }
+      { transform: 'scale(0.003, 0.004)', filter: 'brightness(3) saturate(.3) blur(2px)', opacity: 0, offset: 0 },
+      { transform: 'scale(0.003, 0.004)', filter: 'brightness(3) saturate(.35) blur(2px)', opacity: 1, offset: 0.10, easing: 'cubic-bezier(.55,0,.25,1)' },
+      { transform: 'scale(1, 0.004)', filter: 'brightness(3) saturate(.4) blur(1.6px)', opacity: 1, offset: 0.42 },
+      { transform: 'scale(1, 0.004)', filter: 'brightness(3) saturate(.5) blur(1.4px)', opacity: 1, offset: 0.50, easing: 'cubic-bezier(.25,.8,.3,1)' },
+      { transform: 'scale(1, 1)', filter: 'brightness(1.6) saturate(.85) blur(.5px)', opacity: 1, offset: 0.86 },
+      { transform: 'scale(1, 1)', filter: 'brightness(1) saturate(1) blur(0px)', opacity: 1, offset: 1 }
     ];
     const anim = view.animate(geo, { duration: T, fill: 'none' });
 
