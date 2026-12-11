@@ -225,11 +225,11 @@ python3 tools/serve.py 8123
   освещён тремя локальными точечными лампами — тёплой ключевой, зеленоватой
   «ксеновской» контровой и нижней фиолетовой подсветкой;
 - **прелоадер** — до включения кинескопа на чёрном экране по центру стоит
-  значок 30×30 (та же ламбда-эмблема, что на favicon): он непрерывно
+  значок 36×36 (та же ламбда-эмблема, что на favicon): он непрерывно
   вращается вокруг оси Y, а вокруг него заполняется латунное кольцо;
   к 100 % дуга замыкается в полное кольцо и растворяется — в этот момент
   в той же точке вспыхивает точка кинескопа. Вращение — готовый спрайт-лист
-  `assets/preloader/icon-sheet.png` (120 кадров, пиксельная сетка 15×15,
+  `assets/preloader/icon-sheet.png` (120 кадров, пиксельная сетка 18×18,
   собрана из `assets/models/preloader.glb` скриптом
   `tools/make_preloader_sheet.mjs`), поэтому значок крутится на композиторе
   и не ждёт загрузки three.js. Прогресс кольца считает загрузчик скриптов
@@ -288,7 +288,7 @@ src/textures.js     текстуры окружения (стены, метал�
 src/art.js          «картины», баннер, таблички, лямбда, стекло, дерево, латунь
 assets/models/      headcrab.glb, crowbar.glb, barnacle.glb, freeman.glb, zombie.glb, nihilanth.glb, vortigaunt.glb, tentacle.glb, xen-crystal.glb — модели экспонатов (сжаты gltf-transform)
                     preloader.glb — ламбда-эмблема для спрайт-листа прелоадера (сжата из исходного GLB)
-assets/preloader/icon-sheet.png  120 кадров вращения значка, кадр 30×30 (собран tools/make_preloader_sheet.mjs)
+assets/preloader/icon-sheet.png  120 кадров вращения значка, кадр 36×36 (собран tools/make_preloader_sheet.mjs)
 src/headcrab_data.js  тот же GLB в data-URL для открытия по file:// (генерируется)
 src/crowbar_data.js   лом в data-URL для открытия по file:// (генерируется)
 src/barnacle_data.js  барнакл в data-URL для открытия по file:// (генерируется)

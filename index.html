@@ -33,7 +33,7 @@
   }
   body.locked, body.locked #stage, body.locked canvas { cursor: none; }
 
-  /* Прелоадер: чёрный экран, значок 30×30 вращается вокруг оси Y, вокруг него
+  /* Прелоадер: чёрный экран, значок 36×36 вращается вокруг оси Y, вокруг него
      заполняется латунное кольцо 3 px и замыкается на 100 %. Кадры вращения —
      готовый спрайт-лист assets/preloader/icon-sheet.png (собирается
      tools/make_preloader_sheet.mjs). Поэтому значок крутится на композиторе
@@ -47,23 +47,23 @@
   }
   #preloader.pl-done { opacity: 0; }
   #preloader.pl-gone { display: none; }
-  .pl-spinner { position: relative; width: 66px; height: 66px; }
+  .pl-spinner { position: relative; width: 80px; height: 80px; }
   .pl-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
   .pl-ring circle { fill: none; stroke-width: 3; }
   .pl-track { stroke: rgba(238, 192, 96, .12); }
   .pl-arc { stroke: #eec060; stroke-linecap: round; }
   .pl-icon {
     position: absolute; left: 50%; top: 50%;
-    width: 30px; height: 30px; margin: -15px 0 0 -15px;
+    width: 36px; height: 36px; margin: -18px 0 0 -18px;
     overflow: hidden;
   }
   .pl-icon img {
-    display: block; width: auto; height: 30px; max-width: none;
+    display: block; width: auto; height: 36px; max-width: none;
     image-rendering: pixelated;
     animation: pl-spin 2.4s steps(120) infinite;
     will-change: transform;
   }
-  @keyframes pl-spin { to { transform: translateX(-3600px); } }
+  @keyframes pl-spin { to { transform: translateX(-4320px); } }
   @media (prefers-reduced-motion: reduce) {
     .pl-icon img { animation: none; }
   }
@@ -363,9 +363,9 @@
 <body class="crt-wait">
 <div id="preloader" role="status" aria-label="Loading the museum">
   <div class="pl-spinner">
-    <svg class="pl-ring" viewBox="0 0 66 66" aria-hidden="true">
-      <circle class="pl-track" cx="33" cy="33" r="29"/>
-      <circle class="pl-arc" id="plArc" cx="33" cy="33" r="29"/>
+    <svg class="pl-ring" viewBox="0 0 80 80" aria-hidden="true">
+      <circle class="pl-track" cx="40" cy="40" r="35"/>
+      <circle class="pl-arc" id="plArc" cx="40" cy="40" r="35"/>
     </svg>
     <div class="pl-icon"><img src="assets/preloader/icon-sheet.png?v=20261212i" alt="" draggable="false"></div>
   </div>
@@ -376,7 +376,7 @@
   window.__pre = (function () {
     var el = document.getElementById('preloader');
     var arc = document.getElementById('plArc');
-    var R = 29;
+    var R = 35;
     var C = 2 * Math.PI * R;
     var shown = 0, target = 0, raf = 0;
     var released = false, finished = false, waiters = [];
