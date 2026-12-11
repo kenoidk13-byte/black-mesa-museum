@@ -462,12 +462,12 @@
     { tex: 'paintPortrait', title: 'Isaac Newton',              tag: 'G. KNELLER · 1689' }
   ];
   const ART_TEXT = [
-    'Никола Тесла, студийный портрет работы Сарони, около 1890 года. Ему приписывают ключевые идеи переменного тока и вращающегося магнитного поля, а имя Тесла теперь носит и единица индукции. Работал так увлечённо, что сон считал необязательной роскошью, а конкуренция с Эдисоном превратилась в целую «войну токов». Голуби были его слабостью: одной особенной птице он приписывал едва ли не больше, чем иным людям. В лабораториях искры летели часто — иногда это был эксперимент, иногда просто настроение катушки.',
-    'Макс Планк, портрет начала XX века. В 1900 году он предложил, что энергия излучается квантами, и сам назвал это решение «актом отчаяния» — зато так родилась квантовая физика. Долго не считал свою идею революцией, но реальность решила иначе. Пережил личные трагедии и тяжёлое время в Германии, продолжая науку. Он до конца сомневался в собственной теории — а именно она открыла дверь в мир, где привычная физика перестала работать.',
-    'Джеймс Клерк Максвелл, портрет работы Лоуза Кейто Дикинсона. Он свёл электричество, магнетизм и свет в единую систему уравнений — четыре строчки, которые перевернули физику. Был блестящим математиком и при этом человеком с острым юмором, что в науке встречается реже, чем хотелось бы. Показал, что свет — это электромагнитная волна, и тем самым задал рамку для всей современной связи. Некоторые его идеи опережали время настолько, что их по-настоящему оценили уже после смерти.',
-    'Мария Склодовская-Кюри — единственная женщина с двумя Нобелевскими премиями в разных науках: по физике и по химии. Открыла радий и полоний, работала в условиях, где о нормальной безопасности мечтали разве что в будущем. Во время Первой мировой помогала создавать передвижные рентгеновские установки и ездила к фронту, чтобы раненым помогали быстрее. Её тетради до сих пор хранят с осторожностью: радиоактивность осталась в бумаге — наука буквально оставила след.',
-    'Альберт Эйнштейн, офорт Фердинанда Шмуцера 1921 года. Нобелевскую премию получил не за теорию относительности, а за объяснение фотоэффекта — работу, которую сам он считал важной, хотя и не самой громкой. Стал символом гения с растрёпанными волосами, хотя на деле был очень дисциплинирован в мыслях и привык задавать простые вопросы с неудобными последствиями. Забавно, что в популярной культуре его имя означает «умный», а сам он шутил, что не понимает, почему люди так удивляются хорошим вопросам.',
-    'Сэр Исаак Ньютон, 1689 год, кисть Годфри Кнеллера. Автор «Математических начал натуральной философии» и трёх законов движения, которые долго были языком, на котором физика говорила о мире. Был гением, но характером — не подарок: спорил яростно, работал одержимо и доверял немногим. Легенда про яблоко красивая, но настоящая его «сила тяжести» — это годы упрямой работы и переворот, после которого старые представления не устояли.'
+    'Nikola Tesla, studio portrait by Sarony, circa 1890. He is credited with the key ideas of alternating current and the rotating magnetic field, and the unit of magnetic induction now bears his name. He worked with such intensity that he treated sleep as optional luxury, and his rivalry with Edison turned into a whole war of the currents. Pigeons were his weakness: to one particular bird he gave almost more than to some people. Sparks flew often in his laboratories: sometimes it was an experiment, sometimes just the mood of the coil.',
+    'Max Planck, portrait from the early 20th century. In 1900 he proposed that energy is emitted in quanta, and called the idea an act of desperation — and that is how quantum physics was born. For a long time he refused to treat his own idea as a revolution, but reality decided otherwise. He lived through personal tragedies and hard years in Germany and kept working. He doubted his theory to the very end, and it was that theory which opened the door to a world where familiar physics stopped working.',
+    'James Clerk Maxwell, portrait by Lowes Cato Dickinson. He pulled electricity, magnetism and light into one system of equations: four lines that turned physics around. He was a brilliant mathematician and a man with a sharp sense of humour, which in science is rarer than one would like. He showed that light is an electromagnetic wave, and in doing so set the frame for all modern communications. Some of his ideas ran so far ahead of their time that they were truly appreciated only after his death.',
+    'Marie Sklodowska-Curie, the only woman with two Nobel Prizes in different sciences, physics and chemistry. She discovered radium and polonium and worked in conditions where ordinary safety was a thing of the future. During the First World War she helped build mobile X-ray units and travelled to the front so the wounded could be treated faster. Her notebooks are still handled with care: the radioactivity stayed in the paper, science literally left a trace.',
+    'Albert Einstein, etching by Ferdinand Schmutzer, 1921. He received the Nobel Prize not for relativity but for explaining the photoelectric effect, work he himself considered important though not the loudest. He became the symbol of genius with unkempt hair, while in fact he was highly disciplined in his thinking and simply kept asking plain questions with inconvenient consequences. Amusingly, popular culture uses his name to mean smart, while he joked that he never understood why people were so surprised by good questions.',
+    'Sir Isaac Newton, 1689, brush of Godfrey Kneller. Author of the Principia and of three laws of motion that long served as the language in which physics spoke about the world. He was a genius, and by character no gift: he argued fiercely, worked obsessively and trusted few. The apple story is lovely, but his real gravity was years of stubborn work and a shift after which the old picture could not stand.'
   ];
 
   function hangOnX(x, z, y, w, h, tex, facing, title, tag, body, bright) {
@@ -2375,7 +2375,7 @@
         return p;
       })(), 4.55, 1.10, 8.10,
       'DESK', 'Reception Desk',
-      'Журнал посещений, телефон, лоток с бумагами, звонок и настольная лампа, повёрнутая плафоном на стол. Ключ от служебной двери не выдаётся — по регламенту, «до особого распоряжения».'
+      'Visitor log, telephone, paper tray, bell and a desk lamp turned with its shade towards the desk. The service door key is not issued: by regulation, until further notice.'
     );
     // стенд с планом музея
     addBox(0.09, 1.14, 1.54, -6.72, 1.62, 6.00, M.metal);
@@ -2405,8 +2405,8 @@
         group.add(p);
         return p;
       })(), -6.65, 1.62, 6.00,
-      'MAP', 'План корпуса',
-      'Пять залов по прямой: вестибюль, галерея, ксенобиология, зал резонанса и галерея героев. Выход только через вестибюль. Служебные помещения на плане заштрихованы, вход в них закрыт.'
+      'MAP', 'Facility Map',
+      'Five halls in a straight line: vestibule, gallery, xenobiology, resonance chamber and hall of heroes. The only way out is through the vestibule. Service rooms are hatched on the plan and closed to visitors.'
     );
     // скамья — на той же линии, по центру западной стены
     bench(-4.10, 6.00, 2.2, true, 1);
@@ -2442,8 +2442,8 @@
         group.add(p);
         return p;
       })(), 0, 1.55, -8.0,
-      'EXHIBIT 01', 'Кристалл Ксена',
-      'Кристаллическая структура, извлечённая из породы на Ксене. Медленно вращается без внешнего привода — говорят, «помнит» поле удержания. Трогать нельзя: вибрация совпадает с частотой стабилизатора.'
+      'EXHIBIT 01', 'Xen Crystal',
+      'A crystal structure cut from rock on Xen. It rotates slowly without any external drive; they say it remembers the containment field. Do not touch: its vibration matches the frequency of the stabilizer.'
     );
     ropeRing(0, -8.0, 2.5, 8);
     // в галерее кристалла скамей нет — только картины и кристалл
@@ -2473,7 +2473,7 @@
         return p;
       })(), hcX, 1.5, hcZ,
       'SPECIMEN X-07', 'Headcrab',
-      'Паразит: присасывается к носителю и перехватывает нервную систему. В витрине — чучело: живые особи в экспозицию не допускаются, даже под стеклом. Табличка «не кормить» сохранилась с прошлой выставки. На ночной смене его якобы видели смотрящим в сторону выходной двери, будто ждёт автобус. Охрана списала это на отражения и плохой кофе.'
+      'A parasite: it latches onto a host and takes over the nervous system. The specimen on display is a stuffed one; live individuals are not admitted to the exhibition, not even behind glass. The do not feed sign has survived from the previous show. On the night shift it was allegedly seen looking towards the exit door, as if waiting for a bus. Security put it down to reflections and bad coffee.'
     );
     // Нихилант — слева, ближе ко входу, перед витриной хедкраба. В игре он
     // висит в воздухе, не касаясь пола; здесь он так же просто парит в
@@ -2489,7 +2489,7 @@
         return p;
       })(), nhX, 1.52, nhZ,
       'SPECIMEN X-00', 'Nihilanth',
-      'Владыка Ксена: череп больше тела, третий глаз раскрывается только в присутствии носителя. В витрине — модель в натуральную величину; в оригинале объект не касался пола и говорил чужим голосом. «Последний из своего вида» — так он называл себя сам. По слухам, после увольнения он занялся ASMR на ксеновской волне — но официально это не подтверждено, и наушники выдавать не будут. Иногда кажется, что пластиковая модель всё равно осуждает твой выбор в буфете. Экскурсоводы советуют не смотреть в третий глаз дольше трёх секунд, чтобы не получить внутреннюю критику.'
+      'Lord of Xen: skull larger than body, the third eye opens only in the presence of a host. On display is a full-size model; the original never touched the floor and spoke in someone else’s voice. The last of my kind, that is what he called himself. Rumour has it that after retirement he took up ASMR on a Xen frequency, but this is not officially confirmed and no headsets will be issued. Sometimes the plastic model still seems to disapprove of your choice in the cafeteria. Guides advise not looking into the third eye for more than three seconds, to avoid internal criticism.'
     );
     // биобанк — отдельный стеклянный куб на правой линии, в глубине зала,
     // а не полка на стене: банки стоят в два яруса и видны со всех сторон
@@ -2515,7 +2515,7 @@
         return p;
       })(), bkX, 1.16, bkZ,
       'BIOBANK', 'Biobank · Series C',
-      'Пять ёмкостей с консервированной биомассой с Ксена. Жидкость светится от слабого гамма-фона; дозиметр на тумбе показывает «норму — почти», но стрелка иногда подмигивает. Опечатано лабораторией C-33, печать пытается отклеиться уже третий квартал, и никто не хочет подписывать бумагу «всё под контролем». На банках наклейки написаны почерком, похожим на «срочно, пока не убежало».'
+      'Five vessels of preserved Xen biomass. The fluid glows from a faint gamma background; the dosimeter on the stand reads almost normal, though the needle blinks now and then. Sealed by lab C-33; the seal has been trying to peel off for three quarters, and nobody wants to sign a paper saying everything is under control. The labels on the jars are written in a hand that looks like hurry, before it gets away.'
     );
     // кладка яиц — на правой линии, напротив хедкраба
     const egX = 4.55, egZ = -21.00;
@@ -2562,7 +2562,7 @@
         return p;
       })(), egX, 1.5, egZ,
       'CLUTCH', 'Hatching Chamber',
-      'Яйца извлечены из гнезда на нижнем уровне. Оболочка тёплая на ощупь даже спустя годы; по документам одно яйцо до сих пор числится как «inert». Рядом лежит журнал наблюдений без последних страниц, а на них — каракули в духе «не трогать, даже если пошевелилось». Температурный датчик мигает оранжевым, как будто скучает по инструкциям.'
+      'Eggs taken from a nest on the lower level. The shell is warm to the touch even after all these years; according to the records one egg is still listed as inert. Next to it lies an observation log missing its last pages, and those pages held scribbles in the spirit of do not touch, even if it moves. The temperature sensor blinks orange, as if missing its instructions.'
     );
     // стеклянная камера с настоящим зомби у левой стены
     const zx = -4.55, zz = -24.25;
@@ -2577,8 +2577,8 @@
         group.add(p);
         return p;
       })(), zx, 1.52, zz,
-      'SPECIMEN X-09', 'Зомби',
-      'Носитель, перехваченный хедкрабом: тело живо, но управляется паразитом. В журнале наблюдений объект до сих пор числится «спокойным», хотя в комментарии приписано «(тссс)». Личный совет из архива: не спрашивайте у него дорогу — он всё равно укажет не туда, но с уверенностью. Говорят, на обед предпочитал что-то мягкое и без сюрпризов, но это не подтверждено службой питания. Иногда кажется, что он просто очень устал от всех этих научных экспериментов и мечтает о тихом отпуске.'
+      'SPECIMEN X-09', 'Zombie',
+      'A host taken over by a headcrab: the body is alive but run by the parasite. In the observation log the subject is still listed as calm, although a comment adds (shhh). Personal advice from the archive: do not ask him for directions, he will point the wrong way anyway, and with complete confidence. They say he preferred something soft and unsurprising for lunch, but the catering service has not confirmed it. Sometimes he just looks very tired of all these scientific experiments and dreams of a quiet holiday.'
     );
     // барнакл — справа, ближе ко входу, в высокой стеклянной камере:
     // симметрично Нихиланту. В игре он свешивался с потолка над проходом;
@@ -2616,7 +2616,7 @@
         return p;
       })(), bgX, 1.45, bgZ,
       'SPECIMEN B-1', 'Barnacle',
-      'Хищник-ловушка: в оригинале свешивается с потолка и ждёт, пока под ним пройдут. Он медленно поворачивается, так что видны и присос, и щупальца. Стекло держит не столько его, сколько посетителей: щупальца реагируют на движение. Если шевельнуться слишком резко, охрана за углом делает вид, что ничего не заметила. Его профессиональная цель — проходящие мимо головы, так что шляпу тут лучше не надевать: её примут за приглашение. В свободное от охоты время мечтает устроить лавку по продаже языков-щупалец, но лицензии пока нет.'
+      'A predator trap: in the wild it hangs from the ceiling and waits for someone to pass underneath. It turns slowly, so both the mouth and the tendrils are visible. The glass restrains not so much it as the visitors: the tendrils react to movement. If you move too abruptly, the guard around the corner pretends not to have noticed. Its professional target is passing heads, so this is no place for a hat: it would be taken as an invitation. In its spare time it dreams of opening a shop selling tongue-tendrils, but the licence has not come through.'
     );
     // балка над проходом — осталась как деталь перекрытия
     addBox(9.0, 0.18, 0.22, 0, 4.02, -21.0, M.metalDark);
@@ -2637,7 +2637,7 @@
         return p;
       })(), vtX, 1.52, vtZ,
       'SPECIMEN X-14', 'Vortigaunt',
-      'Разумная раса с Ксена: единственный глаз, третий манипулятор на груди и «вортиэссенция» — общее поле, связывающее сородичей на расстоянии. При Нихиланте вортигонты были рабочей силой и солдатами; после падения Владыки стали союзниками людей. Экземпляр передан лаборатории C-33 добровольно — так, по крайней мере, сказано в сопроводительных бумагах. Персонал шепчется, что он знает, кто украл кружку из кухни, но пока молчит из принципа. Ходят слухи, что он отлично чинит технику, если пообещать ему нормальный чай. В музее ему разрешили хранить молчание, но не запрещали делать философские комментарии взглядом.'
+      'An intelligent species from Xen: a single eye, a third manipulator on the chest and vortessence, a shared field that links kin across distance. Under Nihilanth the vortigaunts were labour and soldiers; after the fall of their master they became allies of humanity. This specimen was handed to lab C-33 voluntarily, so at least the accompanying papers say. Staff whisper that he knows who took the mug from the kitchen, but keeps quiet on principle. There are rumours he fixes equipment beautifully if promised proper tea. In the museum he is allowed to keep silent, but not forbidden from making philosophical comments with a glance.'
     );
 
     // Тентакл — в высокой камере напротив. Он растёт снизу, поэтому стоит
@@ -2655,7 +2655,7 @@
         return p;
       })(), tnX, 1.46, tnZ,
       'SPECIMEN X-16', 'Tentacle',
-      'Слепое щупальце размером с водонапорную башню: глаз нет вовсе, зато есть слух: любой шаг в пределах слышимости для него — приглашение. В Чёрной Мезе тентаклы росли из технологических колодцев и наверх не выбирались. Этот экземпляр выращен в лаборатории и держится на поворотном диске. В журнале наблюдений отмечено: «на свисток реагирует», подпись — неразборчива, рядом приписка «свистеть запрещено». По внутреннему регламенту считает топот «активным участием в экскурсии». На самом деле он просто скучает и надеется, что кто-нибудь принесёт что-то громкое, но съедобное.'
+      'A blind tentacle the size of a water tower: no eyes at all, but excellent hearing; any step within earshot is an invitation. In Black Mesa the tentacles grew out of maintenance shafts and never climbed out. This specimen was grown in the lab and stands on a turntable. The observation log notes responds to whistling, the signature is illegible, and beside it someone wrote whistling prohibited. By internal regulation it treats stomping as active participation in the tour. In truth it is simply bored and hopes somebody brings something loud and edible.'
     );
 
     /* ---------------- зал резонанса ---------------- */
@@ -2922,8 +2922,8 @@
         group.add(p);
         return p;
       })(), 0, 2.0, -36.2,
-      'ANTIMASS SPECTROMETER', 'Стенд',
-      'Полноразмерный макет. Кольца вращаются вхолостую: образца внутри нет, запуск заблокирован. Пульт закрыт, доступ по регламенту.'
+      'ANTIMASS SPECTROMETER', 'Test Stand',
+      'A full-size mock-up. The rings spin idly: there is no sample inside, the launch is locked out. The console is sealed; access by regulation.'
     );
     ropeRing(0, -37.0, 3.8, 10);
 
@@ -2990,36 +2990,36 @@
     // восемь портретов: слева — учёные и охрана, справа — остальные
     const HEROES = [
       {
-        tex: 'portraitGordon', title: 'Гордон Фримен', tag: 'HERO · PHYSICIST',
-        body: 'Физик-теоретик из Black Mesa, выпускник MIT. В комбинезоне HEV Mark IV выглядит спокойнее, чем ситуация вокруг него. В день каскадного резонанса он пришёл на обычную смену и случайно стал главным курьером по межпространственным дверям: лом, ноги и очень точное чувство «тут нельзя медлить». Говорит мало — будто абонентская плата за речь закончилась ещё в первом коридоре. Среди сотрудников ходила шутка, что лом официально входит в комплект выживания; он просто подтвердил это на практике.'
+        tex: 'portraitGordon', title: 'Gordon Freeman', tag: 'HERO · PHYSICIST',
+        body: 'Theoretical physicist at Black Mesa, MIT graduate. In the HEV Mark IV suit he looks calmer than the situation around him. On the day of the resonance cascade he came in for an ordinary shift and accidentally became the chief courier of inter-dimensional doorways: a crowbar, his legs and a very precise sense of no time to dawdle here. He says little, as if the subscription fee for speech ran out back in the first corridor. There was a running joke among the staff that the crowbar came as standard survival equipment; he simply confirmed it in practice.'
       },
       {
-        tex: 'portraitAlyx', title: 'Аликс Вэнс', tag: 'HERO · ENGINEER',
-        body: 'Дочь Илая Вэнса, выросла в оккупированном Сити 17 и научилась собирать решения из того, что другие уже называли мусором. Инженер и боец Сопротивления: в сумке у неё чаще найдётся проводка, чем надежда, но надежда почему-то тоже работает. С Фрименом они как парный режим: он молчит, она действует, и план иногда действительно складывается. Навыки обращения с техникой Альянса стали легендой: патрули уставились в пустоту, когда «сломалось» ровно то, что им мешало.'
+        tex: 'portraitAlyx', title: 'Alyx Vance', tag: 'HERO · ENGINEER',
+        body: 'Daughter of Eli Vance, raised in occupied City 17, where she learned to build solutions out of what others had already called rubbish. An engineer and Resistance fighter: her bag is more likely to hold wiring than hope, yet hope somehow works too. With Freeman they run like a co-op mode: he says nothing, she acts, and the plan sometimes actually comes together. Her skill with Combine technology became a legend: patrols stared into nothing when exactly the thing that bothered them broke down.'
       },
       {
-        tex: 'portraitEli', title: 'Илай Вэнс', tag: 'HERO · XENOBIOLOGIST',
-        body: 'Один из ключевых учёных Black Mesa по ксенобиологии, потерял ногу во время инцидента и после этого говорил о происходящем с редким сочетанием ума и выдержки. Возглавил Сопротивление в Сити 17, когда кто-то должен был взять на себя груз, за который не ждал ни награды, ни благодарности. Терпеливо объяснял сложное простыми словами, пока вокруг снова звучали идеи «а давайте быстро». Коллеги помнят его как человека, который мог остановить панику одним спокойным «давайте разберёмся по шагам».'
+        tex: 'portraitEli', title: 'Eli Vance', tag: 'HERO · XENOBIOLOGIST',
+        body: 'One of the leading xenobiologists at Black Mesa; he lost a leg during the incident and afterwards spoke about what happened with a rare mix of intelligence and restraint. He led the Resistance in City 17 when somebody had to take on a burden that promised neither reward nor thanks. He explained complicated things patiently, in plain words, while ideas like let’s do it fast were voiced around him again. Colleagues remember a man who could stop a panic with one calm let’s take it step by step.'
       },
       {
-        tex: 'portraitKleiner', title: 'Айзек Кляйнер', tag: 'HERO · PHYSICIST',
-        body: 'Профессор телепортации и вечный исследователь с видом человека, который уже почти понял, в каком месте эксперимент взорвётся. В Сити 17 укрывал Сопротивление и чинил то, что ломали обстоятельства. Дома держал хедкраба Ламарр «исключительно в научных целях» — формулировка, которую наука иногда использует очень широко. У него репутация учёного, чьи телепорты либо спасают день, либо создают новый день для спасения. Очки, борода и надежда на стабильный сигнал — его визитная карточка.'
+        tex: 'portraitKleiner', title: 'Isaac Kleiner', tag: 'HERO · PHYSICIST',
+        body: 'Professor of teleportation and an eternal researcher with the look of a man who has nearly worked out where the experiment will blow up. In City 17 he sheltered the Resistance and repaired whatever circumstances had broken. At home he kept the headcrab Lamarr strictly for scientific purposes, a phrase science sometimes uses very broadly. He has a reputation as a scientist whose teleports either save the day or create a new day to be saved. Glasses, beard and hope for a stable signal are his trademark.'
       },
       {
-        tex: 'portraitBarney', title: 'Барни Кэлхун', tag: 'HERO · SECURITY',
-        body: 'Охранник Black Mesa, который в день катастрофы вывел людей наружу, вместо того чтобы тешить себя иллюзией порядка. Позже работал в Сопротивлении под прикрытием в форме Альянса — редкий случай, когда униформа используется для добра, а не для инструктажа. Дружба с Фрименом у него почти конституционного уровня: если тот молчит, Барни всё равно понимает план примерно наполовину. Его фраза «эй, друг, не стреляй» стала народным способом начинать переговоры в самых странных местах.'
+        tex: 'portraitBarney', title: 'Barney Calhoun', tag: 'HERO · SECURITY',
+        body: 'A Black Mesa security guard who, on the day of the catastrophe, led people out instead of comforting himself with the illusion of order. Later he worked undercover in the Resistance in a Combine uniform, a rare case of a uniform used for good rather than for briefings. His friendship with Freeman is almost constitutional: if the other one is silent, Barney still gets about half the plan. His line hey, buddy, don’t shoot became the people’s way of opening negotiations in the strangest places.'
       },
       {
         tex: 'portraitGman', title: 'G-Man', tag: 'HERO · OBSERVER',
-        body: 'Человек в сером костюме, который появляется в нужные моменты с паузами, будто реплики грузятся по модему. Никогда не отвечает прямо, но всегда оставляет впечатление, что всё идёт по его документам. Работает на кого-то очень влиятельного, визиток не раздаёт и не ведёт публичный аккаунт. Поклонники спорят десятилетиями: агент он, менеджер реальности или просто очень уверенный в себе кадровик.'
+        body: 'A man in a grey suit who appears at the right moments with pauses, as if his lines were loading over a modem. He never answers directly, yet always leaves the impression that everything is going according to his paperwork. He works for someone very influential, hands out no business cards and keeps no public account. Fans have argued for decades: is he an agent, a manager of reality, or simply a very self-assured HR person.'
       },
       {
-        tex: 'portraitShephard', title: 'Эдриан Шепард', tag: 'HERO · HECU',
-        body: 'Капрал морпехов HECU, отправленный в Black Mesa «навести порядок», но обнаруживший там порядок другого уровня сложности. Его подразделение не пережило операцию в полном составе, а он остался тем самым выжившим, о котором официальные отчёты предпочли бы помолчать. Прошёл через зоны, где инструкция заканчивалась на слове «эвакуируйтесь». Его история — напоминание, что в чужом кризисе солдат может оказаться пешкой, а выбраться — только за счёт собственной смекалки.'
+        tex: 'portraitShephard', title: 'Adrian Shephard', tag: 'HERO · HECU',
+        body: 'HECU marine corporal, sent into Black Mesa to restore order and finding order there of a different difficulty level. His unit did not survive the operation intact, and he remained that one survivor the official reports would rather keep quiet about. He went through zones where the manual ended at the word evacuate. His story is a reminder that in someone else’s crisis a soldier can be a pawn, and getting out depends only on his own wits.'
       },
       {
-        tex: 'portraitMossman', title: 'Джудит Моссман', tag: 'HERO · SCIENTIST',
-        body: 'Учёная Black Mesa по ксенобиологии, работала рядом с Илаем Вэнсом и знала, как выглядит опасность до того, как она появляется в отчёте. Её поступки не раз вызывали вопросы о выборе стороны: то за Сопротивление, то за личный шанс, то за «правильное» решение в неправильное время. Профи в науке и в рискованных переговорах с реальностью. Именно её сложная мораль сделала её одной из самых обсуждаемых учёных Black Mesa — тут и доверие, и интрига в одном халате.'
+        tex: 'portraitMossman', title: 'Judith Mossman', tag: 'HERO · SCIENTIST',
+        body: 'A Black Mesa xenobiologist who worked alongside Eli Vance and knew what danger looked like before it reached a report. Her choices repeatedly raised questions about which side she was on: now the Resistance, now a personal chance, now the right decision at the wrong time. A professional in science and in risky negotiations with reality. It is precisely her complicated morality that made her one of the most discussed scientists at Black Mesa: trust and intrigue in one lab coat.'
       }
     ];
     const hz = [-46.7, -49.9, -53.1, -56.3];
@@ -3045,7 +3045,7 @@
         return p;
       })(), 0, 1.55, -51.0,
       'EXHIBIT H-02', 'Gordon Freeman Statue',
-      'Выпускник MIT, теоретический физик; в Black Mesa разбирал образцы в лаборатории аномальных материалов. Костюм HEV Mark IV ему выдали за день до испытания — это единственное, что позволило пережить каскадный резонанс. О себе он не рассказывал никогда: почти всё, что известно, записано со слов коллег, и они до сих пор спорят, где правда. Коллеги в один голос говорят, что молчание — единственное, что досталось ему вместе с дипломом, и работает оно до сих пор без единого сбоя. В графе «инструмент» в его личном деле значится лом: из всей техники Black Mesa он один освоил до конца. Интервью он так и не дал — на все вопросы двадцать лет отвечает тем, что молча стоит спиной к камере, ровно как здесь.'
+      'MIT graduate, theoretical physicist; at Black Mesa he worked through samples in the anomalous materials lab. The HEV Mark IV suit was issued to him a day before the test, the only thing that let him survive the resonance cascade. He never talked about himself: almost everything known is recorded from colleagues, and they still argue about where the truth lies. Colleagues say with one voice that silence was the only thing he got with his diploma, and it still works without a single failure. In the tool field of his personnel file it says crowbar: of all Black Mesa equipment, that is the one he mastered completely. He never gave an interview; for twenty years he has answered every question by standing silently with his back to the camera, exactly as here.'
     );
     ropeRing(0, -51.0, 1.55, 8);
 
@@ -3078,7 +3078,7 @@
         return p;
       })(), 0, 1.5, -55.0,
       'EXHIBIT H-01', 'Gordon Freeman’s Crowbar',
-      'Самый узнаваемый инструмент Чёрной Мезы. По легенде, этим ломом Фримен открыл не меньше дверей, чем сломал. Найден в подсобке; происхождение подтвердить не удалось.',
+      'The most recognisable tool in Black Mesa. Legend has it that with this crowbar Freeman opened no fewer doors than he broke. Found in a storage room; provenance could not be confirmed.',
       { valveSound: true }
     );
 

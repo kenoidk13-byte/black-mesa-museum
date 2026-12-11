@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BLACK MESA · MUSEUM</title>
-<meta name="description" content="Интерактивный 3D-музей Black Mesa: вестибюль, галерея кристалла, ксенобиология, зал резонанса и галерея героев. Ходите, смотрите, открывайте архивные карточки экспонатов.">
+<meta name="description" content="An interactive 3D Black Mesa museum: vestibule, crystal gallery, xenobiology, resonance chamber and hall of heroes. Walk, look around and open the archive cards of the exhibits.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="BLACK MESA · MUSEUM">
 <meta property="og:title" content="BLACK MESA · MUSEUM">
-<meta property="og:description" content="Интерактивный 3D-музей Black Mesa: пять залов, настоящие модели и архивные карточки экспонатов.">
+<meta property="og:description" content="An interactive 3D Black Mesa museum: five halls, real models and an archive card for every exhibit.">
 <meta property="og:url" content="https://kenoidk13-byte.github.io/black-mesa-museum/">
 <meta property="og:image" content="https://kenoidk13-byte.github.io/black-mesa-museum/shots/01_vestibule.png">
 <meta property="og:locale" content="ru_RU">
@@ -19,7 +19,7 @@
 <meta name="theme-color" content="#0b0d0b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Barlow+Condensed:wght@500;600&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   html, body {
     margin: 0; padding: 0; height: 100%; overflow: hidden;
@@ -209,6 +209,43 @@
     color: #8a8065; font-size: 11px; letter-spacing: .04em;
     line-height: 1.7; text-transform: none;
   }
+  /* DESKTOP TYPE: Barlow Condensed (titles) + Barlow (text) + IBM Plex Mono (labels).
+     On touch devices the previous Inter-based set stays untouched. */
+  body:not(.touch) { font-family: "Barlow", "Inter", sans-serif; }
+  body:not(.touch) #zone,
+  body:not(.touch) #cardTitle {
+    font-family: "Barlow Condensed", "Inter", sans-serif; font-weight: 600;
+  }
+  body:not(.touch) #zone { letter-spacing: 0.19em; }
+  body:not(.touch) #cardTitle { font-size: 19px; }
+  body:not(.touch) #zone small,
+  body:not(.touch) #cardFoot,
+  body:not(.touch) #hud-bottom {
+    font-family: "IBM Plex Mono", "Inter", monospace;
+  }
+  body:not(.touch) #cardBody {
+    font-family: "Barlow", "Inter", sans-serif;
+    font-size: 13.5px; line-height: 1.66;
+  }
+  body:not(.touch) #hint {
+    font-family: "Barlow", "Inter", sans-serif; letter-spacing: 0.13em;
+  }
+  /* Зал: название как настенная вывеска — та же гарнитура, что у табличек
+     в сцене (UI_FONT на canvas), тот же латунный акцент и тёмная панель. */
+  body:not(.touch) #zone {
+    display: block; width: max-content; max-width: 84%;
+    padding: 12px 30px 10px;
+    background: rgba(30,33,26,0.90);
+    border: 1px solid rgba(200,162,74,0.55);
+    border-radius: 2px;
+    box-shadow: 0 0 0 4px rgba(42,45,36,0.75), 0 10px 30px rgba(0,0,0,0.55);
+    font-family: "Trebuchet MS", "Segoe UI", Tahoma, Verdana, sans-serif;
+    font-weight: 700; font-size: clamp(16px, 1.75vw, 23px); letter-spacing: 0.11em;
+    color: #c8a24a; text-shadow: none;
+  }
+  body:not(.touch) #zone small {
+    color: rgba(201,189,146,0.78); margin-top: 5px;
+  }
 </style>
 </head>
 <body>
@@ -237,7 +274,7 @@
     </div>
   </div>
 </div>
-<div id="fail"><div>WEBGL REQUIRED</div><small>Нужен WebGL: включите аппаратное ускорение в браузере или откройте сайт в свежем Chrome, Firefox или Safari.</small></div>
+<div id="fail"><div>WEBGL REQUIRED</div><small>WebGL is required: enable hardware acceleration in the browser or open the site in a current Chrome, Firefox or Safari.</small></div>
 <pre id="err" style="display:none"></pre>
 
 <script>
@@ -252,18 +289,18 @@
   console.error = function () { __logErr('CONSOLE ' + Array.prototype.join.call(arguments, ' ')); __ce.apply(console, arguments); };
 </script>
 
-<script src="src/reception_tv_data.js?v=20261211z"></script>
-<script src="src/hologram_data.js?v=20261211z"></script>
-  <script src="vendor/three.min.js?v=20261211z"></script>
-<script src="vendor/meshopt_decoder.js?v=20261211z"></script>
-<script src="vendor/GLTFLoader.js?v=20261211z"></script>
-<script src="src/textures.js?v=20261211z"></script>
-<script src="src/portraits.js?v=20261211z"></script>
-<script src="src/galleryart.js?v=20261211z"></script>
-<script src="src/art.js?v=20261211z"></script>
-<script src="src/hologram.js?v=20261211z"></script>
-<script src="src/museum.js?v=20261211z"></script>
-<script src="src/main.js?v=20261211z"></script>
+<script src="src/reception_tv_data.js?v=20261212a"></script>
+<script src="src/hologram_data.js?v=20261212a"></script>
+  <script src="vendor/three.min.js?v=20261212a"></script>
+<script src="vendor/meshopt_decoder.js?v=20261212a"></script>
+<script src="vendor/GLTFLoader.js?v=20261212a"></script>
+<script src="src/textures.js?v=20261212a"></script>
+<script src="src/portraits.js?v=20261212a"></script>
+<script src="src/galleryart.js?v=20261212a"></script>
+<script src="src/art.js?v=20261212a"></script>
+<script src="src/hologram.js?v=20261212a"></script>
+<script src="src/museum.js?v=20261212a"></script>
+<script src="src/main.js?v=20261212a"></script>
 <script>
   if (!window.THREE) {
     document.getElementById('stage').style.display = 'none';
