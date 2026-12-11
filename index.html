@@ -156,17 +156,17 @@
 
   /* подсказка по управлению: тонкая строка внизу кадра, уходит сама */
   #hint {
-    position: absolute; left: 50%; bottom: 13px;
+    position: absolute; left: 50%; bottom: 33px;
     transform: translate(-50%, 5px);
-    color: rgba(203,183,127,0.6); font-size: 9.5px; letter-spacing: 0.15em;
-    text-transform: uppercase; white-space: nowrap; font-weight: 700;
+    color: rgba(203,183,127,0.62); font-size: 9.5px; letter-spacing: 0.15em;
+    text-transform: uppercase; white-space: nowrap; font-weight: 400;
     text-shadow: 0 0 3px #000, 0 1px 8px rgba(0,0,0,0.9);
     pointer-events: none; opacity: 0;
     transition: opacity 1.0s ease, transform 1.0s ease;
     font-family: "Inter", "Trebuchet MS", "Segoe UI", sans-serif;
   }
   #hint.show { opacity: 1; transform: translate(-50%, 0); }
-  #hint b { color: #d8b25c; font-weight: 700; }
+  #hint b { color: #d8b25c; font-weight: 400; }
 
   /* телефон: кадр во всю ширину, кнопки под большие пальцы */
   body.touch { cursor: default; }
@@ -174,7 +174,7 @@
   body.touch #stage, body.touch #view, body.touch #gl, body.touch #hud { touch-action: none; }
   body.touch #zone { font-size: 15px; letter-spacing: 0.16em; top: calc(6% + 10px); }
   body.touch #zone small { font-size: 7.5px; letter-spacing: 0.24em; }
-  body.touch #hint { font-size: 8.5px; letter-spacing: 0.1em; bottom: 9px; }
+  body.touch #hint { font-size: 8.5px; letter-spacing: 0.1em; bottom: 29px; }
   body.touch #card { width: min(560px, 91%); padding: 13px 16px 12px; }
   body.touch #cardBody { font-size: 12px; line-height: 1.6; }
 
