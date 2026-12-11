@@ -804,8 +804,16 @@
     return ZONES[ZONES.length - 1];
   }
   let zoneShownAt = -99;
+  let zonePrimed = false;        // первый кадр: на старте надпись не всплывает
   function updateZone() {
     const zn = zoneFor(pz);
+    // при загрузке страницы название зала не показываем — оно нужно только
+    // при переходе из зала в зал
+    if (!zonePrimed) {
+      zonePrimed = true;
+      zoneTag = zn.tag;
+      return;
+    }
     if (zn.tag !== zoneTag) {
       zoneTag = zn.tag;
       zoneEl.innerHTML = zn.tag + '<small>' + zn.sub + '</small>';
