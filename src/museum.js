@@ -146,7 +146,6 @@
       zoneBio: matLit(TEX.zoneBio),
       zoneRes: matLit(TEX.zoneRes),
       zoneHeroes: matLit(TEX.zoneHeroes),
-      addressPlate: matLit(TEX.addressPlate),
       notice: matLit(TEX.notice),
       glass: new THREE.MeshBasicMaterial({
         map: TEX.glass, transparent: true, opacity: 1, side: THREE.DoubleSide,
@@ -165,12 +164,40 @@
         color: 0x868b86
       }),
       // матовые внутренние двери: того же холодного стеклянного оттенка,
-      // что и обычные стеклянные створки, но приглушённого и полупрозрачного —
-      // очертания следующего зала читаются, детали уже нет
-      frosted: new THREE.MeshBasicMaterial({
-        map: TEX.frost, color: 0xc2d6d1, side: THREE.DoubleSide, fog: true,
-        transparent: true, opacity: 0.56, depthWrite: false
-      }),
+      // что и обычные стеклянные створки, но приглушённого и полупрозрачного.
+      // Настоящее размытие берётся из отдельного прохода сцены без стёкол
+      // (main.js): сквозь полотно видно то, что за дверью, но без деталей.
+      frosted: (function () {
+        const m = new THREE.MeshBasicMaterial({
+          map: TEX.frost, color: 0xc2d6d1, side: THREE.DoubleSide, fog: true,
+          transparent: true, opacity: 0.88, depthWrite: false,
+          alphaMap: TEX.frostBlur
+        });
+        m.onBeforeCompile = function (sh) {
+          sh.uniforms.uBlurTex = { value: null };
+          sh.uniforms.uRes = { value: new THREE.Vector2(640, 360) };
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>',
+              '#include <common>\nuniform sampler2D uBlurTex;\nuniform vec2 uRes;')
+            .replace('#include <map_fragment>', `#include <map_fragment>
+              vec2 buv = gl_FragCoord.xy / uRes;
+              vec3 bsum = vec3(0.0);
+              float bw = 0.0;
+              for (int by = -2; by <= 2; by++) {
+                for (int bx = -2; bx <= 2; bx++) {
+                  float w = 1.0 - 0.13 * float(abs(bx) + abs(by));
+                  bsum += texture2D(uBlurTex, buv + vec2(float(bx) * 0.014,
+                    float(by) * 0.025)).rgb * w;
+                  bw += w;
+                }
+              }
+              diffuseColor.rgb = mix(diffuseColor.rgb,
+                (bsum / bw) * vec3(0.82, 0.90, 0.88) + vec3(0.045), 0.92);
+            `);
+          m.userData.shader = sh;
+        };
+        return m;
+      })(),
       // витрины с подсветкой изнутри
       caseLight: new THREE.MeshBasicMaterial({ color: 0xbfe8d8, transparent: true, opacity: 0.10, depthWrite: false }),
       proxy: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
@@ -2264,6 +2291,7 @@
         // внутренние двери: однотонное матовое стекло без рисунка —
         // силуэт за ним угадывается, детали не читаются
         pane.material = M.frosted;
+        pane.userData.blurPane = true;   // main.js убирает его из прохода размытия
       }
       leaves.push({ group: g, side: side, travel: travel });
     });
@@ -2582,11 +2610,6 @@
       'DESK', 'Reception Desk',
       'Visitor log, telephone, paper tray, bell and a desk lamp turned with its shade towards the desk. The service door key is not issued: by regulation, until further notice.'
     );
-    // адрес музея — по центру правой стены (z = 6, как у стенда с планом
-    // на левой) и по центру её высоты: длинная шильда в комнатном окладе.
-    // Так стена читается как своя страница зала, а не как табличка,
-    // приткнутая к стойке.
-    decal('x', E.x1, 4.40, 7.60, 1.76, 2.34, -1, M.addressPlate);
     // стенд с планом музея
     addBox(0.09, 1.14, 1.54, -6.72, 1.62, 6.00, M.metal);
     const planPane = new THREE.Mesh(new THREE.PlaneGeometry(1.20, 0.84), matLit(TEX.plan));

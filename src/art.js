@@ -377,6 +377,24 @@
     g.fillStyle = base; g.fillRect(0, 0, w, h);
   }, { post: false, grain: false, linear: true, aniso: 16 });
 
+  /* Маска размытия для внутренних матовых дверей: мягкие крупные пятна
+     разной прозрачности и тонкие горизонтальные размывы. Силуэт за
+     стеклом не пропадает, но перестаёт читаться в деталях — как на
+     старом матовом стекле, поверхность которого уже негладкая. */
+  TEX.frostBlur = mk(128, 128, function (g, w, h) {
+    g.fillStyle = '#a8a8a8'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 44; i++) {
+      const v = Math.floor(rr(85, 240));
+      blob(g, rnd() * w, rnd() * h, rr(w * 0.08, w * 0.26),
+        v + ',' + v + ',' + v, rr(0.22, 0.58));
+    }
+    for (let i = 0; i < 16; i++) {
+      const v = Math.floor(rr(110, 225));
+      g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',' + rr(0.05, 0.16).toFixed(3) + ')';
+      g.fillRect(0, rnd() * h, w, rr(2, 8));
+    }
+  }, { post: false, grain: false, linear: true, aniso: 4 });
+
   /* ================================================================
      БОЛЬШОЙ БАННЕР В ВЕСТИБЮЛЕ
      ================================================================ */
@@ -417,23 +435,6 @@
   TEX.zoneBio = zonePlate('XENOBIOLOGY', ZONE_ACCENT);
   TEX.zoneRes = zonePlate('RESONANCE CHAMBER', ZONE_ACCENT);
   TEX.zoneHeroes = zonePlate('HALL OF HEROES', ZONE_ACCENT);
-
-  /* Шильда с адресом музея — та же плита, что у табличек залов, только
-     длинная: адрес в одну строку капсом с разрядкой, под ним подпись.
-     Капс и разрядка здесь не украшение: строчное «Keno...» в адресе
-     читается как опечатка, а капсом строка идёт ровным рядом букв. */
-  TEX.addressPlate = mk(1280, 232, function (g, w, h) {
-    g.fillStyle = '#14150f'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#20231c'; g.fillRect(5, 5, w - 10, h - 10);
-    g.strokeStyle = '#6f6236'; g.lineWidth = 2; g.strokeRect(9, 9, w - 18, h - 18);
-    drawText(g, 'KENOIDK13@GMAIL.COM', w / 2, 96, 84, '#d9cf9f', 13);
-    // гравированная линейка между адресом и подписью
-    g.fillStyle = 'rgba(200,162,74,0.34)';
-    g.fillRect(170, 142, w - 340, 1);
-    drawText(g, 'CORRESPONDENCE · BLACK MESA MUSEUM', w / 2, 174, 22, '#9d9270', 8);
-    specks(g, w, h, 900, '10,11,8', 0.22, 2);
-    scuffs(g, w, h, 26, '10,11,8', 0.26);
-  }, { levels: 9, grainAmt: 5, linear: true, aniso: 8 });
 
   /* ================================================================
      КАРТИНЫ

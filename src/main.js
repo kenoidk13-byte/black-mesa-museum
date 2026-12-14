@@ -51,6 +51,12 @@
   const level = MUSEUM.build(scene);
   window.__scene = scene;
   window.__cam = camera;
+  // матовые створки: их убирают из дополнительного прохода, который даёт
+  // размытие за стеклом, иначе текстура была бы самой себя
+  const blurPanes = [];
+  scene.traverse(function (o) {
+    if (o.userData && o.userData.blurPane) blurPanes.push(o);
+  });
   const doors = level.doors;
   const exhibits = level.exhibits;
   const proxies = exhibits.map(function (e) { return e.proxy; });
@@ -103,6 +109,14 @@
     depthBuffer: true,
     stencilBuffer: false,
     samples: renderer.capabilities.isWebGL2 ? 4 : 0   // сглаживание внутри кадра
+  });
+  // тот же кадр, но без матовых стёкол: отсюда берётся размытие за дверью
+  const rtGlass = new THREE.WebGLRenderTarget(W, H, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    depthBuffer: true,
+    stencilBuffer: false,
+    samples: 0
   });
 
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -1207,6 +1221,16 @@
     postMat.uniforms.uFade.value = fade;
 
     drawHud();
+
+    // проход для размытия: те же стены и экспонаты, но без самих стёкол
+    if (blurPanes.length) {
+      for (let i = 0; i < blurPanes.length; i++) blurPanes[i].visible = false;
+      renderer.setRenderTarget(rtGlass);
+      renderer.render(scene, camera);
+      for (let i = 0; i < blurPanes.length; i++) blurPanes[i].visible = true;
+      const bsh = blurPanes[0].material.userData.shader;
+      if (bsh) bsh.uniforms.uBlurTex.value = rtGlass.texture;
+    }
 
     renderer.setRenderTarget(rt);
     renderer.render(scene, camera);
