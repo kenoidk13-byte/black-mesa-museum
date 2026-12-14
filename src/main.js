@@ -567,14 +567,23 @@
       const src = ctx.createBufferSource();
       src.buffer = this.sparkBuf;
       src.playbackRate.value = 0.92 + Math.random() * 0.16;
-      src.connect(this.sparkFilter);
+      // В файле нет затухания на конце — без огибающей разряд слышно как
+      // резкий обрыв. Плавно входим и уходим, поэтому стык не щёлкает.
+      const t = ctx.currentTime;
+      const dur = this.sparkBuf.duration / src.playbackRate.value;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t);
+      env.gain.linearRampToValueAtTime(1, t + 0.05);
+      env.gain.setValueAtTime(1, t + Math.max(0.06, dur - 0.35));
+      env.gain.linearRampToValueAtTime(0.0001, t + dur);
+      src.connect(env).connect(this.sparkFilter);
       src.onended = function () {
         if (!self.sparkGain) return;
         const near = self.sparkNear || 0;
-        const gap = 900 + (1 - near) * 3800 + Math.random() * (1200 + (1 - near) * 1800);
+        const gap = 350 + (1 - near) * 3800 + Math.random() * (650 + (1 - near) * 1800);
         setTimeout(function () { self.sparkPlay(); }, gap);
       };
-      src.start();
+      src.start(t);
     },
     /* Источник — зал резонанса (комната 4, z −49…−30). Внутри звук нарастает
        от двери к центру; в соседних залах его едва слышно только у входа. */
