@@ -131,6 +131,27 @@
   body.touch #hlhud .hl-cross { width: 11px; height: 11px; }
   body.touch #hlhud .hl-num { font-size: 24px; }
 
+  /* справа напротив «100»: посещённые залы и осмотренные экспонаты */
+  #progressHud {
+    position: absolute; right: 4.4%; bottom: calc(6.6% + 8px);
+    display: flex; flex-direction: row; align-items: center; gap: 18px;
+    pointer-events: none; z-index: 2; color: #eec060;
+    font-family: "Barlow Condensed", "Inter", sans-serif;
+    text-shadow: 0 0 12px rgba(0,0,0,0.85), 0 2px 3px rgba(0,0,0,0.9),
+                 0 0 1px #14160f, 1px 0 0 #14160f, -1px 0 0 #14160f;
+  }
+  #progressHud .pr-row { display: flex; align-items: baseline; gap: 10px; }
+  #progressHud .pr-label {
+    font-size: 9px; letter-spacing: 0.2em; font-weight: 700; color: #c8a24a;
+  }
+  #progressHud .pr-num {
+    font-size: 18px; font-weight: 700; line-height: 0.9;
+    font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
+  }
+  body.touch #progressHud { right: 5%; bottom: 53px; gap: 10px; }
+  body.touch #progressHud .pr-num { font-size: 13px; }
+  body.touch #progressHud .pr-label { font-size: 7px; letter-spacing: 0.14em; }
+
   /* название зала при входе */
   #zone {
     position: absolute; left: 50%; top: calc(7% + 20px);
@@ -250,6 +271,23 @@
   #hint.show { opacity: 1; transform: none; }
   #hint b { color: #eec060; font-weight: 700; }
 
+  /* плашка состояния звука: включается/выключается клавишей M */
+  #soundToast {
+    position: absolute; left: 50%; bottom: calc(12% + 8px);
+    transform: translate(-50%, 7px);
+    padding: 10px 24px 9px;
+    background: rgba(30,33,26,0.92);
+    border: 1px solid rgba(200,162,74,0.58);
+    border-radius: 2px;
+    box-shadow: 0 0 0 4px rgba(42,45,36,0.75), 0 10px 30px rgba(0,0,0,0.55);
+    color: #e0c37a; font-size: 12px; letter-spacing: 0.16em;
+    white-space: nowrap; font-weight: 700;
+    text-shadow: none; pointer-events: none; opacity: 0;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    font-family: "Inter", "Trebuchet MS", "Segoe UI", sans-serif;
+  }
+  #soundToast.show { opacity: 1; transform: translate(-50%, 0); }
+
   /* телефон: кадр во всю ширину, кнопки под большие пальцы */
   body.touch { cursor: default; }
   body.touch #view { border-radius: 0; }
@@ -260,6 +298,7 @@
     font-size: 8.5px; letter-spacing: 0.1em;
     padding: 8px 14px 7px; max-width: calc(100vw - 20px); box-sizing: border-box;
   }
+  body.touch #soundToast { bottom: 90px; font-size: 10px; padding: 9px 16px 8px; }
   body.touch #head { top: 39px; gap: 16px; }
   body.touch .st-main {
     font-family: "Inter", "Trebuchet MS", "Segoe UI", sans-serif;
@@ -453,15 +492,20 @@
     <div id="head">
       <div id="siteTitle">
         <div class="st-main">Black Mesa Museum</div>
-        <div class="st-sub">online exhibition · 29 exhibits</div>
+        <div class="st-sub">online exhibition · 30 exhibits</div>
       </div>
       <div id="hint"></div>
     </div>
+    <div id="soundToast">Sound off</div>
     <div id="hlhud" aria-label="Health 100">
       <svg class="hl-cross" viewBox="0 0 20 20" aria-hidden="true">
         <path d="M7 0h6v7h7v6h-7v7H7v-7H0V7h7z" fill="currentColor"/>
       </svg>
       <span class="hl-num">100</span>
+    </div>
+    <div id="progressHud" aria-label="Museum progress">
+      <div class="pr-row"><span class="pr-label">ROOMS</span><span class="pr-num" id="roomsProgress">1/5</span></div>
+      <div class="pr-row"><span class="pr-label">EXHIBITS</span><span class="pr-num" id="exhibitsProgress">0/30</span></div>
     </div>
     <div id="crtfx" aria-hidden="true">
       <div id="crtGlow"></div>
@@ -505,7 +549,7 @@
   // Загрузчик: те же файлы и в том же порядке, что раньше стояли тегами, но
   // по очереди и с прогрессом для прелоадера. Размеры — веса сегментов кольца.
   (function () {
-    var V = '?v=20261214z40';
+    var V = '?v=20261214z57';
     var FILES = [
       ['vendor/three.min.js', 623549],
       ['vendor/meshopt_decoder.js', 29229],
@@ -515,9 +559,9 @@
       ['src/textures.js', 43314],
       ['src/portraits.js', 255067],
       ['src/galleryart.js', 192747],
-      ['src/art.js', 40944],
+      ['src/art.js', 41000],
       ['src/hologram.js', 47912],
-      ['src/museum.js', 198544],
+      ['src/museum.js', 204247],
       ['src/main.js', 68386]
     ];
     var params = new URLSearchParams(location.search);

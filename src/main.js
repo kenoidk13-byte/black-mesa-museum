@@ -524,7 +524,96 @@
               .catch(function () {});
           });
         }
+
+        // Фон зала резонанса: редкие электрические разряды из assets/audio.
+        // По file:// декодировать нельзя — там играет <audio> с плавной
+        // громкостью, по http — WebAudio с фильтром и затуханием по залам.
+        const SPARK_FILE = 'assets/audio/sparks-electric.mp3';
+        if (location.protocol === 'file:') {
+          try {
+            const el = new Audio(SPARK_FILE);
+            el.loop = true;
+            el.preload = 'auto';
+            el.volume = 0;
+            this.sparkEl = el;
+          } catch (e2) {}
+        } else {
+          fetch(SPARK_FILE)
+            .then(function (r) { return r.arrayBuffer(); })
+            .then(function (b) { return ctx.decodeAudioData(b); })
+            .then(function (buf) { self.startSparks(buf); })
+            .catch(function () {});
+        }
       } catch (e) { this.ctx = false; }
+    },
+    /* Разряды идут отдельными вспышками с паузами: короткий файл не должен
+       звучать как зацикленный одиночный щелчок. */
+    startSparks: function (buf) {
+      const ctx = this.ctx;
+      if (!ctx || this.sparkGain) return;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+      const g = ctx.createGain(); g.gain.value = 0;
+      lp.connect(g).connect(this.master);
+      this.sparkFilter = lp;
+      this.sparkGain = g;
+      this.sparkBuf = buf;
+      this.sparkNear = 0;
+      this.sparkPlay();
+    },
+    sparkPlay: function () {
+      const ctx = this.ctx;
+      if (!ctx || !this.sparkBuf || !this.sparkGain) return;
+      const self = this;
+      const src = ctx.createBufferSource();
+      src.buffer = this.sparkBuf;
+      src.playbackRate.value = 0.92 + Math.random() * 0.16;
+      src.connect(this.sparkFilter);
+      src.onended = function () {
+        if (!self.sparkGain) return;
+        const near = self.sparkNear || 0;
+        const gap = 900 + (1 - near) * 3800 + Math.random() * (1200 + (1 - near) * 1800);
+        setTimeout(function () { self.sparkPlay(); }, gap);
+      };
+      src.start();
+    },
+    /* Источник — зал резонанса (комната 4, z −49…−30). Внутри звук нарастает
+       от двери к центру; в соседних залах его едва слышно только у входа. */
+    updateSparks: function (z, dt) {
+      let near;
+      if (z <= -30 && z >= -49) {
+        const edge = Math.min(-30 - z, z + 49);
+        near = 0.30 + 0.70 * Math.min(1, edge / 6);
+      } else {
+        const d = z > -30 ? z + 30 : -49 - z;
+        near = 0.15 * Math.exp(-d / 6);
+      }
+      near = Math.max(0, Math.min(1, near));
+      this.sparkNear = near;
+      const g = this.sparkGain;
+      if (g) {
+        const target = this.muted ? 0 : 0.135 * near;
+        const rate = target > g.gain.value ? 1.8 : 1.0;
+        g.gain.value += (target - g.gain.value) * (1 - Math.exp(-dt * rate));
+        if (this.sparkFilter) this.sparkFilter.frequency.value = 800 + 4200 * near;
+      }
+      const el = this.sparkEl;
+      if (el) {
+        const v = this.muted ? 0 : 0.085 * near;
+        el.volume += (v - el.volume) * (1 - Math.exp(-dt * 1.5));
+      }
+    },
+    /* M: глушим всё, что звучит, — WebAudio, сэмплы через <audio> и разряды.
+       Видео голограммы следит за Snd.muted сам. */
+    setMuted: function (v) {
+      this.muted = !!v;
+      if (this.master) this.master.gain.value = this.muted ? 0 : 0.5;
+      const els = [];
+      if (this.sampleEls) Object.keys(this.sampleEls).forEach(function (k) { els.push(this.sampleEls[k]); }, this);
+      if (this.sparkEl) els.push(this.sparkEl);
+      els.forEach(function (el) {
+        try { el.muted = !!v; } catch (e2) {}
+        if (v) { try { el.pause(); } catch (e2) {} }
+      });
     },
     /* проиграть сэмпл по имени; true — если звук реально пошёл */
     playSample: function (key, vol) {
@@ -622,7 +711,7 @@
         g.gain.setValueAtTime(0.0001, t + k);
         g.gain.linearRampToValueAtTime(0.035, t + k + 0.012);
         g.gain.exponentialRampToValueAtTime(0.0001, t + k + 0.11);
-        o.connect(g).connect(ctx.destination);
+        o.connect(g).connect(this.master);
         o.start(t + k); o.stop(t + k + 0.13);
       });
     },
@@ -682,6 +771,19 @@
     if (params.get('still')) return;
     Snd.init();
     if (Snd.ctx && Snd.ctx.state === 'suspended') Snd.ctx.resume();
+    if (Snd.sparkEl) {
+      try { const r = Snd.sparkEl.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
+    }
+  }
+
+  let soundToastTimer = 0;
+  function showSoundToast(text) {
+    const el = document.getElementById('soundToast');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(soundToastTimer);
+    soundToastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
   }
 
   // Звук поднимаем сразу, ещё до первого нажатия: если браузер доверяет сайту
@@ -730,6 +832,8 @@
   function openCard(ex) {
     activeEx = ex;
     cardOpen = true;
+    const ei = exhibits.indexOf(ex);
+    if (ei >= 0) { seenExhibits.add(ei); updateProgress(); }
     cardTitle.textContent = ex.title;
     cardBody.textContent = ex.body || '';
     if (cardEl) {
@@ -803,6 +907,17 @@
     for (let i = 0; i < ZONES.length; i++) if (z > ZONES[i].min) return ZONES[i];
     return ZONES[ZONES.length - 1];
   }
+
+  // счётчик в правом нижнем углу: залы считаются при входе, экспонаты —
+  // когда зритель реально открыл карточку клавишей E
+  const visitedZones = new Set();
+  const seenExhibits = new Set();
+  const roomsProgressEl = document.getElementById('roomsProgress');
+  const exhibitsProgressEl = document.getElementById('exhibitsProgress');
+  function updateProgress() {
+    if (roomsProgressEl) roomsProgressEl.textContent = visitedZones.size + '/' + ZONES.length;
+    if (exhibitsProgressEl) exhibitsProgressEl.textContent = seenExhibits.size + '/' + exhibits.length;
+  }
   let zoneShownAt = -99;
   let zonePrimed = false;        // первый кадр: на старте надпись не всплывает
   function updateZone() {
@@ -812,10 +927,14 @@
     if (!zonePrimed) {
       zonePrimed = true;
       zoneTag = zn.tag;
+      visitedZones.add(ZONES.indexOf(zn));
+      updateProgress();
       return;
     }
     if (zn.tag !== zoneTag) {
       zoneTag = zn.tag;
+      visitedZones.add(ZONES.indexOf(zn));
+      updateProgress();
       zoneEl.innerHTML = zn.tag + '<small>' + zn.sub + '</small>';
       zoneEl.classList.add('show');
       zoneShownAt = elapsed;
@@ -911,11 +1030,10 @@
     if (e.code === 'KeyE') { if (e.repeat) return; audioOn(); lockMouse(); examine(); return; }
     if (e.code === 'Escape') { closeCard(); return; }
     if (e.code === 'KeyM') {
+      if (e.repeat) return;
       audioOn();
-      if (Snd.master) {
-        Snd.muted = !Snd.muted;
-        Snd.master.gain.value = Snd.muted ? 0 : 0.5;
-      }
+      Snd.setMuted(!Snd.muted);
+      showSoundToast(Snd.muted ? 'Sound off' : 'Sound on');
     }
   });
 
@@ -1055,6 +1173,7 @@
 
     camera.position.set(px + bobX, EYE + bobY, pz);
     camera.rotation.set(pitch, yaw, roll);
+    Snd.updateSparks(pz, dt);
 
     // шаги
     const k = Math.floor(bobDist / STEP + 0.0001);
@@ -1281,6 +1400,10 @@
       card: cardOpen ? (activeEx ? activeEx.title : true) : false,
       doors: doors.map(function (d) { return { z: d.z, open: +d.open.toFixed(2) }; }),
       exhibits: exhibits.length,
+      progress: {
+        rooms: visitedZones.size + '/' + ZONES.length,
+        exhibits: seenExhibits.size + '/' + exhibits.length
+      },
       holo: holo ? holo.debug() : null,
       holoKey: (function () {
         const d = holoUnderKey();

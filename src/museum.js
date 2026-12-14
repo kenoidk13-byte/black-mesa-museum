@@ -147,6 +147,7 @@
       zoneBio: matLit(TEX.zoneBio),
       zoneRes: matLit(TEX.zoneRes),
       zoneHeroes: matLit(TEX.zoneHeroes),
+      zoneSoon: matLit(TEX.zoneSoon),
       addressPlate: matLit(TEX.addressPlate),
       notice: matLit(TEX.notice),
       glass: new THREE.MeshBasicMaterial({
@@ -2312,6 +2313,66 @@
     });
   }
 
+  /* Копия межкомнатной двери, повёрнутая на боковую стену. Всё — от рам
+     и створок до разметки на полу — то же, что в buildDoor; единственное
+     отличие: дверь не попадает в doors, поэтому остаётся наглухо закрытой.
+     inward — внутрь зала (+1 слева, -1 справа). */
+  function buildSideDoor(x, z, w, h, inward) {
+    const frame = M.metalFrame || M.metalDark;
+    addBox(0.34, h + 0.22, 0.18, x, (h + 0.22) / 2, z - w / 2 - 0.09, frame);
+    addBox(0.34, h + 0.22, 0.18, x, (h + 0.22) / 2, z + w / 2 + 0.09, frame);
+    addBox(0.34, 0.18, w + 0.36, x, h + 0.09, z, frame);
+    addBox(0.36, 0.26, w + 0.62, x, h + 0.09, z, frame);
+    addBox(0.40, 0.05, w + 0.46, x, h - 0.05, z, M.metalFrame);
+    const leafW = w / 2 - 0.01;
+    [-1, 1].forEach(function (side) {
+      const cz = z + side * leafW / 2;
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(0.008, h - 0.26, leafW - 0.12), M.frosted);
+      pane.position.set(x, h / 2, cz);
+      pane.userData.blurPane = true;
+      group.add(pane);
+      function bar(bw, bh, bd, bx, by, bz) {
+        const geo = new THREE.BoxGeometry(bw, bh, bd);
+        const mm = new THREE.Mesh(geo, M.metalBar);
+        mm.position.set(bx, by, bz);
+        mm.updateMatrix();
+        bakeGeometry(geo, mm.matrix);
+        group.add(mm);
+      }
+      bar(0.010, h - 0.10, 0.06, x, h / 2, cz + side * 0.02);
+      bar(0.010, h - 0.10, 0.06, x, h / 2, cz - side * (leafW - 0.02));
+      bar(0.010, 0.06, leafW, x, h - 0.05, cz);
+      bar(0.010, 0.06, leafW, x, 0.06, cz);
+      bar(0.014, 0.08, leafW + 0.04, x, h + 0.11, cz);
+    });
+    // аварийная разметка на полу — такая же, как у проходных проёмов
+    const fx0 = Math.min(x, x + inward * 0.34), fx1 = Math.max(x, x + inward * 0.34);
+    floorQ(fx0, fx1, z - w / 2, z + w / 2, 0.008, M.hazardFloor,
+      { su: 1, sv: 5, tileU: 0.68, tileV: w / 8 });
+    colliders.push([x, z, 0.7, w + 0.4]);
+  }
+
+  /* Две перекрещивающиеся полосы опечатывающей ленты поверх створок.
+     Полоса собрана из коротких отрезков: так узор штрихов повторяется
+     по всей длине, а не растягивается на одну картинку. */
+  function sealTape(x, z, inward) {
+    const px = x + inward * 0.035;      // поверх матового полотна
+    const y0 = 0.45, y1 = 2.55, dz = 1.72;   // почти до краёв проёма (±1.7)
+    const dy = y1 - y0;
+    const L = Math.sqrt(dy * dy + 4 * dz * dz);
+    const N = 8, seg = L / N + 0.006;
+    const rx = -Math.atan2(dy, 2 * dz);
+    [-1, 1].forEach(function (dir) {
+      const ang = dir === 1 ? rx : -Math.PI - rx;
+      for (let i = 0; i < N; i++) {
+        const t = (i + 0.5) / N;
+        const yy = y0 + dy * t;
+        const zz = z + dir * (-dz + 2 * dz * t);
+        addBoxRot(0.012, 0.17, seg, px, yy, zz, M.hazard, ang, 0, 0);
+      }
+    });
+  }
+
   /* ================================================================
      СБОРКА
      ================================================================ */
@@ -2375,6 +2436,12 @@
     addLight(-7.0, 5.4, -32.7, 0.72, 0.86, 1.0, 1.00, 7.0, 0.10, 2.4);
     addLight(7.0, 5.4, -32.7, 0.72, 0.86, 1.0, 1.00, 7.0, 0.10, 2.4);
     addLight(0, 5.6, -41.0, 1.0, 0.28, 0.18, 0.85, 6.0, 0, 0);           // аварийная
+    // два коридора-зала за боковыми дверями (по 25 м вглубь): должны
+    // читаться сквозь матовое стекло, но свет почти не выходит в резонанс
+    [-1, 1].forEach(function (sgn) {
+      addLight(sgn * 16, 3.2, -39.5, 0.80, 0.90, 0.96, 1.10, 8.0, 0.20, 2.8);
+      addLight(sgn * 27, 3.2, -39.5, 0.80, 0.90, 0.96, 1.10, 8.0, 0.20, 2.8);
+    });
 
     // галерея героев. Зал сдвинут на 5 м назад (было -58..-44, стало -63..-49):
     // свет тоже сдвинут на -5, иначе лампы светят в резонансе, а портреты
@@ -2453,8 +2520,15 @@
     wallZ(R.z0 + EPS, R.x0, -D3.w / 2, 0, R.h, 1, M.wall, { tile: 2.0 });
     wallZ(R.z0 + EPS, D3.w / 2, R.x1, 0, R.h, 1, M.wall, { tile: 2.0 });
     wallZ(R.z0 + EPS, -D3.w / 2, D3.w / 2, D3.h, R.h, 1, M.wall, { tile: 2.0 });
-    wallX(R.x0, R.z0, R.z1, 0, R.h, 1, M.wall, { tile: 2.2 });
-    wallX(R.x1, R.z0, R.z1, 0, R.h, -1, M.wall, { tile: 2.2 });
+    // боковые стены зала резонанса: проёмы под две закрытые двери в маленькие
+    // залы-заглушки. Стена разбита на два участка и перемычку над проёмом.
+    const SD = { z: -39.5, w: 3.4, h: 3.0 };
+    [R.x0, R.x1].forEach(function (sx) {
+      const facing = sx === R.x0 ? 1 : -1;
+      wallX(sx, R.z0, SD.z - SD.w / 2, 0, R.h, facing, M.wall, { tile: 2.2 });
+      wallX(sx, SD.z + SD.w / 2, R.z1, 0, R.h, facing, M.wall, { tile: 2.2 });
+      wallX(sx, SD.z - SD.w / 2, SD.z + SD.w / 2, SD.h, R.h, facing, M.wall, { tile: 2.2 });
+    });
 
     // галерея героев
     wallWainscotZ(H.z1 - EPS, H.x0, -D3.w / 2, 0, H.h, -1);
@@ -2469,15 +2543,41 @@
     buildDoor(DOORS[1], M.metalDark);
     buildDoor(DOORS[2], M.metalDark);
     buildDoor(DOORS[3], M.metalDark);
-    // Шильда стоит ВНУТРИ своего зала, у двери со стороны этого зала.
-    // При сдвиге зала героев с -44 на -49 старая шильда осталась в резонансе —
-    // теперь она привязана к новой двери H.z1 = -49 и смотрит внутрь зала.
-    // Дверь вестибюля (z = 0) не трогаем — меняем только шильды.
+    // в зале резонанса слева и справа — копии межкомнатных дверей, но наглухо
+    // закрытые, и надпись COMING SOON со стороны зала
+    buildSideDoor(R.x0, SD.z, SD.w, SD.h, 1);
+    buildSideDoor(R.x1, SD.z, SD.w, SD.h, -1);
+    sealTape(R.x0, SD.z, 1);
+    sealTape(R.x1, SD.z, -1);
+    decal('x', R.x0, SD.z - 1.25, SD.z + 1.25, 3.24, 3.61, 1, M.zoneSoon);
+    decal('x', R.x1, SD.z - 1.25, SD.z + 1.25, 3.24, 3.61, -1, M.zoneSoon);
+
+    // Коридоры-залы 25×10 м за боковыми дверями — задел на будущее.
+    // Сквозь матовое стекло видно, что за дверью что-то есть, но пройти
+    // туда нельзя: они не добавлены в halls, а проёмы перекрыты створками.
+    [-1, 1].forEach(function (sgn) {
+      const x0 = sgn < 0 ? -34.0 : 9.0, x1 = sgn < 0 ? -9.0 : 34.0;
+      const z0 = -44.5, z1 = -34.5, rh = 4.5;
+      floorQ(x0, x1, z0, z1, 0, M.floor, { tile: 2.0, uvWorld: true });
+      ceilQ(x0, x1, z0, z1, rh, M.ceil, { tile: 2.0 });
+      wallX(sgn < 0 ? x0 : x1, z0, z1, 0, rh, -sgn, M.wall, { tile: 2.2 });
+      wallZ(z0, x0, x1, 0, rh, 1, M.wall, { tile: 2.2 });
+      wallZ(z1, x0, x1, 0, rh, -1, M.wall, { tile: 2.2 });
+      // простые предметы в глубине: силуэты угадываются сквозь стекло
+      [16, 27].forEach(function (d) {
+        const cx = sgn * d;
+        addCyl(0.80, 0.85, 0.16, 18, cx, 0.08, -39.5, M.metalDark);
+        addBox(0.95, 1.65, 0.95, cx, 0.91, -39.5, M.metal);
+        addBox(1.05, 0.06, 1.05, cx, 1.77, -39.5, M.brass);
+      });
+    });
+    // Шильды стоят у дверей со стороны того зала, из которого в неё входишь.
+    // Дверь вестибюля (z = 0) не трогаем.
     doorPlate(E.z0 + EPS, M.zoneEntry);          // вестибюль: z≈+0.03, изнутри
     doorPlate(A.z0 + EPS, M.zoneGallery);        // галерея: z≈-16, со стороны галереи
     doorPlate(B.z1 - EPS, M.zoneBio, -1);        // ксенобиология: z≈-16, сразу за входом
     doorPlate(R.z1 - EPS, M.zoneRes, -1);        // резонанс: z≈-30, сразу за входом
-    doorPlate(H.z1 - EPS, M.zoneHeroes, -1);     // герои: z≈-49, сразу за входом
+    doorPlate(R.z0 + EPS, M.zoneHeroes);         // как было: над дверью перед залом героев
 
 
 

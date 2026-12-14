@@ -435,6 +435,7 @@
   TEX.zoneBio = zonePlate('XENOBIOLOGY', ZONE_ACCENT);
   TEX.zoneRes = zonePlate('RESONANCE CHAMBER', ZONE_ACCENT);
   TEX.zoneHeroes = zonePlate('HALL OF HEROES', ZONE_ACCENT);
+  TEX.zoneSoon = zonePlate('COMING SOON', ZONE_ACCENT);
 
   /* Шильда с адресом музея — та же плита, что у табличек залов, только
      длинная: адрес в одну строку капсом с разрядкой, под ним подпись. */
