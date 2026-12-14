@@ -2385,10 +2385,10 @@
       addLight(-6.45, 2.75, zz, 1.0, 0.94, 0.82, 1.45, 4.0, 0.09, 1.3);
       addLight(6.45, 2.75, zz, 1.0, 0.94, 0.82, 1.45, 4.0, 0.09, 1.3);
     });
-    // подсветка двух витрин у торцевой стены: по лампе на витрину, из
-    // прохода — светят на стекло и на экспонат, но не на стену
-    addLight(-1.15, 1.70, -60.35, 0.90, 0.95, 1.0, 0.85, 2.6, 0, 0);
-    addLight(1.15, 1.70, -60.35, 0.90, 0.95, 1.0, 0.85, 2.6, 0, 0);
+    // подсветка двух витрин: по лампе на витрину, из прохода — светят
+    // на стекло и экспонат, но не на стену
+    addLight(-1.15, 1.70, -58.35, 0.90, 0.95, 1.0, 0.85, 2.6, 0, 0);
+    addLight(1.15, 1.70, -58.35, 0.90, 0.95, 1.0, 0.85, 2.6, 0, 0);
 
     /* ---------------- полы и потолки ---------------- */
     const E = HALLS.entry, A = HALLS.art, B = HALLS.bio, R = HALLS.res, H = HALLS.heroes;
@@ -3201,7 +3201,7 @@
       'CONTROL CONSOLE', 'Control Console',
       'A sealed readout bank for the anti-mass rig. The three displays still log ring alignment, but the interlock will not release a sample. Visitors are asked not to touch the switches.'
     );
-    floorLabel('Anti-Mass Spectrometer', 'EXHIBIT', 0, -35.20, 0);
+    // напольная табличка у установки удалена по запросу
     // (диорама «Камера C-35 · 1:50» удалена по запросу)
     // решётка/вентиляция и трубы под потолком: пучок идёт за перекрытием
     for (let i = 0; i < 3; i++) {
@@ -3271,35 +3271,35 @@
         HEROES[i + 4].title, HEROES[i + 4].tag, HEROES[i + 4].body);
     }
 
-    // статуя Гордона Фримена — в центре зала, как и было
-    const frY = pedestal(0, -56.0, 0.92, 0.70);
-    addCyl(0.65, 0.68, 0.050, 28, 0, frY + 0.025, -56.0, M.metalDark);
-    addCyl(0.655, 0.655, 0.014, 28, 0, frY + 0.057, -56.0, M.brass);
-    addCyl(0.58, 0.58, 0.012, 24, 0, frY + 0.068, -56.0, M.metal);
-    mountFreeman(0, frY + 0.074, -56.0, 1.7565, { ox: 0, oz: 0 });
-    labelPlane('Gordon Freeman', 'EXHIBIT · H-02', 0, 0.575, -55.518, 0.62, 0.17, 0, 0);
+    // статуя и лавочки вместе сдвинуты на 1,5 м к выходу (было -56.0)
+    const FRZ = -54.5;
+    const frY = pedestal(0, FRZ, 0.92, 0.70);
+    addCyl(0.65, 0.68, 0.050, 28, 0, frY + 0.025, FRZ, M.metalDark);
+    addCyl(0.655, 0.655, 0.014, 28, 0, frY + 0.057, FRZ, M.brass);
+    addCyl(0.58, 0.58, 0.012, 24, 0, frY + 0.068, FRZ, M.metal);
+    mountFreeman(0, frY + 0.074, FRZ, 1.7565, { ox: 0, oz: 0 });
+    labelPlane('Gordon Freeman', 'EXHIBIT · H-02', 0, 0.575, FRZ + 0.482, 0.62, 0.17, 0, 0);
     addExhibit(
       (function () {
         const p = new THREE.Mesh(new THREE.BoxGeometry(1.35, 2.3, 1.35), M.proxy);
-        p.position.set(0, 1.55, -56.0);
+        p.position.set(0, 1.55, FRZ);
         group.add(p);
         return p;
-      })(), 0, 1.55, -56.0,
+      })(), 0, 1.55, FRZ,
       'EXHIBIT H-02', 'Gordon Freeman Statue',
       'MIT graduate, theoretical physicist; at Black Mesa he worked through samples in the anomalous materials lab. The HEV Mark IV suit was issued to him a day before the test, the only thing that let him survive the resonance cascade. He never talked about himself: almost everything known is recorded from colleagues, and they still argue about where the truth lies. Colleagues say with one voice that silence was the only thing he got with his diploma, and it still works without a single failure. In the tool field of his personnel file it says crowbar: of all Black Mesa equipment, that is the one he mastered completely. He never gave an interview; for twenty years he has answered every question by standing silently with his back to the camera, exactly as here.'
     );
-    ropeRing(0, -56.0, 1.55, 8);
+    ropeRing(0, FRZ, 1.55, 8);
 
-    // скамьи лицом к портретам: слева и справа от статуи, между рядами
-    bench(-2.7, -54.2, 2.4, true, -1);
-    bench(2.7, -54.2, 2.4, true, 1);
+    // скамьи отцентрированы по статуи: слева и справа от неё, на её оси z
+    bench(-2.7, FRZ, 2.4, true, -1);
+    bench(2.7, FRZ, 2.4, true, 1);
 
-    // две витрины в глубине зала, ровным рядом и симметрично оси:
-    // слева лом, справа пистолет. Стоят не вплотную к торцевой стене —
-    // отступ в метр, чтобы витрины читались отдельно от стены и к ним
-    // можно было подойти с трёх сторон. Одинаковые тумбы и стекло,
-    // подиумы на одной высоте — пара читается как один комплект.
-    const HZ = -61.5, HX = 1.15;
+    // две витрины, ровным рядом и симметрично оси: слева лом, справа
+    // пистолет. Стоят с отступом от торцевой стены (z = −59.5): не слипаются
+    // со стеной и читаются отдельно от неё. Одинаковые
+    // тумбы и стекло, подиумы на одной высоте — пара как один комплект.
+    const HZ = -59.5, HX = 1.15;
 
     // витрина с ломом (слева)
     const cbTop = glassCase(-HX, HZ, 1.02, 1.02, 0.92, 1.06,
