@@ -543,16 +543,47 @@
   }, { levels: 6 });
 
   /* ---------------- полосы опасности ---------------- */
+  // Разметка на полу у проёмов. Отдельная от TEX.hazard: там штрих шириной
+  // 24 px не делит ширину 64 px, поэтому при повторе штрихи сбивались в пары
+  // (в шаге 8 px вместо 24) и разметка читалась «заломанной»; плюс кляксы
+  // разъедали края. Здесь период 32 px делит текстуру ровно, наклон и ширина
+  // штриха прежние, шума нет.
+  TEX.hazardFloor = mk(64, 32, function (g, w, h) {
+    g.fillStyle = '#b79a34'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#22241e';
+    const P = 32, W = 16, S = 12;          // период, ширина штриха, наклон
+    for (let x = -P; x <= w + P; x += P) {
+      g.beginPath();
+      g.moveTo(x, h); g.lineTo(x + S, 0); g.lineTo(x + S + W, 0); g.lineTo(x + W, h);
+      g.closePath(); g.fill();
+    }
+  }, { post: false });
+  // фильтрация мягкая: на полу полоса лежит под острым углом, nearest давал бы
+  // «лесенку» и дёрганье при ходьбе
+  TEX.hazardFloor.magFilter = THREE.LinearFilter;
+  TEX.hazardFloor.minFilter = THREE.LinearMipmapLinearFilter;
+  TEX.hazardFloor.anisotropy = 16;
+
+  // Штрихи через 24 px не делили ширину 64 px: на стыке повторов два штриха
+  // сходились вплотную (шаг 8 px вместо 24), и разметка читалась заломанной.
+  // Период 32 px делит текстуру ровно. Крупные кляксы убраны — они разъедали
+  // края штрихов; грязь осталась только мелкой.
   TEX.hazard = mk(64, 32, function (g, w, h) {
     g.fillStyle = '#b79a34'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#22241e';
-    for (let x = -32; x < w + 32; x += 24) {
-      g.beginPath(); g.moveTo(x, h); g.lineTo(x + 12, 0); g.lineTo(x + 24, 0); g.lineTo(x + 12, h); g.closePath(); g.fill();
+    const P = 32, W = 16, S = 12;          // период, ширина штриха, наклон
+    for (let x = -P; x <= w + P; x += P) {
+      g.beginPath();
+      g.moveTo(x, h); g.lineTo(x + S, 0); g.lineTo(x + S + W, 0); g.lineTo(x + W, h);
+      g.closePath(); g.fill();
     }
-    for (let i = 0; i < 8; i++) blob(g, rr(0, w), rr(0, h), rr(6, 26), '30,30,24', rr(0.06, 0.22));
-    specks(g, w, h, 300, '24,24,18', 0.3, 2);
-    scuffs(g, w, h, 16, '24,24,18', 0.35);
+    specks(g, w, h, 160, '24,24,18', 0.22, 2);
+    scuffs(g, w, h, 8, '24,24,18', 0.22);
   });
+  // разметка лежит на полу под острым углом: nearest давал бы «лесенку»
+  TEX.hazard.magFilter = THREE.LinearFilter;
+  TEX.hazard.minFilter = THREE.LinearMipmapLinearFilter;
+  TEX.hazard.anisotropy = 16;
 
   /* ---------------- мониторы: живые зелёные терминалы ---------------- */
   // Экран — единственное место, где остаётся моноширинный шрифт: это

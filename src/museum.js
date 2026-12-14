@@ -19,9 +19,11 @@
     res:   { x0: -9.0, x1: 9.0, z0: -44.0, z1: -31.0, h: 6.40 },
     heroes:{ x0: -7.0, x1: 7.0, z0: -58.0, z1: -44.0, h: 4.40 }
   };
-  // все проёмы одного размера и одной конструкции: стеклянные раздвижные створки
+  // все проёмы одного размера и одной конструкции: раздвижные створки.
+  // Первый — матовый: за ним главный экспонат, и он должен открываться,
+  // когда створки разъедутся, а не просвечивать из вестибюля.
   const DOORS = [
-    { z: 0.0,   w: 3.4, h: 3.00, style: 'glass', tag: 'GALLERY I' },
+    { z: 0.0,   w: 3.4, h: 3.00, style: 'frost', tag: 'GALLERY I' },
     { z: -16.0, w: 3.4, h: 3.00, style: 'glass', tag: 'GALLERY II' },
     { z: -31.0, w: 3.4, h: 3.00, style: 'glass', tag: 'RESONANCE CHAMBER' },
     { z: -44.0, w: 3.4, h: 3.00, style: 'glass', tag: 'HEROES OF BLACK MESA' }
@@ -89,11 +91,29 @@
       resCeil: mat(TEX.ceil, { color: 0x6a7070 }),
       metal: mat(TEX.metal),
       metalFlat: new THREE.MeshBasicMaterial({ map: TEX.metal, fog: true }),
+      // обвязка створок двери: 6-сантиметровые планки. Текстуру металла
+      // на них натягивать нельзя — весь рисунок сжимается в полоску в
+      // пару пикселей и начинает «рябить» муаром. Красим светом.
+      metalBar: new THREE.MeshBasicMaterial({
+        color: 0x3d423b, vertexColors: true, fog: true
+      }),
+      // рама проёма: стойки и перекладина 0,18 м. Текстура металла на такой
+      // узкой плоскости сжимается в полоску и рябит — красим светом.
+      metalFrame: new THREE.MeshBasicMaterial({
+        // рама была почти чёрной: держим её заметно темнее стены, иначе
+        // дверной проём теряет контур
+        color: 0x1b1e19, vertexColors: true, fog: true
+      }),
       metalDark: mat(TEX.metalDark),
       heavyFlat: new THREE.MeshBasicMaterial({ map: TEX.heavyDoor, fog: true }),
       pipe: mat(TEX.pipe),
       vent: mat(TEX.vent),
       hazard: mat(TEX.hazard),
+      // разметка на полу у стеклянных проёмов: ровные полосы из плоских
+      // прямоугольников. Текстура hazard на такой полосе шла швом каждые
+      // полметра (период штриха 24 px не делит 64 px), из-за него разметка
+      // читалась кривой, а шум текстуры добавлял рябь.
+      hazardFloor: mat(TEX.hazardFloor),
       door: mat(TEX.door),
       heavy: mat(TEX.heavyDoor),
       wood: mat(TEX.wood),
@@ -119,6 +139,14 @@
       glassTint: new THREE.MeshBasicMaterial({
         color: 0x9fd8cf, transparent: true, opacity: 0.16, side: THREE.DoubleSide,
         depthWrite: false, fog: true
+      }),
+      // матовое стекло двери в галерею кристалла: непрозрачное, поэтому
+      // кристалл из вестибюля не просвечивает и не спойлерится
+      frost: new THREE.MeshBasicMaterial({
+        map: TEX.frost, vertexColors: true, side: THREE.DoubleSide, fog: true,
+        // полотно притемнено: голограмма в вестибюле висит прямо перед ним,
+        // и на светлой матовой плите её картинка терялась
+        color: 0x868b86
       }),
       // витрины с подсветкой изнутри
       caseLight: new THREE.MeshBasicMaterial({ color: 0xbfe8d8, transparent: true, opacity: 0.10, depthWrite: false }),
@@ -906,7 +934,7 @@
         const bin = atob(window.HEADCRAB_GLB);
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+        glbLoader().parse(buf.buffer, '', applyModel, function () {
           fail();
         });
       } catch (e) {
@@ -976,7 +1004,7 @@
         var bin = atob(window.FIRST_AID_KIT_GLB);
         var buf = new Uint8Array(bin.length);
         for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+        glbLoader().parse(buf.buffer, '', applyModel, function () {
           window.__firstAidKit = 'failed';
         });
       } catch (e) {
@@ -1090,7 +1118,7 @@
         const bin = atob(window.CROWBAR_GLB);
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+        glbLoader().parse(buf.buffer, '', applyModel, function () {
           fail();
         });
       } catch (e) {
@@ -1191,7 +1219,7 @@
         const bin = atob(window.FREEMAN_GLB);
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+        glbLoader().parse(buf.buffer, '', applyModel, function () {
           window.__freeman = 'failed';
         });
       } catch (e) {
@@ -1219,6 +1247,116 @@
       if (window.console) console.warn('freeman.glb:', err);
     });
   }
+  /* Настоящий пистолет Гордона Фримена (GLB) в витрине между статуей
+     и ломом. Модель стоит на рукояти, ствол горизонтален: ставим её на
+     поворотный диск внутри витрины и медленно поворачиваем в общем ритме
+     музея — тому же, что у хедкраба и лома. */
+  function mountPistol(x, footY, z, s, placeholder) {
+    // ствол модели лежит вдоль X. Поворот на 90° ставил его стволом на
+    // посетителя — на экране получался тёмный квадрат 40×44 px, и пистолет
+    // не читался. 0.55 рад оставляет ствол поперёк взгляда и разворачивает
+    // модель в три четверти: виден силуэт, рукоять и затвор.
+    const YAW = 0.55;
+    const rig = new THREE.Group();
+    rig.name = 'pistol';
+    rig.position.set(x, footY, z);
+    group.add(rig);
+
+    // Свет только для модели. Радиусы маленькие: витрины статуи и лома
+    // стоят в этом же зале в паре метров.
+    const key = new THREE.PointLight(0xffeedd, 5.20, 1.60, 2);
+    key.name = 'pistol-key';
+    key.position.set(x + 0.34, footY + 0.62, z + 0.36);
+    const rim = new THREE.PointLight(0x9cc3e8, 2.80, 1.50, 2);
+    rim.name = 'pistol-rim';
+    rim.position.set(x - 0.40, footY + 0.44, z - 0.32);
+    const fill = new THREE.PointLight(0xffd9b0, 1.70, 1.20, 2);
+    fill.name = 'pistol-fill';
+    fill.position.set(x + 0.02, footY + 0.12, z + 0.40);
+    [key, rim, fill].forEach(function (o) { group.add(o); });
+
+    // запасной вариант из примитивов виден только при ошибке загрузки:
+    // иначе он на мгновение мелькает и его подменяет настоящая модель
+    if (placeholder) placeholder.forEach(function (m) { if (m) m.visible = false; });
+    function fail() {
+      if (placeholder) placeholder.forEach(function (m) { if (m) m.visible = true; });
+      window.__pistol = 'failed';
+    }
+
+    window.__pistol = 'loading';
+    if (!THREE.GLTFLoader) { window.__pistol = 'no-loader'; fail(); return; }
+
+    function applyModel(gltf) {
+      const root = gltf.scene;
+      root.traverse(function (o) {
+        if (!o.isMesh) return;
+        o.raycast = function () {};        // наведение идёт по прокси витрины
+        o.frustumCulled = false;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach(function (m) {
+          // Гамма-коррекции в музее нет; metallic=1 без окружения
+          // уводит металл в чёрное, поэтому гасим металличность.
+          m.metalness = 0.0;
+          m.roughness = 0.52;
+          if (m.map) { m.map.encoding = THREE.LinearEncoding; m.map.anisotropy = 8; }
+          if (m.normalMap) { m.normalMap.encoding = THREE.LinearEncoding; m.normalMap.anisotropy = 8; }
+          if (m.metalnessMap) m.metalnessMap = null;
+          m.needsUpdate = true;
+        });
+      });
+      // Пистолет в файле уже стоит на рукояти: центрируем по горизонтали
+      // и кладём основание рукояти на диск.
+      const holder = new THREE.Group();
+      holder.add(root);
+      holder.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(holder);
+      const ctr = box.getCenter(new THREE.Vector3());
+      holder.position.set(-ctr.x, -box.min.y, -ctr.z);
+      rig.add(holder);
+      rig.scale.setScalar(s);
+      rig.rotation.y = YAW;
+      window.__pistolBox = [box.min.toArray(), box.max.toArray()];
+      if (placeholder) placeholder.forEach(function (m) { group.remove(m); });
+      animated.crabs.push({ rig: rig, y: footY, yaw: YAW, ph: Math.random() * 6.283 });
+      window.__pistol = 'ok';
+    }
+
+    // По file:// браузер не отдаёт .glb — там модель берётся из data-URL
+    // (src/pistol_data.js, генерируется tools/make_pistol_data.py).
+    function loadInline() {
+      try {
+        const bin = atob(window.PISTOL_GLB);
+        const buf = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+        glbLoader().parse(buf.buffer, '', applyModel, function () {
+          fail();
+        });
+      } catch (e) {
+        fail();
+        if (window.console) console.warn('pistol data:', e);
+      }
+    }
+
+    function loadFile() {
+      if (window.PISTOL_GLB) { loadInline(); return; }
+      const tag = document.createElement('script');
+      tag.src = 'src/pistol_data.js';
+      tag.onload = loadInline;
+      tag.onerror = function () { fail(); };
+      document.head.appendChild(tag);
+    }
+
+    if (location.protocol === 'file:') { loadFile(); return; }
+    gltfLoad(z, 'assets/models/pistol.glb', applyModel, function (err) {
+      if (err && err.target && err.target.status === 404) {
+        fail();
+      } else {
+        loadFile();
+      }
+      if (window.console) console.warn('pistol.glb:', err);
+    });
+  }
+
   /* Настоящий зомби (GLB) в стеклянной камере ксенобиологии. Модель стоит
      на ногах; ставим её на поворотный диск внутри витрины и медленно
      поворачиваем в общем ритме музея, чтобы были видны все детали. */
@@ -1283,7 +1421,7 @@
         const bin = atob(window.ZOMBIE_GLB);
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+        glbLoader().parse(buf.buffer, '', applyModel, function () {
           window.__zombie = 'failed';
         });
       } catch (e) {
@@ -1381,7 +1519,7 @@
         const bin = atob(window.NIHILANTH_GLB);
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+        glbLoader().parse(buf.buffer, '', applyModel, function () {
           window.__nihilanth = 'failed';
         });
       } catch (e) {
@@ -1489,7 +1627,7 @@
         const bin = atob(window.BARNACLE_GLB);
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+        glbLoader().parse(buf.buffer, '', applyModel, function () {
           fail();
         });
       } catch (e) {
@@ -1574,7 +1712,7 @@
         const bin = atob(window.VORTIGAUNT_GLB);
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+        glbLoader().parse(buf.buffer, '', applyModel, function () {
           window.__vortigaunt = 'failed';
         });
       } catch (e) {
@@ -1663,7 +1801,7 @@
         const bin = atob(window.TENTACLE_GLB);
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, function () {
+        glbLoader().parse(buf.buffer, '', applyModel, function () {
           window.__tentacle = 'failed';
         });
       } catch (e) {
@@ -1968,7 +2106,7 @@
         const bin = atob(window.XEN_CRYSTAL_GLB);
         const buf = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-        new THREE.GLTFLoader().parse(buf.buffer, '', applyModel, crystalFailed);
+        glbLoader().parse(buf.buffer, '', applyModel, crystalFailed);
       } catch (e) {
         crystalFailed();
         if (window.console) console.warn('crystal data:', e);
@@ -2035,13 +2173,11 @@
       // утопленная филёнка: дверь читается как стальная, а не как серая заливка
       addBox(leafW - 0.30, h - 0.56, 0.018, cx, h / 2, z - 0.044, M.metalDark);
     });
-    // аварийная полоса на полу
-    floorQ(-w / 2, w / 2, z - 0.34, z + 0.34, 0.008, M.hazard,
-      { su: 5, sv: 1, tileU: 0.5, tileV: 0.68 });
   }
   function buildDoor(door, frameMat) {
     const z = door.z, w = door.w, h = door.h;
-    const frame = frameMat || M.metalDark;
+    // рама: гладкий металл (см. M.metalFrame)
+    const frame = M.metalFrame || frameMat || M.metalDark;
     // стойки и перекладина
     addBox(0.18, h + 0.22, 0.34, -w / 2 - 0.09, (h + 0.22) / 2, z, frame);
     addBox(0.18, h + 0.22, 0.34, w / 2 + 0.09, (h + 0.22) / 2, z, frame);
@@ -2054,22 +2190,31 @@
     const travel = leafW + 0.20;
     // корпус привода: закрывает стык створок с перекладиной и направляющую
     addBox(w + 0.62, 0.26, 0.36, 0, h + 0.09, z, frame);
-    addBox(w + 0.46, 0.05, 0.40, 0, h - 0.05, z, M.metalDark);
+    addBox(w + 0.46, 0.05, 0.40, 0, h - 0.05, z, M.metalFrame);
     const leaves = [];
     [-1, 1].forEach(function (side) {
       const g = new THREE.Group();
       g.position.set(0, 0, z);                  // ровно в зазоре между стенами
       group.add(g);
       const cx = side * leafW / 2;
-      // полотно: 8 мм — тоньше 14-миллиметрового зазора стен
-      const pane = new THREE.Mesh(new THREE.BoxGeometry(leafW - 0.12, h - 0.26, 0.008), M.glass);
+      // полотно: 8 мм — тоньше 14-миллиметрового зазора стен.
+      // Матовое полотно делаем вплотную к обвязке: у стекла щель по краю
+      // не видна, а у непрозрачного полотна через неё светился бы зал.
+      const paneW = door.style === 'frost' ? leafW - 0.02 : leafW - 0.12;
+      const paneH = door.style === 'frost' ? h - 0.10 : h - 0.26;
+      const pane = new THREE.Mesh(new THREE.BoxGeometry(paneW, paneH, 0.008), M.glass);
       pane.position.set(cx, h / 2, 0);
       g.add(pane);
-      const fm = M.metalFlat;
+      const fm = M.metalBar;
       function bar(bw, bh, bd, bx, by, bz) {
-        const mm = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), fm);
+        const geo = new THREE.BoxGeometry(bw, bh, bd);
+        const mm = new THREE.Mesh(geo, fm);
         mm.position.set(bx, by, bz);
         g.add(mm);
+        // свет запекаем в вершины: без текстуры планки иначе «наклейки»
+        mm.updateMatrix();
+        bakeGeometry(geo,
+          new THREE.Matrix4().makeTranslation(0, 0, z).multiply(mm.matrix));
       }
       bar(0.06, h - 0.10, 0.010, side * 0.02, h / 2, 0);
       bar(0.06, h - 0.10, 0.010, side * (leafW - 0.02), h / 2, 0);
@@ -2081,11 +2226,25 @@
         pane.material = M.heavyFlat;
         bar(leafW - 0.18, 0.14, 0.008, cx, h * 0.32, 0);
       }
+      if (door.style === 'frost') {
+        pane.material = M.frost;
+        // запекаем свет в полотно, как у остальной геометрии: без этого
+        // материал с vertexColors отрисовался бы чёрным
+        pane.updateMatrix();
+        bakeGeometry(pane.geometry,
+          new THREE.Matrix4().makeTranslation(0, 0, z).multiply(pane.matrix));
+        // отбойная планка внизу: полотно читается дверью, а не молочной плитой
+        bar(leafW - 0.12, 0.26, 0.009, cx, 0.17, 0.002);
+      }
       leaves.push({ group: g, side: side, travel: travel });
     });
-    // аварийная полоса на полу
-    floorQ(-w / 2, w / 2, z - 0.34, z + 0.34, 0.008, M.hazard,
-      { su: 5, sv: 1, tileU: 0.5, tileV: 0.68 });
+    // аварийная разметка на полу: только у стеклянных проёмов
+    if (door.style !== 'frost') {
+      // ровно 8 повторов текстуры по ширине проёма: разметка симметрична,
+      // а не обрезана на половине штриха у края
+      floorQ(-w / 2, w / 2, z - 0.34, z + 0.34, 0.008, M.hazardFloor,
+        { su: 5, sv: 1, tileU: w / 8, tileV: 0.68 });
+    }
     doors.push({
       z: z, w: w, h: h, leaves: leaves, open: 0, target: 0, hold: 0,
       tag: door.tag
@@ -2163,7 +2322,10 @@
       addLight(-6.45, 2.75, zz, 1.0, 0.94, 0.82, 1.45, 4.0, 0.09, 1.3);
       addLight(6.45, 2.75, zz, 1.0, 0.94, 0.82, 1.45, 4.0, 0.09, 1.3);
     });
-    addLight(0, 1.35, -55.0, 0.90, 0.95, 1.0, 0.90, 2.8, 0, 0);          // витрина с ломом
+    // подсветка двух витрин у торцевой стены: по лампе на витрину, из
+    // прохода — светят на стекло и на экспонат, но не на стену
+    addLight(-1.15, 1.70, -55.35, 0.90, 0.95, 1.0, 0.85, 2.6, 0, 0);
+    addLight(1.15, 1.70, -55.35, 0.90, 0.95, 1.0, 0.85, 2.6, 0, 0);
 
     /* ---------------- полы и потолки ---------------- */
     const E = HALLS.entry, A = HALLS.art, B = HALLS.bio, R = HALLS.res, H = HALLS.heroes;
@@ -2992,10 +3154,16 @@
     colliders.push([7.1, -40.5, 1.1, 1.2]);
 
     // линия опасности у платформы
-    floorQ(-4.6, 4.6, -41.2, -40.9, 0.010, M.hazard, { su: 9, sv: 1, tileU: 0.55, tileV: 0.30 });
-    floorQ(-4.6, 4.6, -33.1, -32.8, 0.010, M.hazard, { su: 9, sv: 1, tileU: 0.55, tileV: 0.30 });
-    floorQ(-4.75, -4.45, -41.2, -32.8, 0.010, M.hazard, { su: 1, sv: 8, tileU: 0.30, tileV: 0.55 });
-    floorQ(4.45, 4.75, -41.2, -32.8, 0.010, M.hazard, { su: 1, sv: 8, tileU: 0.30, tileV: 0.55 });
+    // разметка по полу зала — та же чистая текстура, что и у проёмов
+    floorQ(-4.6, 4.6, -41.2, -40.9, 0.010, M.hazardFloor, { su: 9, sv: 1, tileU: 0.55, tileV: 0.30 });
+    floorQ(-4.6, 4.6, -33.1, -32.8, 0.010, M.hazardFloor, { su: 9, sv: 1, tileU: 0.55, tileV: 0.30 });
+    // боковые линии: U развёрнут вдоль зала, поэтому штрихи идут ПОПЕРЁК
+    // полосы, а не тянутся вдоль неё
+    [-4.6, 4.6].forEach(function (sx) {
+      quad(new V(sx - 0.15, 0.010, -41.2), new V(sx - 0.15, 0.010, -32.8),
+           new V(sx + 0.15, 0.010, -32.8), new V(sx + 0.15, 0.010, -41.2),
+           M.hazardFloor, { su: 9, sv: 1, tileU: 0.55, tileV: 0.60 });
+    });
 
     /* ---------------- галерея героев ---------------- */
     // торцевая стена остаётся чистой: без лямбды и накладок
@@ -3043,7 +3211,7 @@
         HEROES[i + 4].title, HEROES[i + 4].tag, HEROES[i + 4].body);
     }
 
-    // статуя Гордона Фримена в центре зала
+    // статуя Гордона Фримена — в центре зала, как и было
     const frY = pedestal(0, -51.0, 0.92, 0.70);
     addCyl(0.65, 0.68, 0.050, 28, 0, frY + 0.025, -51.0, M.metalDark);
     addCyl(0.655, 0.655, 0.014, 28, 0, frY + 0.057, -51.0, M.brass);
@@ -3062,37 +3230,70 @@
     );
     ropeRing(0, -51.0, 1.55, 8);
 
-    // скамьи лицом к портретам
+    // скамьи лицом к портретам: слева и справа от статуи, между рядами
     bench(-2.7, -49.2, 2.4, true, -1);
     bench(2.7, -49.2, 2.4, true, 1);
 
-    // витрина с ломом
-    const cbTop = glassCase(0, -55.0, 1.05, 1.05, 0.92, 1.06,
+    // две витрины в глубине зала, ровным рядом и симметрично оси:
+    // слева лом, справа пистолет. Стоят не вплотную к торцевой стене —
+    // отступ в метр, чтобы витрины читались отдельно от стены и к ним
+    // можно было подойти с трёх сторон. Одинаковые тумбы и стекло,
+    // подиумы на одной высоте — пара читается как один комплект.
+    const HZ = -56.5, HX = 1.15;
+
+    // витрина с ломом (слева)
+    const cbTop = glassCase(-HX, HZ, 1.02, 1.02, 0.92, 1.06,
       'Gordon Freeman’s Crowbar', 'EXHIBIT · H-01');
     // поворотный подиум: плита, латунный обод и диск вертушки
     const cbY = cbTop + 0.05;                 // верхняя плита витрины
-    addCyl(0.30, 0.32, 0.045, 24, 0, cbY + 0.0225, -55.0, M.metalDark);
-    addCyl(0.305, 0.305, 0.014, 24, 0, cbY + 0.052, -55.0, M.brass);
-    addCyl(0.245, 0.245, 0.012, 20, 0, cbY + 0.062, -55.0, M.metal);
+    addCyl(0.30, 0.32, 0.045, 24, -HX, cbY + 0.0225, HZ, M.metalDark);
+    addCyl(0.305, 0.305, 0.014, 24, -HX, cbY + 0.052, HZ, M.brass);
+    addCyl(0.245, 0.245, 0.012, 20, -HX, cbY + 0.062, HZ, M.metal);
     // настоящий лом на вертушке — вращается вместе с хедкрабом;
     // пока GLB грузится (или если его нет), в витрине стоит примитив
     const cbFallback = [];
-    cbFallback.push(addBox(0.40, 0.03, 0.18, 0, cbY + 0.083, -55.0, M.metalDark));
-    cbFallback.push(addRod(-0.14, cbY + 0.098, -55.0, 0.06, cbY + 0.73, -55.0, 0.024, M.metal, 6));
-    cbFallback.push(addRod(0.06, cbY + 0.73, -55.0, 0.15, cbY + 0.79, -55.0, 0.024, M.metal, 5));
-    cbFallback.push(addRod(0.15, cbY + 0.79, -55.0, 0.10, cbY + 0.80, -55.0, 0.022, M.metal, 5));
-    cbFallback.push(addRod(-0.14, cbY + 0.098, -55.0, -0.22, cbY + 0.048, -55.0, 0.024, M.metal, 5));
-    mountCrowbar(0, cbY + 0.068, -55.0, 0.635, cbFallback);
+    cbFallback.push(addBox(0.40, 0.03, 0.18, -HX, cbY + 0.083, HZ, M.metalDark));
+    cbFallback.push(addRod(-HX - 0.14, cbY + 0.098, HZ, -HX + 0.06, cbY + 0.73, HZ, 0.024, M.metal, 6));
+    cbFallback.push(addRod(-HX + 0.06, cbY + 0.73, HZ, -HX + 0.15, cbY + 0.79, HZ, 0.024, M.metal, 5));
+    cbFallback.push(addRod(-HX + 0.15, cbY + 0.79, HZ, -HX + 0.10, cbY + 0.80, HZ, 0.022, M.metal, 5));
+    cbFallback.push(addRod(-HX - 0.14, cbY + 0.098, HZ, -HX - 0.22, cbY + 0.048, HZ, 0.024, M.metal, 5));
+    mountCrowbar(-HX, cbY + 0.068, HZ, 0.635, cbFallback);
     addExhibit(
       (function () {
-        const p = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.1, 1.25), M.proxy);
-        p.position.set(0, 1.5, -55.0);
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.20, 2.1, 1.20), M.proxy);
+        p.position.set(-HX, 1.5, HZ);
         group.add(p);
         return p;
-      })(), 0, 1.5, -55.0,
+      })(), -HX, 1.5, HZ,
       'EXHIBIT H-01', 'Gordon Freeman’s Crowbar',
       'The most recognisable tool in Black Mesa. Legend has it that with this crowbar Freeman opened no fewer doors than he broke. Found in a storage room; provenance could not be confirmed.',
       { valveSound: true }
+    );
+
+    // витрина с пистолетом (справа): та же тумба и то же стекло, но внутри
+    // колонка-подставка — пистолет поднят на уровень лома
+    const gpTop = glassCase(HX, HZ, 1.02, 1.02, 0.92, 1.06,
+      'Gordon Freeman’s Pistol', 'EXHIBIT · H-03');
+    addCyl(0.15, 0.16, 0.30, 24, HX, gpTop + 0.17, HZ, M.metalDark);
+    addCyl(0.155, 0.155, 0.014, 24, HX, gpTop + 0.327, HZ, M.brass);
+    addCyl(0.235, 0.235, 0.045, 24, HX, gpTop + 0.357, HZ, M.metalDark);
+    addCyl(0.24, 0.24, 0.014, 24, HX, gpTop + 0.387, HZ, M.brass);
+    addCyl(0.19, 0.19, 0.012, 20, HX, gpTop + 0.40, HZ, M.metal);
+    const gpFoot = gpTop + 0.406;
+    // примитив на случай, если GLB не загрузится
+    const gpFallback = [];
+    gpFallback.push(addBox(0.30, 0.05, 0.07, HX, gpFoot + 0.062, HZ, M.metalDark));
+    gpFallback.push(addBox(0.09, 0.14, 0.05, HX + 0.10, gpFoot + 0.022, HZ, M.metalDark));
+    mountPistol(HX, gpFoot, HZ, 0.2835, gpFallback);
+    addExhibit(
+      (function () {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(1.20, 2.1, 1.20), M.proxy);
+        p.position.set(HX, 1.5, HZ);
+        group.add(p);
+        return p;
+      })(), HX, 1.5, HZ,
+      'EXHIBIT H-03', 'Gordon Freeman’s Pistol',
+      'The sidearm from the same locker as the crowbar, and with about the same paperwork: none. By all accounts Freeman reached for it only when the crowbar had already failed as an argument, which in Black Mesa happened more often than the museum would like to admit. It is kept unloaded and generously oiled, so that historical accuracy cannot go off by accident.'
     );
 
     // указатели и подпись зала

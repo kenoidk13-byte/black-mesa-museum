@@ -348,6 +348,7 @@
   let lastTime = 0;             // последнее время сюжета (для события ended)
   let hum = null;               // гул проектора
   let humDown = false;          // гул уже погашен
+  let beamB = -2;               // высота столба в прошлом кадре: был ли проектор на виду
   let turn = 0;                 // поворот кадра вслед за зрителем
 
   const U = {
@@ -364,7 +365,7 @@
 
   // проектор выключается: кадр сжимается в строку и растворяется,
   // столб света оседает, диски и пятно на полу гаснут
-  function beginShutdown() {
+  function beginShutdown(quiet) {
     if (ending || poweredOff) return;
     ending = true;
     endAt = lastTime;
@@ -373,7 +374,10 @@
       video.muted = true;
       try { video.pause(); } catch (e) { /* ignore */ }
     }
-    powerDownSnd();
+    // свип гашения — только при штатном конце ролика и только если проектор
+    // был на виду. Ручное E гасит с обычным щелчком (его даёт main.js), а
+    // E по ещё не поднявшемуся столбу — вообще молча.
+    if (!quiet && beamB >= 0) powerDownSnd();
   }
 
   /* --------------------------- звук проектора --------------------------- */
@@ -779,6 +783,7 @@
     function restart() {
       triggered = true;
       lastInput = 'key';
+      beamB = -2;
       ending = false;
       endAt = 0;
       poweredOff = false;
@@ -806,7 +811,7 @@
     HOLO.toggle = function () {
       if (!built) return null;
       if (ending || poweredOff || !triggered) { restart(); return 'on'; }
-      beginShutdown();
+      beginShutdown(true);
       return 'off';
     };
 
@@ -860,6 +865,7 @@
 
     // до первого действия зрителя проектор выключен
     const b = triggered ? time - delay : -1;
+    beamB = b;                     // для E: гасить со звуком только видимый столб
 
     // прогрев: за секунду до включения линза уже тлеет
     const pre = triggered ? smoothstep(delay - 1.1, delay, time) : 0;
@@ -880,8 +886,10 @@
     // пока зритель ничего не сделал, ролик стоит — что бы его ни запустило
     if (!unlocked && video && !video.paused) video.pause();
 
-    // ролик стартует, когда кадр уже встал на место и столб поднялся
-    if (b >= BOOT_DUR * 0.72 && !videoStarted && video) {
+    // ролик стартует, когда кадр уже встал на место и столб поднялся.
+    // Если проектор к этому моменту уже гасят (или погасили до подъёма),
+    // ролик не запускаем: иначе он шёл бы невидимым под выключенной линзой.
+    if (!ending && !poweredOff && b >= BOOT_DUR * 0.72 && !videoStarted && video) {
       if (HOLO._startVideo) HOLO._startVideo();
     }
     // страховка: если ролик вообще не пошёл, через 12 секунд всё равно гасим

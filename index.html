@@ -239,19 +239,51 @@
   }
   #cardFoot b { color: #b39a5e; font-weight: 700; }
 
-  /* подсказка по управлению: тонкая строка внизу кадра, уходит сама */
+  /* шапка кадра: имя музея латунным письмом, под ним — плашка с управлением */
+  #head {
+    position: absolute; left: 50%; top: calc(7%);
+    transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+    text-align: center; white-space: nowrap; pointer-events: none;
+  }
+  #siteTitle {
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 1.0s ease, transform 1.0s ease;
+  }
+  #siteTitle.show { opacity: 1; transform: none; }
+  body.crt-wait #siteTitle { opacity: 0; }
+  .st-main {
+    font: 700 clamp(16px, 1.75vw, 23px) "Trebuchet MS", "Segoe UI", Tahoma, Verdana, sans-serif;
+    letter-spacing: 0.11em; text-transform: uppercase; color: #c8a24a;
+    text-shadow: 0 0 18px rgba(0,0,0,0.55);
+  }
+  .st-sub {
+    margin-top: 7px;
+    font: 500 10px "IBM Plex Mono", ui-monospace, monospace;
+    letter-spacing: 0.24em; text-transform: uppercase;
+    color: rgba(201,189,146,0.66);
+    text-shadow: 0 0 14px rgba(0,0,0,0.65);
+  }
+
+  /* подсказка по управлению: та же плашка, что всплывает при входе в зал,
+     только мельче; уходит после первого шага зрителя */
   #hint {
-    position: absolute; left: 50%; bottom: 33px;
-    transform: translate(-50%, 5px);
-    color: rgba(203,183,127,0.62); font-size: 9.5px; letter-spacing: 0.15em;
+    padding: 9px 22px 8px;
+    background: rgba(30,33,26,0.90);
+    border: 1px solid rgba(200,162,74,0.55);
+    border-radius: 2px;
+    box-shadow: 0 0 0 4px rgba(42,45,36,0.75), 0 10px 30px rgba(0,0,0,0.55);
+    color: rgba(205,190,140,0.85); font-size: 9.5px; letter-spacing: 0.15em;
     text-transform: uppercase; white-space: nowrap; font-weight: 400;
-    text-shadow: 0 0 3px #000, 0 1px 8px rgba(0,0,0,0.9);
+    text-shadow: none;
     pointer-events: none; opacity: 0;
+    transform: translateY(-6px);
     transition: opacity 1.0s ease, transform 1.0s ease;
     font-family: "Inter", "Trebuchet MS", "Segoe UI", sans-serif;
   }
-  #hint.show { opacity: 1; transform: translate(-50%, 0); }
-  #hint b { color: #d8b25c; font-weight: 400; }
+  #hint.show { opacity: 1; transform: none; }
+  #hint b { color: #eec060; font-weight: 700; }
 
   /* телефон: кадр во всю ширину, кнопки под большие пальцы */
   body.touch { cursor: default; }
@@ -259,7 +291,16 @@
   body.touch #stage, body.touch #view, body.touch #gl, body.touch #hud { touch-action: none; }
   body.touch #zone { font-size: 15px; letter-spacing: 0.16em; top: calc(6% + 10px); }
   body.touch #zone small { font-size: 7.5px; letter-spacing: 0.24em; }
-  body.touch #hint { font-size: 8.5px; letter-spacing: 0.1em; bottom: 29px; }
+  body.touch #hint {
+    font-size: 8.5px; letter-spacing: 0.1em;
+    padding: 8px 14px 7px; max-width: calc(100vw - 20px); box-sizing: border-box;
+  }
+  body.touch #head { top: 39px; gap: 16px; }
+  body.touch .st-main {
+    font-family: "Inter", "Trebuchet MS", "Segoe UI", sans-serif;
+    font-size: 15px; letter-spacing: 0.16em; color: #cbb77f;
+  }
+  body.touch .st-sub { font-size: 8px; letter-spacing: 0.22em; margin-top: 5px; }
   body.touch #card { width: min(560px, 91%); padding: 13px 16px 12px; }
   body.touch #cardBody { font-size: 12px; line-height: 1.6; }
 
@@ -319,7 +360,6 @@
   }
   body:not(.touch) #hint {
     font-family: "Barlow", "Inter", sans-serif; letter-spacing: 0.13em;
-    bottom: 43px;
   }
   /* почта — на той же линии, что подсказка WASD, прижата к правому краю кадра */
   body:not(.touch) #hud-bottom {
@@ -470,7 +510,13 @@
     <canvas id="gl"></canvas>
     <canvas id="hud"></canvas>
     <div id="zone">VESTIBULE<small>BLACK MESA · SECTOR C ARCHIVE</small></div>
-    <div id="hint"></div>
+    <div id="head">
+      <div id="siteTitle">
+        <div class="st-main">Black Mesa Museum</div>
+        <div class="st-sub">online exhibition · 28 exhibits</div>
+      </div>
+      <div id="hint"></div>
+    </div>
     <div id="hlhud" aria-label="Health 100">
       <svg class="hl-cross" viewBox="0 0 20 20" aria-hidden="true">
         <path d="M7 0h6v7h7v6h-7v7H7v-7H0V7h7z" fill="currentColor"/>
@@ -520,7 +566,7 @@
   // Загрузчик: те же файлы и в том же порядке, что раньше стояли тегами, но
   // по очереди и с прогрессом для прелоадера. Размеры — веса сегментов кольца.
   (function () {
-    var V = '?v=20261212k';
+    var V = '?v=20261214e';
     var FILES = [
       ['vendor/three.min.js', 623549],
       ['vendor/meshopt_decoder.js', 29229],

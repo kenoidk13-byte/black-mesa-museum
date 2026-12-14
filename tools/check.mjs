@@ -57,7 +57,7 @@ async function main() {
   // чтобы запустить все загрузки и дождаться их (иначе на снимках
   // дальних залов моделей ещё не будет)
   const FLAGS = ['__headcrab', '__crystal', '__crowbar', '__barnacle', '__freeman',
-                 '__zombie', '__nihilanth', '__vortigaunt', '__tentacle'];
+                 '__zombie', '__nihilanth', '__vortigaunt', '__tentacle', '__pistol'];
   const modelStates = () => evalJs(`[${FLAGS.map((f) => `window.${f}||''`).join(',')}]`);
   for (const z of [10.4, -12, -22, -36, -51]) {
     await evalJs(`__go(0, ${z}, 0)`);
@@ -123,8 +123,9 @@ async function main() {
     { name: '15b2_hero_portrait', go: [-5.0, -49.9, 90] },
     { name: '15c_heroes_right', go: [1.6, -49.9, -90] },
     { name: '15d_heroes_freeman', go: [0, -47.4, 0], pitch: -2 },
-    { name: '15d2_heroes_endwall', go: [0, -53.4, 0] },
-    { name: '15e_heroes_crowbar', go: [0, -52.7, 0] },
+    { name: '15d2_heroes_endwall', go: [0, -53.6, 0] },
+    { name: '15f_heroes_pistol', go: [1.15, -54.35, 0], pitch: -6 },
+    { name: '15e_heroes_crowbar', go: [-1.15, -54.35, 0], pitch: -6 },
     { name: '16_gallery_lamp', go: [-4.6, -3.8, 90] }
   ];
 
@@ -208,6 +209,7 @@ async function main() {
       headcrab: await evalJs('window.__headcrab || "none"'),
       crystal: await evalJs('window.__crystal || "none"'),
       crowbar: await evalJs('window.__crowbar || "none"'),
+      pistol: await evalJs('window.__pistol || "none"'),
       crowbarBox: await evalJs('window.__crowbarBox || null'),
       barnacle: await evalJs('window.__barnacle || "none"'),
       barnacleBox: await evalJs('window.__barnacleBox || null'),

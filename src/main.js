@@ -57,7 +57,6 @@
   const animated = level.animated;
   // голограмма в центре вестибюля: собирается в museum.js, оживает здесь
   const holo = (window.HOLO && window.HOLO.update) ? window.HOLO : null;
-  let holoSnd = false;
 
   /* --------------------- пылинки в воздухе --------------------- */
   const dust = (function () {
@@ -303,24 +302,30 @@
   applyViewScale();
 
   /* ---------------- подсказка по управлению ---------------- */
-  // одна тихая строка внизу кадра; исчезает после первого действия зрителя
+  // плашка с управлением висит до первого шага зрителя: просто осмотреться
+  // мышкой (или потянуть взглядом на телефоне) её не прячет
   const hintEl = document.getElementById('hint');
+  const titleEl = document.getElementById('siteTitle');
+  let hintShown = false;
+  let hintWalked = 0;      // сколько зритель прошёл с момента показа подсказки
+  function hideHint() {
+    if (!hintEl) return;
+    hintShown = false;
+    hintEl.classList.remove('show');
+    if (titleEl) titleEl.classList.remove('show');
+  }
   if (hintEl) {
     hintEl.innerHTML = TOUCH
       ? '<b>drag</b> — look · <b>&uarr; &darr;</b> — walk · <b>E</b> — examine'
       : '<b>WASD</b> — walk · <b>mouse</b> — look · <b>E</b> — examine · <b>shift</b> — run · <b>M</b> — sound';
-    let hintTimer = 0;
-    function hideHint() {
-      hintEl.classList.remove('show');
-      if (hintTimer) { clearTimeout(hintTimer); hintTimer = 0; }
-    }
     // в тестовых снимках (?still=1) подсказка не рисуется
     if (!params.get('still') || params.get('hint')) {
-      requestAnimationFrame(function () { hintEl.classList.add('show'); });
-      hintTimer = setTimeout(hideHint, 12000);
+      requestAnimationFrame(function () {
+        hintShown = true;
+        hintEl.classList.add('show');
+        if (titleEl) titleEl.classList.add('show');
+      });
     }
-    window.addEventListener('keydown', hideHint, { capture: true, once: true });
-    glCanvas.addEventListener('pointerdown', hideHint, { capture: true, once: true });
   }
 
   /* ---------------- экранные кнопки на телефоне ---------------- */
@@ -676,40 +681,6 @@
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
       src.connect(bp).connect(g).connect(this.master);
       src.start(t); src.stop(t + 0.6);
-    },
-    /* включение голограммы: нарастающий шум развёртки, низкий подъём
-       и короткий щелчок, когда кадр «встаёт» на место */
-    holo: function () {
-      const ctx = this.ctx; if (!ctx) return;
-      const t = ctx.currentTime;
-      const src = ctx.createBufferSource(); src.buffer = this.noise; src.loop = true;
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.4;
-      bp.frequency.setValueAtTime(240, t);
-      bp.frequency.exponentialRampToValueAtTime(2500, t + 0.78);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.050, t + 0.42);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
-      src.connect(bp).connect(g).connect(this.master);
-      if (this.verb) g.connect(this.verb);
-      src.start(t); src.stop(t + 1.0);
-      const o = ctx.createOscillator(); o.type = 'triangle';
-      o.frequency.setValueAtTime(50, t);
-      o.frequency.exponentialRampToValueAtTime(138, t + 0.72);
-      const og = ctx.createGain();
-      og.gain.setValueAtTime(0.0001, t);
-      og.gain.linearRampToValueAtTime(0.038, t + 0.55);
-      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
-      o.connect(og).connect(this.master); o.start(t); o.stop(t + 1.0);
-      // кадр встал на место — и сразу начинается запись
-      const b = ctx.createOscillator(); b.type = 'sine';
-      b.frequency.setValueAtTime(1280, t + 0.82);
-      b.frequency.exponentialRampToValueAtTime(960, t + 0.98);
-      const bg = ctx.createGain();
-      bg.gain.setValueAtTime(0.0001, t + 0.82);
-      bg.gain.linearRampToValueAtTime(0.020, t + 0.84);
-      bg.gain.exponentialRampToValueAtTime(0.0001, t + 1.04);
-      b.connect(bg).connect(this.master); b.start(t + 0.82); b.stop(t + 1.06);
     }
   };
 
@@ -792,7 +763,15 @@
   // E: у витрины открывает карточку, у проектора включает голограмму
   // (по той же подписи, что видит зритель), при открытой карточке — закрывает
   function examine() {
-    if (!cardOpen && !pickExhibit() && holoUnderKey()) { HOLO.toggle(); return; }
+    if (!cardOpen && !pickExhibit() && holoUnderKey()) {
+      // включение отзывается тем же щелчком, что и карточки витрин.
+      // Гашение щёлкает только если проектор был на виду: E по ещё не
+      // поднявшемуся столбу не должно звучать в пустоте.
+      const was = (HOLO.debug ? HOLO.debug() : null);
+      const r = HOLO.toggle();
+      if (r === 'on' || (r === 'off' && was && was.b >= 0)) Snd.card();
+      return;
+    }
     useAtCrosshair();
   }
 
@@ -1052,6 +1031,11 @@
     if (walkable(px, pz + vz * dt)) pz += vz * dt; else vz = 0;
     const moved = Math.hypot(px - oldX, pz - oldZ);
     bobDist += moved;
+    // подсказка уходит, как только зритель реально пошёл (не от взгляда мышью)
+    if (hintShown) {
+      hintWalked += moved;
+      if (hintWalked > 0.05) hideHint();
+    }
 
     const spd = moved / Math.max(dt, 1e-4);
     const walkBlend = Math.min(1, spd / 1.6);
@@ -1173,16 +1157,11 @@
     // телевизор на стойке: в кадр перерисовывается текущий кадр ролика
     if (window.TEX && window.TEX.tickTV) window.TEX.tickTV(elapsed);
 
-    // голограмма в центре вестибюля: включается сама через HOLO.delay секунд
-    if (holo) {
-      holo.update(elapsed, dt);
-      if (!holoSnd && holo.enabled !== false && elapsed >= holo.delay) {
-        holoSnd = true;
-        // если браузер ещё не разрешил звук, включение пройдёт молча —
-        // иначе щелчок проектора выстрелит позже, не к месту
-        if (Snd.ctx && Snd.ctx.state === 'running') Snd.holo();
-      }
-    }
+    // голограмма в центре вестибюля: включается сама через HOLO.delay секунд.
+    // Звук включения она запускает сама — в момент, когда кадр реально
+    // поднимается (см. hologram.js), иначе щелчок проектора звучал раньше
+    // картинки и оставался, даже если проектор уже выключили.
+    if (holo) holo.update(elapsed, dt);
 
     // мигающая лампа в галерее
     for (let i = 0; i < level.flickerMats.length; i++) {
@@ -1271,6 +1250,7 @@
     px = x; pz = z; vx = 0; vz = 0;
     if (deg !== undefined) yaw = wrapAngle(deg * Math.PI / 180);
   };
+  window.__pos = function () { return { x: px, z: pz, walked: hintWalked, hint: hintShown }; };
   window.__exhibits = function () {
     return exhibits.map(function (e) {
       return { tag: e.tag, title: e.title, x: e.x, y: e.y, z: e.z };
