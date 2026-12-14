@@ -150,41 +150,6 @@
     font-family: "Inter", "Trebuchet MS", "Segoe UI", sans-serif;
     font-weight: 700;
   }
-  #hud-bottom {
-    position: fixed;
-    left: 0;
-    right: auto;
-    transform: none;
-    width: 100%;
-    bottom: 47px;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    padding: 0 10px;
-    box-sizing: border-box;
-    pointer-events: none;
-    z-index: 5;
-    visibility: hidden;
-    font-family: "Inter", "Trebuchet MS", "Segoe UI", Tahoma, Verdana, sans-serif;
-    font-size: 9.1px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: rgba(206,188,138,0.22);
-    text-shadow: 0 0 2px #000, 0 1px 6px rgba(0,0,0,0.9);
-    /* короткий проявитель: почта входит ровно в тот момент, когда край
-       раскрывающегося кадра проходит её линию, — вместе со строкой WASD */
-    transition: opacity .22s ease;
-  }
-  body.crt-wait #hud-bottom { opacity: 0; }
-  @media (prefers-reduced-motion: reduce) { #hud-bottom { transition: none; } }
-  #hud-bottom-center {
-    flex: 1;
-    text-align: center;
-    letter-spacing: 0.04em;
-  }
-  #hud-bottom span { display: inline-block; }
-
   /* карточка экспоната */
   #card-overlay {
     position: fixed; inset: 0; z-index: 40;
@@ -350,8 +315,7 @@
   body:not(.touch) #zone { letter-spacing: 0.19em; }
   body:not(.touch) #cardTitle { font-size: 19px; }
   body:not(.touch) #zone small,
-  body:not(.touch) #cardFoot,
-  body:not(.touch) #hud-bottom {
+  body:not(.touch) #cardFoot {
     font-family: "IBM Plex Mono", "Inter", monospace;
   }
   body:not(.touch) #cardBody {
@@ -360,30 +324,6 @@
   }
   body:not(.touch) #hint {
     font-family: "Barlow", "Inter", sans-serif; letter-spacing: 0.13em;
-  }
-  /* почта — на той же линии, что подсказка WASD, прижата к правому краю кадра */
-  body:not(.touch) #hud-bottom {
-    justify-content: flex-end;
-    font-family: "Barlow", "Inter", sans-serif;
-    font-size: 8.5px; font-weight: 400;
-    letter-spacing: 0.16em; text-transform: uppercase;
-    color: rgba(203,183,127,0.34);
-    pointer-events: none;
-  }
-  /* адрес можно выделить мышкой и скопировать — без ссылки и подчёркивания */
-  body:not(.touch) #hud-bottom-center {
-    pointer-events: auto;
-    cursor: text;
-    -webkit-user-select: text; user-select: text;
-  }
-  body:not(.touch) #hud-bottom-center { flex: none; text-align: right; }
-  /* на десктопе строка переносится внутрь #view (см. src/main.js), поэтому
-     она живёт в самом «кинескопе»: сжимается в линию и раскрывается вместе
-     с картинкой, как подсказка WASD и HUD здоровья */
-  #view > #hud-bottom {
-    position: absolute; left: 0; right: 0; width: auto;
-    bottom: 43px; padding: 0 4.4% 0 0;
-    z-index: 2;
   }
   /* Зал: название как настенная вывеска — та же гарнитура, что у табличек
      в сцене (UI_FONT на canvas), тот же латунный акцент и тёмная панель. */
@@ -530,12 +470,11 @@
   </div>
   <div id="crtDot" aria-hidden="true"></div>
   <div id="card-overlay"></div>
-  <div id="card">
+  <div id="card" class="in-center">
     <h1 id="cardTitle"></h1>
     <p id="cardBody"></p>
     <div id="cardFoot"><b>E</b> — exit</div>
   </div>
-  <div id="hud-bottom"><span id="hud-bottom-center">Kenoidk13@gmail.com</span></div>
   <div id="rotate">Rotate the phone · wider frame</div>
   <div id="touch">
     <div class="tpad tpad-left">
@@ -566,7 +505,7 @@
   // Загрузчик: те же файлы и в том же порядке, что раньше стояли тегами, но
   // по очереди и с прогрессом для прелоадера. Размеры — веса сегментов кольца.
   (function () {
-    var V = '?v=20261214r';
+    var V = '?v=20261214z34';
     var FILES = [
       ['vendor/three.min.js', 623549],
       ['vendor/meshopt_decoder.js', 29229],
@@ -576,10 +515,10 @@
       ['src/textures.js', 43314],
       ['src/portraits.js', 255067],
       ['src/galleryart.js', 192747],
-      ['src/art.js', 40053],
+      ['src/art.js', 40944],
       ['src/hologram.js', 47912],
-      ['src/museum.js', 188770],
-      ['src/main.js', 66274]
+      ['src/museum.js', 198647],
+      ['src/main.js', 68386]
     ];
     var params = new URLSearchParams(location.search);
     var pre = window.__pre || { set: function () {}, finish: function () {}, skip: function () {} };

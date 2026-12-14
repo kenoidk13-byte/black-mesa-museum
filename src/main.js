@@ -15,10 +15,7 @@
   if (TOUCH) document.body.classList.add('touch');
 
   const viewEl = document.getElementById('view');
-  // почта — часть картинки: на десктопе переносим её внутрь кадра, чтобы она
-  // сжималась в линию и раскрывалась вместе с кинескопом, а не висела поверх
-  const hudBottomEl = document.getElementById('hud-bottom');
-  if (hudBottomEl && !TOUCH) viewEl.appendChild(hudBottomEl);
+  // почта внизу экрана убрана по просьбе пользователя
   const glCanvas = document.getElementById('gl');
   const hudCanvas = document.getElementById('hud');
   const zoneEl = document.getElementById('zone');
@@ -258,6 +255,7 @@
   const bootWaitEl = document.body;
   if ((!CRT_BOOT || !TOUCH) && bootWaitEl) bootWaitEl.classList.remove('crt-wait');
   let activeEx = null, cardOpen = false;
+  let cardShowRAF = 0, cardOverlayRAF = 0;   // отложенный показ: отменяем при быстром закрытии
   let hovered = null;
   let hoverT = 0;
   let nextClank = 14 + Math.random() * 12;
@@ -293,25 +291,7 @@
     if (ch > vh * SCALE) { ch = Math.round(vh * SCALE / 2) * 2; cw = Math.round(ch * W / H / 2) * 2; }
     viewEl.style.width = cw + 'px';
     viewEl.style.height = ch + 'px';
-    const hb = document.getElementById('hud-bottom');
-    if (hb) {
-      // на телефоне строка живёт снаружи кадра и встаёт под ним,
-      // на десктопе она уже внутри #view — положение задаёт CSS
-      if (TOUCH) {
-        hb.style.width = cw + 'px';
-        hb.style.left = Math.round((vw - cw) / 2) + 'px';
-        hb.style.transform = 'none';
-        const below = (vh + ch) / 2 + 12;
-        if (below < vh - 30) {
-          hb.style.top = Math.round(below) + 'px';
-          hb.style.bottom = 'auto';
-        } else {
-          hb.style.top = 'auto';
-          hb.style.bottom = '6px';
-        }
-      }
-      hb.style.visibility = 'visible';
-    }
+
   }
   applyViewScale();
 
@@ -753,21 +733,28 @@
     cardTitle.textContent = ex.title;
     cardBody.textContent = ex.body || '';
     if (cardEl) {
-      cardEl.classList.add('in-center');
-      requestAnimationFrame(function () { cardEl.classList.add('show'); });
+      cardEl.scrollTop = 0;
+      cardShowRAF = requestAnimationFrame(function () {
+        cardShowRAF = 0;
+        if (cardOpen) cardEl.classList.add('show');
+      });
     }
-    if (cardOverlayEl) requestAnimationFrame(function () { cardOverlayEl.classList.add('show'); });
+    if (cardOverlayEl) {
+      cardOverlayRAF = requestAnimationFrame(function () {
+        cardOverlayRAF = 0;
+        if (cardOpen) cardOverlayEl.classList.add('show');
+      });
+    }
     Snd.card({ valve: !!(ex && ex.valveSound) });
   }
   function closeCard() {
     if (!cardOpen) return;
     cardOpen = false;
     activeEx = null;
+    if (cardShowRAF) { cancelAnimationFrame(cardShowRAF); cardShowRAF = 0; }
+    if (cardOverlayRAF) { cancelAnimationFrame(cardOverlayRAF); cardOverlayRAF = 0; }
     if (cardEl) cardEl.classList.remove('show');
     if (cardOverlayEl) cardOverlayEl.classList.remove('show');
-    window.setTimeout(function () {
-      if (!cardOpen && cardEl) cardEl.classList.remove('in-center');
-    }, 380);
   }
   function useAtCrosshair() {
     if (cardOpen) { closeCard(); return; }
@@ -777,7 +764,10 @@
   // E: у витрины открывает карточку, у проектора включает голограмму
   // (по той же подписи, что видит зритель), при открытой карточке — закрывает
   function examine() {
-    if (!cardOpen && !pickExhibit() && holoUnderKey()) {
+    // при открытой карточке E всегда закрывает её, даже если игрок
+    // в движении и луч всё ещё лежит на экспонате
+    if (cardOpen) { closeCard(); return; }
+    if (!pickExhibit() && holoUnderKey()) {
       // включение отзывается тем же щелчком, что и карточки витрин.
       // Гашение щёлкает только если проектор был на виду: E по ещё не
       // поднявшемуся столбу не должно звучать в пустоте.
@@ -805,8 +795,8 @@
   const ZONES = [
     { min: 0, tag: 'VESTIBULE', sub: 'RECEPTION · MAP · HOLOGRAM' },
     { min: -16, tag: 'CRYSTAL GALLERY', sub: 'GALLERY I · XEN CRYSTAL' },
-    { min: -31, tag: 'XENOBIOLOGY', sub: 'GALLERY II · XEN SPECIMENS' },
-    { min: -44, tag: 'RESONANCE CHAMBER', sub: 'C-33 · ANTIMASS SPECTROMETER' },
+    { min: -30, tag: 'XENOBIOLOGY', sub: 'GALLERY II · XEN SPECIMENS' },
+    { min: -49, tag: 'RESONANCE CHAMBER', sub: 'C-33 · ANTIMASS SPECTROMETER' },
     { min: -Infinity, tag: 'HALL OF HEROES', sub: 'PERSONNEL · HERO PORTRAITS' }
   ];
   function zoneFor(z) {
@@ -918,7 +908,7 @@
   window.addEventListener('keydown', function (e) {
     const k = KEYMAP[e.code];
     if (k) { keys[k] = 1; e.preventDefault(); audioOn(); lockMouse(); return; }
-    if (e.code === 'KeyE') { audioOn(); lockMouse(); examine(); return; }
+    if (e.code === 'KeyE') { if (e.repeat) return; audioOn(); lockMouse(); examine(); return; }
     if (e.code === 'Escape') { closeCard(); return; }
     if (e.code === 'KeyM') {
       audioOn();
@@ -1014,6 +1004,8 @@
   /* ------------------------- цикл ------------------------- */
   const clock = new THREE.Clock();
   const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+  const _UP = new THREE.Vector3(0, 1, 0);
+  const _tmpV = new THREE.Vector3();
 
   function frame() {
     requestAnimationFrame(frame);
@@ -1122,7 +1114,9 @@
       hoverGlow.visible = false;
     }
     if (cardOpen && activeEx) {
-      if (Math.hypot(px - activeEx.x, pz - activeEx.z) > 5.0) closeCard();
+      // зал и ограждение расширены: старый радиус 5 м закрывал карточку
+      // сразу у ленты, хотя экспонат всё ещё в поле зрения
+      if (Math.hypot(px - activeEx.x, pz - activeEx.z) > 8.0) closeCard();
     }
 
     // ---------- анимация экспонатов ----------
@@ -1139,8 +1133,9 @@
     }
     for (let i = 0; i < animated.rings.length; i++) {
       const r = animated.rings[i];
-      r.group.rotation.y = elapsed * 0.16;
-      r.meshB.rotation.z = 0.35 + Math.sin(elapsed * 0.5) * 0.22;
+      const sp = (r.speed === undefined ? 0.16 : r.speed);
+      r.group.rotation.y = elapsed * sp;
+      if (r.meshB) r.meshB.rotation.z = (r.tiltBase === undefined ? 0.35 : r.tiltBase) + Math.sin(elapsed * 0.5) * (r.tiltAmp === undefined ? 0.22 : r.tiltAmp);
     }
     for (let i = 0; i < animated.beacons.length; i++) {
       const b = animated.beacons[i];
@@ -1149,8 +1144,39 @@
     }
     for (let i = 0; i < animated.rays.length; i++) {
       const ray = animated.rays[i];
-      ray.material.opacity = 0.45 + 0.20 * Math.sin(elapsed * 1.6 + i);
-      ray.quaternion.copy(camera.quaternion);
+      // Ровный столб света из центра: без билбординга к камере, только мягкая пульсация.
+      ray.material.opacity = (i < 2 ? 0.38 : 0.72) + 0.10 * Math.sin(elapsed * 1.6 + i * 0.4);
+    }
+    for (let i = 0; i < animated.bolts.length; i++) {
+      const b = animated.bolts[i];
+      // Частые короткие разряды вверх: серия вспышек с небольшими паузами.
+      const cycle = (elapsed * 1.8 + b.phase) % 3.2;
+      let pulse = 0;
+      if (cycle > 2.10 && cycle < 2.28) pulse = Math.max(pulse, 1 - Math.abs(cycle - 2.19) / 0.09);
+      if (cycle > 2.34 && cycle < 2.46) pulse = Math.max(pulse, 0.85 - Math.abs(cycle - 2.40) / 0.07);
+      if (cycle > 2.56 && cycle < 2.66) pulse = Math.max(pulse, 0.60 - Math.abs(cycle - 2.61) / 0.06);
+      if (cycle > 2.78 && cycle < 2.86) pulse = Math.max(pulse, 0.40 - Math.abs(cycle - 2.82) / 0.05);
+      const flicker = pulse > 0 ? (0.55 + 0.45 * Math.sin(elapsed * 72 + i * 3.1)) : 0;
+      const alpha = pulse * flicker;
+      b.mat.opacity = alpha * 1.0;
+      b.glowMat.opacity = alpha * 0.75;
+      const segs = b.segs;
+      let px = b.sx, py = b.y0, pz = b.sz;
+      for (let j = 0; j < segs.length; j++) {
+        const t = (j + 1) / segs.length;
+        const wobble = pulse > 0 ? (1 - Math.abs(t - 0.5) * 1.2) : 0;
+        const nx = b.sx + (b.ex - b.sx) * t + Math.sin(elapsed * 55 + j * 2.4 + i) * 0.14 * wobble;
+        const ny = b.y0 + (b.y1 - b.y0) * t;
+        const nz = b.sz + (b.ez - b.sz) * t + Math.cos(elapsed * 49 + j * 2.1 + i * 0.7) * 0.14 * wobble;
+        const dx = nx - px, dy = ny - py, dz = nz - pz;
+        const len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+        const seg = segs[j];
+        seg.position.set((px + nx) * 0.5, (py + ny) * 0.5, -39.5 + (pz + nz) * 0.5);
+        seg.scale.set(1, len, 1);
+        seg.quaternion.setFromUnitVectors(_UP, _tmpV.set(dx / len, dy / len, dz / len));
+        seg.visible = alpha > 0.02;
+        px = nx; py = ny; pz = nz;
+      }
     }
     for (let i = 0; i < animated.crabs.length; i++) {
       // вращающиеся экспонаты (хедкраб, лом): тот же темп, что у кристалла
@@ -1308,6 +1334,9 @@
       max: +max.toFixed(3),
       hist: hist.map(function (v) { return +(v / n).toFixed(3); })
     };
+  };
+  window.__cardState = function () {
+    return { open: cardOpen, title: activeEx && activeEx.title, showRAF: !!cardShowRAF, overlayRAF: !!cardOverlayRAF };
   };
   window.__openNear = function () {
     const ex = pickExhibit();
