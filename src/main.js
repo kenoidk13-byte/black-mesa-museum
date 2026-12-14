@@ -427,6 +427,7 @@
   /* ------------------------- звук ------------------------- */
   const Snd = {
     ctx: null, master: null, noise: null, muted: false, verb: null, echo: null,
+    sparkFallbackOn: false, sparkArmed: false,
     init: function () {
       if (this.ctx !== null) return;
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -529,15 +530,16 @@
         // По file:// декодировать нельзя — там играет <audio> с плавной
         // громкостью, по http — WebAudio с фильтром и затуханием по залам.
         const SPARK_FILE = 'assets/audio/sparks-electric.mp3';
-        if (location.protocol === 'file:') {
-          try {
-            const el = new Audio(SPARK_FILE);
-            el.loop = true;
-            el.preload = 'auto';
-            el.volume = 0;
-            this.sparkEl = el;
-          } catch (e2) {}
-        } else {
+        // Запасной <audio> нужен и по http: в Safari WebAudio иногда остаётся
+        // suspended после жеста, а обычный аудиоэлемент играет.
+        try {
+          const el = new Audio(SPARK_FILE);
+          el.loop = true;
+          el.preload = 'auto';
+          el.volume = 0;
+          this.sparkEl = el;
+        } catch (e2) {}
+        if (location.protocol !== 'file:') {
           fetch(SPARK_FILE)
             .then(function (r) { return r.arrayBuffer(); })
             .then(function (b) { return ctx.decodeAudioData(b); })
@@ -561,6 +563,12 @@
       this.sparkNear = 0;
       this.sparkVoices = 0;
       this.sparkTimer = 0;
+      // WebAudio заработал — запасной <audio> больше не нужен.
+      if (this.sparkFallbackOn || this.sparkArmed) {
+        this.sparkFallbackOn = false;
+        this.sparkArmed = false;
+        if (this.sparkEl) { try { this.sparkEl.pause(); } catch (e2) {} }
+      }
       this.sparkPlay();
     },
     sparkPlay: function () {
@@ -621,8 +629,18 @@
       }
       const el = this.sparkEl;
       if (el) {
-        const v = this.muted ? 0 : 0.085 * near;
+        // пока не ясно, заработает WebAudio или нет, элемент молчит;
+        // если WebAudio так и не стартовал, запасной играет чуть громче
+        const v = this.muted || (this.sparkArmed && !this.sparkFallbackOn)
+          ? 0 : (this.sparkFallbackOn ? 0.12 : 0.085) * near;
         el.volume += (v - el.volume) * (1 - Math.exp(-dt * 1.5));
+      }
+      // WebAudio догнал — убираем запасной путь, чтобы не было двойного звука
+      if ((this.sparkFallbackOn || this.sparkArmed) && this.ctx
+          && this.ctx.state === 'running' && el) {
+        try { el.pause(); } catch (e2) {}
+        this.sparkFallbackOn = false;
+        this.sparkArmed = false;
       }
     },
     /* M: глушим всё, что звучит, — WebAudio, сэмплы через <audio> и разряды.
@@ -794,8 +812,24 @@
     if (params.get('still')) return;
     Snd.init();
     if (Snd.ctx && Snd.ctx.state === 'suspended') Snd.ctx.resume();
-    if (Snd.sparkEl) {
+    if (!Snd.sparkEl) return;
+    if (location.protocol === 'file:') {
+      Snd.sparkFallbackOn = true;
       try { const r = Snd.sparkEl.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
+      return;
+    }
+    // Safari: если после жеста контекст всё равно не запустился, играем
+    // разряды обычным <audio> — ему не нужно разрешение на WebAudio.
+    // play() вызываем прямо в жесте: отложенный вызов браузер отклонит.
+    // Пока не ясно, заработает WebAudio или нет, элемент держим на нуле.
+    if (Snd.ctx && Snd.ctx.state !== 'running') {
+      Snd.sparkArmed = true;
+      try { const r = Snd.sparkEl.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
+      setTimeout(function () {
+        if (!Snd.sparkEl) return;
+        if (Snd.ctx && Snd.ctx.state !== 'running') Snd.sparkFallbackOn = true;
+        else { Snd.sparkArmed = false; try { Snd.sparkEl.pause(); } catch (e2) {} }
+      }, 500);
     }
   }
 
