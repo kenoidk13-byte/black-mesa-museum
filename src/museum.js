@@ -3189,16 +3189,36 @@
     const emitterRing = new THREE.Mesh(new THREE.TorusGeometry(0.20, 0.018, 8, 28), new THREE.MeshBasicMaterial({ color: 0xa8f0ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     emitterRing.rotation.x = Math.PI / 2; emitterRing.position.set(0, 4.80, -39.5); emitterRing.raycast = function () {}; scene.add(emitterRing); animated.rays.push(emitterRing);
 
-    // разряды от установки вверх: рваные молнии и вспышки на потолке.
-    // Много дуг в разной фазе, чтобы разряды били часто и хаотично.
-    for (let bi = 0; bi < 36; bi++) {
-      const ang = bi / 36 * Math.PI * 2 + 0.08;
-      const r0 = 0.10 + (bi % 5) * 0.09;
-      const r1 = 0.45 + (bi % 6) * 0.22;
-      const sx = Math.cos(ang) * r0;
-      const sz = Math.sin(ang) * r0;
-      const ex = Math.cos(ang + 0.22 + (bi % 4) * 0.14) * r1;
-      const ez = Math.sin(ang + 0.22 + (bi % 4) * 0.14) * r1;
+    // Разряды от установки: рваные молнии вверх под потолок и короткие
+    // боковые дуги вокруг колец — видны и при обычном входе в зал, но не
+    // достают до пола. Все дуги в разной фазе, чтобы били часто и хаотично.
+    const boltDefs = [];
+    for (let bi = 0; bi < 60; bi++) {
+      const ang = bi / 60 * Math.PI * 2 + 0.08;
+      boltDefs.push({
+        ang: ang, turn: 0.22 + (bi % 4) * 0.14,
+        r0: 0.10 + (bi % 5) * 0.09, r1: 0.45 + (bi % 6) * 0.22,
+        y0: 4.82, y1: R.h - 0.10, gy: R.h - 0.06,
+        phase: bi * 0.16
+      });
+    }
+    // боковые: короткие разряды вокруг колец, наружу, но не вниз к полу
+    for (let si = 0; si < 24; si++) {
+      const ang = si / 24 * Math.PI * 2 + 0.13;
+      const y1 = 3.20 + (si % 4) * 0.28;
+      boltDefs.push({
+        ang: ang, turn: 0.10 + (si % 3) * 0.08,
+        r0: 1.55 + (si % 3) * 0.12, r1: 3.4 + (si % 4) * 0.65,
+        y0: 4.30 + (si % 3) * 0.18, y1: y1, gy: y1,
+        phase: si * 0.27 + 0.4
+      });
+    }
+    for (let bi = 0; bi < boltDefs.length; bi++) {
+      const d = boltDefs[bi];
+      const sx = Math.cos(d.ang) * d.r0;
+      const sz = Math.sin(d.ang) * d.r0;
+      const ex = Math.cos(d.ang + d.turn) * d.r1;
+      const ez = Math.sin(d.ang + d.turn) * d.r1;
       const mat = new THREE.MeshBasicMaterial({
         color: 0xdaf4ff, transparent: true, opacity: 0, fog: false,
         blending: THREE.AdditiveBlending, depthWrite: false
@@ -3206,8 +3226,8 @@
       const segs = [];
       const segCount = 11;
       for (let j = 0; j < segCount; j++) {
-        const thick = j < 2 ? 0.018 : 0.013;
-        const thin = j < 2 ? 0.013 : 0.009;
+        const thick = j < 2 ? 0.022 : 0.016;
+        const thin = j < 2 ? 0.016 : 0.011;
         const m = new THREE.Mesh(new THREE.CylinderGeometry(thin, thick, 1, 5), mat);
         m.raycast = function () {};
         scene.add(m);
@@ -3217,14 +3237,14 @@
         map: TEX.glow, color: 0xa8e2ff, transparent: true, opacity: 0, fog: false,
         blending: THREE.AdditiveBlending, depthWrite: false
       });
-      const glow = new THREE.Mesh(new THREE.CircleGeometry(0.52, 16), glowMat);
+      const glow = new THREE.Mesh(new THREE.CircleGeometry(0.62, 16), glowMat);
       glow.rotation.x = Math.PI / 2;
-      glow.position.set(ex, R.h - 0.06, -39.5 + ez);
+      glow.position.set(ex, d.gy, -39.5 + ez);
       glow.raycast = function () {};
       scene.add(glow);
       animated.bolts.push({
-        segs: segs, mat: mat, glowMat: glowMat, phase: bi * 0.27,
-        sx: sx, sz: sz, ex: ex, ez: ez, y0: 4.82, y1: R.h - 0.10
+        segs: segs, mat: mat, glowMat: glowMat, phase: d.phase,
+        sx: sx, sz: sz, ex: ex, ez: ez, y0: d.y0, y1: d.y1
       });
     }
 

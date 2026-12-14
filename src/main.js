@@ -187,14 +187,16 @@
       '          + texture2D(tDiffuse, uvd - vec2(tx.x, 0.0)).rgb',
       '          + texture2D(tDiffuse, uvd + vec2(0.0, tx.y)).rgb',
       '          + texture2D(tDiffuse, uvd - vec2(0.0, tx.y)).rgb) * 0.25 * uGain;',
-      '  c += (c - nb) * 0.08;',
+      '  c += (c - nb) * 0.12;',
       '  vec3 glb = vec3(0.0);',
-      '  glb += max(texture2D(tDiffuse, uvd + vec2( 3.0, 0.0) * tx).rgb * uGain - 0.70, 0.0);',
-      '  glb += max(texture2D(tDiffuse, uvd + vec2(-3.0, 0.0) * tx).rgb * uGain - 0.70, 0.0);',
-      '  glb += max(texture2D(tDiffuse, uvd + vec2( 0.0, 3.0) * tx).rgb * uGain - 0.70, 0.0);',
-      '  glb += max(texture2D(tDiffuse, uvd + vec2( 0.0,-3.0) * tx).rgb * uGain - 0.70, 0.0);',
-      '  c += glb * 0.06 * vec3(1.0, 0.96, 0.85) * uBloom;',
+      '  glb += max(texture2D(tDiffuse, uvd + vec2( 3.0, 0.0) * tx).rgb * uGain - 0.64, 0.0);',
+      '  glb += max(texture2D(tDiffuse, uvd + vec2(-3.0, 0.0) * tx).rgb * uGain - 0.64, 0.0);',
+      '  glb += max(texture2D(tDiffuse, uvd + vec2( 0.0, 3.0) * tx).rgb * uGain - 0.64, 0.0);',
+      '  glb += max(texture2D(tDiffuse, uvd + vec2( 0.0,-3.0) * tx).rgb * uGain - 0.64, 0.0);',
+      '  c += glb * 0.075 * vec3(1.0, 0.96, 0.85) * uBloom;',
       '  c = c * vec3(1.02, 1.0, 0.97) + vec3(0.003, 0.005, 0.008);',
+      // мягкая S-кривая: глубже тени, чуть ярче свет — без «просто темнее»
+      '  c = clamp((c - 0.5) * 1.08 + 0.528, 0.0, 1.0);',
       '  vec2 px = floor(uvd * uRes);',
       '  float scv = uCrtScan;',
       '  float scan = 0.92 - 0.30 * scv * (0.5 + 0.5 * sin(uvd.y * uRes.y * 3.14159));',
@@ -213,9 +215,11 @@
       '  vec2 vv = (uvd - 0.5);',
       '  float v = smoothstep(0.98, 0.22, length(vv * vec2(1.0, 0.85)));',
       '  c *= mix(1.0, v, 0.95 * scv + 0.35 * (1.0 - scv));',
-      '  c *= 1.0 - uVig * (0.08 + 0.18 * scv) * dot(vv * vec2(1.0, 1.12), vv * vec2(1.0, 1.12));',
+      '  c *= 1.0 - uVig * (0.13 + 0.18 * scv) * dot(vv * vec2(1.0, 1.12), vv * vec2(1.0, 1.12));',
       '  float n = fract(sin(dot(px + uTime * vec2(17.0, 9.0), vec2(12.9898, 78.233))) * 43758.5453);',
-      '  c += (n - 0.5) * 0.26 * uCrtNoise;',
+      // плёночное зерно всегда чуть есть; в тенях оно сильнее и разбивает полосатость
+      '  float gr = 0.030 + 0.26 * uCrtNoise;',
+      '  c += (n - 0.5) * gr * (1.0 - 0.45 * dot(c, vec3(0.3333)));',
       '  c = clamp(c, 0.0, 1.0);',
       '  c *= smoothstep(0.52, 0.46, max(abs(uvd.x - 0.5), abs(uvd.y - 0.5)));',
       '  c = mix(c, vec3(0.0), uFade);',
@@ -1330,17 +1334,18 @@
     }
     for (let i = 0; i < animated.bolts.length; i++) {
       const b = animated.bolts[i];
-      // Частые короткие разряды вверх: серия вспышек с небольшими паузами.
-      const cycle = (elapsed * 1.8 + b.phase) % 3.2;
+      // Частые короткие разряды вверх: пять вспышек на цикл, дуги в разной фазе.
+      const cycle = (elapsed * 2.2 + b.phase) % 1.9;
       let pulse = 0;
-      if (cycle > 2.10 && cycle < 2.28) pulse = Math.max(pulse, 1 - Math.abs(cycle - 2.19) / 0.09);
-      if (cycle > 2.34 && cycle < 2.46) pulse = Math.max(pulse, 0.85 - Math.abs(cycle - 2.40) / 0.07);
-      if (cycle > 2.56 && cycle < 2.66) pulse = Math.max(pulse, 0.60 - Math.abs(cycle - 2.61) / 0.06);
-      if (cycle > 2.78 && cycle < 2.86) pulse = Math.max(pulse, 0.40 - Math.abs(cycle - 2.82) / 0.05);
-      const flicker = pulse > 0 ? (0.55 + 0.45 * Math.sin(elapsed * 72 + i * 3.1)) : 0;
+      if (cycle > 1.02 && cycle < 1.12) pulse = Math.max(pulse, 1 - Math.abs(cycle - 1.07) / 0.05);
+      if (cycle > 1.18 && cycle < 1.29) pulse = Math.max(pulse, 0.9 - Math.abs(cycle - 1.235) / 0.055);
+      if (cycle > 1.35 && cycle < 1.44) pulse = Math.max(pulse, 0.75 - Math.abs(cycle - 1.395) / 0.045);
+      if (cycle > 1.52 && cycle < 1.61) pulse = Math.max(pulse, 0.6 - Math.abs(cycle - 1.565) / 0.045);
+      if (cycle > 1.70 && cycle < 1.78) pulse = Math.max(pulse, 0.45 - Math.abs(cycle - 1.74) / 0.04);
+      const flicker = pulse > 0 ? (0.55 + 0.45 * Math.sin(elapsed * 84 + i * 3.1)) : 0;
       const alpha = pulse * flicker;
-      b.mat.opacity = alpha * 1.0;
-      b.glowMat.opacity = alpha * 0.75;
+      b.mat.opacity = alpha * 1.05;
+      b.glowMat.opacity = alpha * 0.85;
       const segs = b.segs;
       let px = b.sx, py = b.y0, pz = b.sz;
       for (let j = 0; j < segs.length; j++) {
