@@ -544,7 +544,10 @@
             .then(function (r) { return r.arrayBuffer(); })
             .then(function (b) { return ctx.decodeAudioData(b); })
             .then(function (buf) { self.startSparks(buf); })
-            .catch(function () {});
+            .catch(function (e) {
+              self.sparkErr = true;
+              try { console.warn('sparks: mp3 fetch/decode failed', e); } catch (e2) {}
+            });
         }
       } catch (e) { this.ctx = false; }
     },
@@ -564,7 +567,7 @@
       this.sparkVoices = 0;
       this.sparkTimer = 0;
       // WebAudio заработал — запасной <audio> больше не нужен.
-      if (this.sparkFallbackOn || this.sparkArmed) {
+      if ((this.sparkFallbackOn || this.sparkArmed) && ctx.state === 'running') {
         this.sparkFallbackOn = false;
         this.sparkArmed = false;
         if (this.sparkEl) { try { this.sparkEl.pause(); } catch (e2) {} }
@@ -613,7 +616,7 @@
         near = 0.30 + 0.70 * Math.min(1, edge / 6);
       } else {
         const d = z > -30 ? z + 30 : -49 - z;
-        near = 0.20 * Math.exp(-d / 7);
+        near = 0.22 * Math.exp(-d / 6);
       }
       near = Math.max(0, Math.min(1, near));
       this.sparkNear = near;
@@ -622,10 +625,11 @@
       if (near > 0.35 && wasNear < 0.35 && this.sparkGain) this.sparkPlay();
       const g = this.sparkGain;
       if (g) {
-        const target = this.muted ? 0 : 0.135 * near;
+        // master = 0.5, поэтому 0.24 даёт ту же громкость, что <audio> (0.12)
+        const target = this.muted ? 0 : 0.24 * near;
         const rate = target > g.gain.value ? 1.8 : 1.0;
         g.gain.value += (target - g.gain.value) * (1 - Math.exp(-dt * rate));
-        if (this.sparkFilter) this.sparkFilter.frequency.value = 800 + 4200 * near;
+        if (this.sparkFilter) this.sparkFilter.frequency.value = 3000 + 9000 * near;
       }
       const el = this.sparkEl;
       if (el) {
@@ -635,8 +639,10 @@
           ? 0 : (this.sparkFallbackOn ? 0.12 : 0.085) * near;
         el.volume += (v - el.volume) * (1 - Math.exp(-dt * 1.5));
       }
-      // WebAudio догнал — убираем запасной путь, чтобы не было двойного звука
-      if ((this.sparkFallbackOn || this.sparkArmed) && this.ctx
+      // WebAudio реально играет (буфер раскодирован, gain создан) — убираем
+      // запасной путь, чтобы не было двойного звука. Если декод не удался,
+      // запасной <audio> остаётся единственным источником.
+      if ((this.sparkFallbackOn || this.sparkArmed) && this.sparkGain && this.ctx
           && this.ctx.state === 'running' && el) {
         try { el.pause(); } catch (e2) {}
         this.sparkFallbackOn = false;
@@ -813,24 +819,23 @@
     Snd.init();
     if (Snd.ctx && Snd.ctx.state === 'suspended') Snd.ctx.resume();
     if (!Snd.sparkEl) return;
-    if (location.protocol === 'file:') {
-      Snd.sparkFallbackOn = true;
-      try { const r = Snd.sparkEl.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
-      return;
-    }
-    // Safari: если после жеста контекст всё равно не запустился, играем
-    // разряды обычным <audio> — ему не нужно разрешение на WebAudio.
-    // play() вызываем прямо в жесте: отложенный вызов браузер отклонит.
-    // Пока не ясно, заработает WebAudio или нет, элемент держим на нуле.
-    if (Snd.ctx && Snd.ctx.state !== 'running') {
-      Snd.sparkArmed = true;
-      try { const r = Snd.sparkEl.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
-      setTimeout(function () {
-        if (!Snd.sparkEl) return;
-        if (Snd.ctx && Snd.ctx.state !== 'running') Snd.sparkFallbackOn = true;
-        else { Snd.sparkArmed = false; try { Snd.sparkEl.pause(); } catch (e2) {} }
-      }, 500);
-    }
+    // Запасной <audio> включается при любом протоколе: по сети fetch mp3
+    // может не пройти (прокси, кэш, блокировка), и тогда WebAudio-ветка
+    // молчит даже при работающем контексте. play() просим прямо в жесте —
+    // отложенный вызов Safari отклонит. Пока не ясно, заработает WebAudio
+    // или нет, элемент держим на нуле.
+    Snd.sparkArmed = true;
+    try { const r = Snd.sparkEl.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
+    setTimeout(function () {
+      if (!Snd.sparkEl) return;
+      if (Snd.sparkGain && Snd.ctx && Snd.ctx.state === 'running') {
+        Snd.sparkArmed = false;
+        Snd.sparkFallbackOn = false;
+        try { Snd.sparkEl.pause(); } catch (e2) {}
+      } else {
+        Snd.sparkFallbackOn = true;
+      }
+    }, 500);
   }
 
   let soundToastTimer = 0;
