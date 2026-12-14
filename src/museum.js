@@ -131,6 +131,7 @@
       zoneBio: matLit(TEX.zoneBio),
       zoneRes: matLit(TEX.zoneRes),
       zoneHeroes: matLit(TEX.zoneHeroes),
+      addressPlate: matLit(TEX.addressPlate),
       notice: matLit(TEX.notice),
       glass: new THREE.MeshBasicMaterial({
         map: TEX.glass, transparent: true, opacity: 1, side: THREE.DoubleSide,
@@ -2552,6 +2553,11 @@
       'DESK', 'Reception Desk',
       'Visitor log, telephone, paper tray, bell and a desk lamp turned with its shade towards the desk. The service door key is not issued: by regulation, until further notice.'
     );
+    // адрес музея — по центру правой стены (z = 6, как у стенда с планом
+    // на левой) и по центру её высоты: длинная шильда в комнатном окладе.
+    // Так стена читается как своя страница зала, а не как табличка,
+    // приткнутая к стойке.
+    decal('x', E.x1, 4.40, 7.60, 1.76, 2.34, -1, M.addressPlate);
     // стенд с планом музея
     addBox(0.09, 1.14, 1.54, -6.72, 1.62, 6.00, M.metal);
     const planPane = new THREE.Mesh(new THREE.PlaneGeometry(1.20, 0.84), matLit(TEX.plan));
