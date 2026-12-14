@@ -573,7 +573,7 @@
       src.playbackRate.value = 0.92 + Math.random() * 0.16;
       const t = ctx.currentTime;
       const dur = this.sparkBuf.duration / src.playbackRate.value;
-      const fade = 0.4;
+      const fade = 0.12;
       // В файле нет затухания на конце — плавно входим и уходим, чтобы стык
       // двух кусков не щёлкал.
       const env = ctx.createGain();
@@ -589,7 +589,7 @@
       // после паузы; при входе в зал пауза сбрасывается кодом ниже.
       const near = this.sparkNear || 0;
       const rest = near > 0.35 ? 0
-        : (350 + (1 - near) * 3800 + Math.random() * (650 + (1 - near) * 1800)) / 1000;
+        : (200 + (1 - near) * 1300 + Math.random() * (300 + (1 - near) * 700)) / 1000;
       this.sparkTimer = setTimeout(function () {
         self.sparkTimer = 0;
         self.sparkPlay();
@@ -605,7 +605,7 @@
         near = 0.30 + 0.70 * Math.min(1, edge / 6);
       } else {
         const d = z > -30 ? z + 30 : -49 - z;
-        near = 0.15 * Math.exp(-d / 6);
+        near = 0.20 * Math.exp(-d / 7);
       }
       near = Math.max(0, Math.min(1, near));
       this.sparkNear = near;

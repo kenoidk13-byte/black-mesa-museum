@@ -118,18 +118,18 @@
     pointer-events: none; z-index: 2;
     color: #eec060;
   }
-  #hlhud .hl-cross { width: 18px; height: 18px; display: block; color: #eec060;
+  #hlhud .hl-cross { width: 22px; height: 22px; display: block; color: #eec060;
     filter: drop-shadow(0 1px 2px rgba(0,0,0,0.9)) drop-shadow(0 0 1px #14160f); }
   #hlhud .hl-num {
-    line-height: 0.9; font-size: 36px;
+    line-height: 0.9; font-size: 43px;
     font-family: "Barlow Condensed", "Inter", sans-serif; font-weight: 700;
     letter-spacing: 0.015em; font-variant-numeric: tabular-nums;
     text-shadow: 0 0 12px rgba(0,0,0,0.85), 0 2px 3px rgba(0,0,0,0.9),
                  0 0 1px #14160f, 1px 0 0 #14160f, -1px 0 0 #14160f, 0 1px 0 #14160f, 0 -1px 0 #14160f;
   }
   body.touch #hlhud { left: 5%; bottom: 48px; gap: 7px; }
-  body.touch #hlhud .hl-cross { width: 11px; height: 11px; }
-  body.touch #hlhud .hl-num { font-size: 24px; }
+  body.touch #hlhud .hl-cross { width: 13px; height: 13px; }
+  body.touch #hlhud .hl-num { font-size: 29px; }
 
   /* справа напротив «100»: посещённые залы и осмотренные экспонаты */
   #progressHud {
@@ -142,15 +142,15 @@
   }
   #progressHud .pr-row { display: flex; align-items: baseline; gap: 10px; }
   #progressHud .pr-label {
-    font-size: 11px; letter-spacing: 0.2em; font-weight: 700; color: #c8a24a;
+    font-size: 13px; letter-spacing: 0.2em; font-weight: 700; color: #c8a24a;
   }
   #progressHud .pr-num {
-    font-size: 22px; font-weight: 700; line-height: 0.9;
+    font-size: 26px; font-weight: 700; line-height: 0.9;
     font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
   }
-  body.touch #progressHud { right: 5%; bottom: 51px; gap: 10px; }
-  body.touch #progressHud .pr-num { font-size: 16px; }
-  body.touch #progressHud .pr-label { font-size: 8px; letter-spacing: 0.14em; }
+  body.touch #progressHud { right: 5%; bottom: 48px; gap: 10px; }
+  body.touch #progressHud .pr-num { font-size: 19px; }
+  body.touch #progressHud .pr-label { font-size: 10px; letter-spacing: 0.14em; }
 
   /* название зала при входе */
   #zone {
@@ -549,7 +549,7 @@
   // Загрузчик: те же файлы и в том же порядке, что раньше стояли тегами, но
   // по очереди и с прогрессом для прелоадера. Размеры — веса сегментов кольца.
   (function () {
-    var V = '?v=20261214z62';
+    var V = '?v=20261214z67';
     var FILES = [
       ['vendor/three.min.js', 623549],
       ['vendor/meshopt_decoder.js', 29229],
@@ -562,7 +562,7 @@
       ['src/art.js', 41000],
       ['src/hologram.js', 47912],
       ['src/museum.js', 204247],
-      ['src/main.js', 68386]
+      ['src/main.js', 75511]
     ];
     var params = new URLSearchParams(location.search);
     var pre = window.__pre || { set: function () {}, finish: function () {}, skip: function () {} };
