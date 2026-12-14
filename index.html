@@ -142,15 +142,15 @@
   }
   #progressHud .pr-row { display: flex; align-items: baseline; gap: 10px; }
   #progressHud .pr-label {
-    font-size: 9px; letter-spacing: 0.2em; font-weight: 700; color: #c8a24a;
+    font-size: 11px; letter-spacing: 0.2em; font-weight: 700; color: #c8a24a;
   }
   #progressHud .pr-num {
-    font-size: 18px; font-weight: 700; line-height: 0.9;
+    font-size: 22px; font-weight: 700; line-height: 0.9;
     font-variant-numeric: tabular-nums; letter-spacing: 0.02em;
   }
-  body.touch #progressHud { right: 5%; bottom: 53px; gap: 10px; }
-  body.touch #progressHud .pr-num { font-size: 13px; }
-  body.touch #progressHud .pr-label { font-size: 7px; letter-spacing: 0.14em; }
+  body.touch #progressHud { right: 5%; bottom: 51px; gap: 10px; }
+  body.touch #progressHud .pr-num { font-size: 16px; }
+  body.touch #progressHud .pr-label { font-size: 8px; letter-spacing: 0.14em; }
 
   /* название зала при входе */
   #zone {
@@ -549,7 +549,7 @@
   // Загрузчик: те же файлы и в том же порядке, что раньше стояли тегами, но
   // по очереди и с прогрессом для прелоадера. Размеры — веса сегментов кольца.
   (function () {
-    var V = '?v=20261214z58';
+    var V = '?v=20261214z62';
     var FILES = [
       ['vendor/three.min.js', 623549],
       ['vendor/meshopt_decoder.js', 29229],

@@ -546,8 +546,9 @@
         }
       } catch (e) { this.ctx = false; }
     },
-    /* Разряды идут отдельными вспышками с паузами: короткий файл не должен
-       звучать как зацикленный одиночный щелчок. */
+    /* Фон зала резонанса: файл короткий, поэтому проигрываем его кусками
+       с перекрёстным затуханием — нет ни резкого обрыва, ни пауз, которые
+       воспринимаются как «звук выключился». */
     startSparks: function (buf) {
       const ctx = this.ctx;
       if (!ctx || this.sparkGain) return;
@@ -558,36 +559,46 @@
       this.sparkGain = g;
       this.sparkBuf = buf;
       this.sparkNear = 0;
+      this.sparkVoices = 0;
+      this.sparkTimer = 0;
       this.sparkPlay();
     },
     sparkPlay: function () {
       const ctx = this.ctx;
       if (!ctx || !this.sparkBuf || !this.sparkGain) return;
+      if (this.sparkTimer) { clearTimeout(this.sparkTimer); this.sparkTimer = 0; }
       const self = this;
       const src = ctx.createBufferSource();
       src.buffer = this.sparkBuf;
       src.playbackRate.value = 0.92 + Math.random() * 0.16;
-      // В файле нет затухания на конце — без огибающей разряд слышно как
-      // резкий обрыв. Плавно входим и уходим, поэтому стык не щёлкает.
       const t = ctx.currentTime;
       const dur = this.sparkBuf.duration / src.playbackRate.value;
+      const fade = 0.4;
+      // В файле нет затухания на конце — плавно входим и уходим, чтобы стык
+      // двух кусков не щёлкал.
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.0001, t);
       env.gain.linearRampToValueAtTime(1, t + 0.05);
-      env.gain.setValueAtTime(1, t + Math.max(0.06, dur - 0.35));
+      env.gain.setValueAtTime(1, t + Math.max(0.06, dur - fade));
       env.gain.linearRampToValueAtTime(0.0001, t + dur);
       src.connect(env).connect(this.sparkFilter);
-      src.onended = function () {
-        if (!self.sparkGain) return;
-        const near = self.sparkNear || 0;
-        const gap = 350 + (1 - near) * 3800 + Math.random() * (650 + (1 - near) * 1800);
-        setTimeout(function () { self.sparkPlay(); }, gap);
-      };
+      this.sparkVoices++;
+      src.onended = function () { self.sparkVoices = Math.max(0, self.sparkVoices - 1); };
       src.start(t);
+      // Внутри зала следующий кусок начинается до конца текущего, снаружи —
+      // после паузы; при входе в зал пауза сбрасывается кодом ниже.
+      const near = this.sparkNear || 0;
+      const rest = near > 0.35 ? 0
+        : (350 + (1 - near) * 3800 + Math.random() * (650 + (1 - near) * 1800)) / 1000;
+      this.sparkTimer = setTimeout(function () {
+        self.sparkTimer = 0;
+        self.sparkPlay();
+      }, Math.max(0.05, dur - fade + rest) * 1000);
     },
     /* Источник — зал резонанса (комната 4, z −49…−30). Внутри звук нарастает
        от двери к центру; в соседних залах его едва слышно только у входа. */
     updateSparks: function (z, dt) {
+      const wasNear = this.sparkNear || 0;
       let near;
       if (z <= -30 && z >= -49) {
         const edge = Math.min(-30 - z, z + 49);
@@ -598,6 +609,9 @@
       }
       near = Math.max(0, Math.min(1, near));
       this.sparkNear = near;
+      // При входе в зал резонанса не ждём длинной паузы, назначенной снаружи —
+      // сразу даём разряд, если сейчас ничего не играет.
+      if (near > 0.35 && wasNear < 0.35 && this.sparkGain) this.sparkPlay();
       const g = this.sparkGain;
       if (g) {
         const target = this.muted ? 0 : 0.135 * near;
