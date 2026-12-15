@@ -495,6 +495,7 @@
   const Snd = {
     ctx: null, master: null, noise: null, muted: false, verb: null, echo: null,
     sparkFallbackOn: false, sparkArmed: false,
+    sparkEls: null, sparkIdx: 0,   // только мобильные уровни разрядов
     mobile: null,
     init: function () {
       if (this.ctx !== null) {
@@ -703,19 +704,50 @@
       this.sparkNear = near;
       // мобильный путь: разряды через <audio>, запускаются только рядом с залом
       if (TOUCH && this.mobile && this.mobile.sparks) {
-        const sEl = this.mobile.sparks;
-        const want = !this.muted && near > 0.12;
-        // Элемент создаётся заглушённым, чтобы не играть в вестибюле.
-        try { sEl.muted = !want; } catch (e2) {}
-        if (want && sEl.paused) {
+        const levels = this.sparkEls || [];
+        const want = !this.muted && near > 0.10;
+        if (!want) {
+          levels.forEach(function (el) {
+            if (!el) return;
+            try { el.muted = true; } catch (e2) {}
+            if (!el.paused) { try { el.pause(); } catch (e2) {} }
+          });
+          return;
+        }
+        // Восемь ступеней с гистерезисом: при подходе к двери 4 громкость
+        // растёт плавно, как у десктопа, но без гейна и без перемотки каждый кадр.
+        const up = [0, 0.14, 0.20, 0.28, 0.38, 0.50, 0.64, 0.80];
+        const down = [0.10, 0.16, 0.24, 0.34, 0.46, 0.60, 0.76, 0.90];
+        let idx = Math.max(0, Math.min(levels.length - 1, this.sparkIdx || 0));
+        while (idx < levels.length - 1 && near > up[idx + 1]) idx++;
+        while (idx > 0 && near < down[idx]) idx--;
+        const cur = levels[idx];
+        if (idx !== this.sparkIdx && cur) {
+          const old = levels[this.sparkIdx] || this.mobile.sparks;
+          const pos = old && old.readyState >= 1 ? old.currentTime : 0;
+          if (cur.readyState >= 1) {
+            try { cur.currentTime = pos; } catch (e2) {}
+          } else {
+            try { cur.load(); } catch (e2) {}
+          }
+          try { cur.volume = 1; cur.muted = false; } catch (e2) {}
           try {
-            if (sEl.readyState >= 1) sEl.currentTime = 0;
-            else sEl.load();
-            const r = sEl.play();
+            const r = cur.play();
             if (r && r.catch) r.catch(function () {});
           } catch (e2) {}
-        } else if (!want && !sEl.paused) {
-          try { sEl.pause(); } catch (e2) {}
+          this.sparkIdx = idx;
+          this.mobile.sparks = cur;
+          if (old && old !== cur) {
+            try { old.muted = true; old.pause(); } catch (e2) {}
+          }
+        } else if (cur) {
+          try { cur.muted = false; } catch (e2) {}
+          if (cur.paused) {
+            try {
+              const r = cur.play();
+              if (r && r.catch) r.catch(function () {});
+            } catch (e2) {}
+          }
         }
         return;
       }
@@ -777,11 +809,26 @@
         door: mk('assets/audio/door-mobile.mp3', 1, false),
         card: mk('assets/audio/card-mobile.mp3', 1, false),
         valve: mk('assets/audio/valve-mobile.mp3', 1, false),
-        // Один циклический элемент — как в версии, где электричество работало.
-        // Громкость запечена в файле (уровень -23.7 dB), el.volume = 1.
-        sparks: mk('assets/audio/sparks-mobile.mp3', 1, true)
+        // Восемь запечённых уровней: на мобильном el.volume игнорируется,
+        // поэтому нарастание к двери 4 делаем сменой файла, а не гейном.
+        // Каждый файл — бесшовная петля со сглаженным стыком.
+        sparks: null
       };
-      if (this.mobile.sparks) this.mobile.sparks.muted = true;
+      this.sparkEls = [
+        mk('assets/audio/sparks-mobile-0.wav', 1, true),
+        mk('assets/audio/sparks-mobile-1.wav', 1, true),
+        mk('assets/audio/sparks-mobile-2.wav', 1, true),
+        mk('assets/audio/sparks-mobile-3.wav', 1, true),
+        mk('assets/audio/sparks-mobile-4.wav', 1, true),
+        mk('assets/audio/sparks-mobile-5.wav', 1, true),
+        mk('assets/audio/sparks-mobile-6.wav', 1, true),
+        mk('assets/audio/sparks-mobile-7.wav', 1, true)
+      ];
+      this.sparkEls.forEach(function (el) {
+        if (el) { try { el.muted = true; } catch (e2) {} }
+      });
+      this.sparkIdx = 0;
+      this.mobile.sparks = this.sparkEls[0];
     },
     /* первый жест: тихо открываем media-сессию. Никакого фонового гула,
        разряды стартуют только рядом с залом резонанса. */
@@ -838,6 +885,11 @@
           }
         });
       }
+      (this.sparkEls || []).forEach(function (el) {
+        if (!el) return;
+        try { el.muted = !!v; } catch (e2) {}
+        if (v) { try { el.pause(); } catch (e2) {} }
+      });
     },
     /* проиграть сэмпл по имени; true — если звук реально пошёл */
     playSample: function (key, vol, opts) {
