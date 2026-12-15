@@ -599,7 +599,15 @@
               if (self.sparkEl && !self.sparkGain) {
                 self.sparkFallbackOn = true;
                 self.sparkArmed = false;
-                self.sparkEl.muted = !!self.muted;
+                if (TOUCH) {
+                  // На iOS Safari el.volume игнорируется — элемент заиграл бы на
+                  // полную громкость прямо в вестибюле (при первом же жесте).
+                  // Стартуем заглушённым; в updateSparks включаем звук только
+                  // рядом с залом резонанса через muted (а не volume).
+                  self.sparkEl.muted = true;
+                } else {
+                  self.sparkEl.muted = !!self.muted;
+                }
                 try { const r = self.sparkEl.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
               }
               try { console.warn('sparks: mp3 fetch/decode failed', e); } catch (e2) {}
@@ -689,11 +697,26 @@
       }
       const el = this.sparkEl;
       if (el) {
-        // пока не ясно, заработает WebAudio или нет, элемент молчит;
-        // если WebAudio так и не стартовал, запасной играет чуть громче
-        const v = this.muted || (this.sparkArmed && !this.sparkFallbackOn)
-          ? 0 : (this.sparkFallbackOn ? 0.12 : 0.085) * near;
-        el.volume += (v - el.volume) * (1 - Math.exp(-dt * 1.5));
+        if (TOUCH && this.sparkFallbackOn) {
+          // iOS Safari игнорирует el.volume, поэтому слышимостью управляем
+          // через muted: в вестибюле/галерее (near ~0) элемент заглушён и
+          // электричества не слышно; в зале резонанса — включаем.
+          const wantMuted = this.muted || near <= 0.12;
+          if (el.muted !== wantMuted) {
+            try { el.muted = wantMuted; } catch (e2) {}
+          }
+          // для браузеров, которые volume всё же уважают (Android Chrome) —
+          // плавное нарастание; iOS Safari этот параметр игнорирует, там
+          // слышимость задаётся только muted выше.
+          const v = this.muted ? 0 : 0.12 * near;
+          el.volume += (v - el.volume) * (1 - Math.exp(-dt * 1.5));
+        } else {
+          // пока не ясно, заработает WebAudio или нет, элемент молчит;
+          // если WebAudio так и не стартовал, запасной играет чуть громче
+          const v = this.muted || (this.sparkArmed && !this.sparkFallbackOn)
+            ? 0 : (this.sparkFallbackOn ? 0.12 : 0.085) * near;
+          el.volume += (v - el.volume) * (1 - Math.exp(-dt * 1.5));
+        }
       }
       // WebAudio реально играет (буфер раскодирован, gain создан) — убираем
       // запасной путь, чтобы не было двойного звука. Если декод не удался,
