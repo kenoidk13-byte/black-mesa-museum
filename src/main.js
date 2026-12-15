@@ -511,7 +511,9 @@
         const len = Math.floor(ctx.sampleRate * 2);
         const buf = ctx.createBuffer(1, len, ctx.sampleRate);
         const data = buf.getChannelData(0);
-        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len * 0.2);
+        // Без затухания к концу буфера: он зациклен для фона зала, и такое
+        // затухание давало бы периодический провал громкости каждые 2 с.
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
         this.noise = buf;
 
         // эхо зала: свёртка с синтезированным импульсом каменного помещения
@@ -540,31 +542,13 @@
         dsend.connect(dl); dl.connect(dlp); dlp.connect(fb); fb.connect(dl); dlp.connect(master);
         this.echo = dsend;
 
-        // низкий гул вентиляции — приглушённый, «за стеной»
-        const rum = ctx.createBufferSource(); rum.buffer = buf; rum.loop = true;
-        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 165; lp.Q.value = 0.7;
-        const rg = ctx.createGain(); rg.gain.value = 0.068;
-        rum.connect(lp).connect(rg).connect(master); rum.start();
-
-        // ровный «воздух» зала — тише и глуше
+        // «Стоящая тишина» большого зала: никакого тонального гула —
+        // ни вентиляции, ни трансформатора, ни писка лампы. Только очень
+        // тихий, широкий воздух, едва слышный на фоне тишины.
         const air = ctx.createBufferSource(); air.buffer = buf; air.loop = true;
-        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 620; bp.Q.value = 0.5;
-        const ag = ctx.createGain(); ag.gain.value = 0.012;
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 560; bp.Q.value = 0.3;
+        const ag = ctx.createGain(); ag.gain.value = 0.006;
         air.connect(bp).connect(ag).connect(master); air.start();
-
-        // трансформатор
-        const o1 = ctx.createOscillator(); o1.type = 'sine'; o1.frequency.value = 49;
-        const g1 = ctx.createGain(); g1.gain.value = 0.014;
-        o1.connect(g1).connect(master); o1.start();
-        const o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = 98.5;
-        const g2 = ctx.createGain(); g2.gain.value = 0.0035;
-        o2.connect(g2).connect(master); o2.start();
-
-        // далёкий писк лампы
-        const buzz = ctx.createOscillator(); buzz.type = 'sawtooth'; buzz.frequency.value = 121;
-        const bpf = ctx.createBiquadFilter(); bpf.type = 'bandpass'; bpf.frequency.value = 2600; bpf.Q.value = 7;
-        const g3 = ctx.createGain(); g3.gain.value = 0.0025;
-        buzz.connect(bpf).connect(g3).connect(master); buzz.start();
 
         // короткие сэмплы из assets/audio: щелчок карточки и ход створок двери.
         // По http они декодируются в WebAudio и идут через общий мастер-гейн,
@@ -764,7 +748,7 @@
       };
       this.mobile = {
         ambient: mk('assets/audio/ambient.wav', 0.45, true),
-        step: mk('assets/audio/step.wav', 0.8, false),
+        step: mk('assets/audio/step.wav', 0.5, false),
         door: mk('assets/audio/doormove5.mp3', 0.7, false),
         card: mk('assets/audio/wpn_select.mp3', 0.85, false),
         valve: mk('assets/audio/valve-logo-1998.mp3', 0.8, false),
@@ -856,31 +840,62 @@
     },
     step: function () {
       if (TOUCH) { this.playMobile('step'); return; }
-      const ctx = this.ctx; if (!ctx) return;
+      const ctx = this.ctx; if (!ctx || !this.noise) return;
       const t = ctx.currentTime;
-      // шаг уходит и в сухой тракт, и в эхо: в зале слышно, как он отлетает от стен.
-      // Общий уровень шага приглушён в полтора раза относительно прежнего.
-      const out = ctx.createGain(); out.gain.value = 0.58 / 1.5;
-      out.connect(this.master);
-      if (this.verb) out.connect(this.verb);
-      if (this.echo) out.connect(this.echo);
-      const src = ctx.createBufferSource(); src.buffer = this.noise;
-      src.playbackRate.value = 0.85 + Math.random() * 0.3;
-      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
-      bp.frequency.value = 520 + Math.random() * 320; bp.Q.value = 1.0;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(0.135, t + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-      src.connect(bp).connect(g).connect(out);
-      src.start(t); src.stop(t + 0.18);
+      const noise = this.noise;
+      const v = 0.85 + Math.random() * 0.3;
+      const off = function () {
+        return Math.random() * Math.max(0.01, noise.duration - 0.3);
+      };
+      const env = function (g, peak, atk, dec, delay) {
+        const s = t + (delay || 0);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.setValueAtTime(0.0001, s);
+        g.gain.linearRampToValueAtTime(peak, s + atk);
+        g.gain.exponentialRampToValueAtTime(0.0001, s + dec);
+      };
+
+      // Тихий шаг по каменному полу: мягкий удар каблука, чуть запаздывающий
+      // шорох подошвы и почти неслышный низкий «корпус». Уровень заметно ниже
+      // прежнего, а отдача в зал идёт через уменьшенную посылку.
+      const out = ctx.createGain(); out.gain.value = 0.20 * v;
+      const wet = ctx.createGain(); wet.gain.value = 0.42;
+      if (ctx.createStereoPanner) {
+        const pan = ctx.createStereoPanner();
+        pan.pan.value = (Math.random() * 2 - 1) * 0.16;
+        out.connect(pan); pan.connect(this.master);
+      } else {
+        out.connect(this.master);
+      }
+      out.connect(wet);
+      if (this.verb) wet.connect(this.verb);
+      if (this.echo) wet.connect(this.echo);
+
+      // низкий, мягкий удар — фильтрованный шум, без резкого щелчка
+      const heel = ctx.createBufferSource(); heel.buffer = noise;
+      heel.playbackRate.value = 0.55 + Math.random() * 0.2;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 220 + Math.random() * 90; lp.Q.value = 0.6;
+      const hg = ctx.createGain(); env(hg, 0.10 * v, 0.006, 0.085, 0);
+      heel.connect(lp).connect(hg).connect(out);
+      heel.start(t, off()); heel.stop(t + 0.12);
+
+      // вес шага: очень короткий низкий тон, быстро уходящий в тишину
       const o = ctx.createOscillator(); o.type = 'sine';
-      o.frequency.setValueAtTime(92, t);
-      o.frequency.exponentialRampToValueAtTime(44, t + 0.12);
-      const og = ctx.createGain();
-      og.gain.setValueAtTime(0.075, t);
-      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
-      o.connect(og).connect(out); o.start(t); o.stop(t + 0.18);
+      const f0 = 78 + Math.random() * 16;
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f0 * 0.6, t + 0.1);
+      const og = ctx.createGain(); env(og, 0.035 * v, 0.004, 0.10, 0);
+      o.connect(og).connect(out); o.start(t); o.stop(t + 0.12);
+
+      // шорох подошвы — средние частоты, приходит на 12 мс позже удара
+      const scuff = ctx.createBufferSource(); scuff.buffer = noise;
+      scuff.playbackRate.value = 0.9 + Math.random() * 0.25;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass';
+      bp.frequency.value = 950 + Math.random() * 650; bp.Q.value = 0.65;
+      const sg = ctx.createGain(); env(sg, 0.04 * v, 0.014, 0.12, 0.012);
+      scuff.connect(bp).connect(sg).connect(out);
+      scuff.start(t, off()); scuff.stop(t + 0.16);
     },
     door: function (heavy) {
       const ctx = this.ctx; if (!ctx) return;

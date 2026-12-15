@@ -29,20 +29,36 @@ def write_wav(path, frames, rate):
 
 
 def make_step(path):
-    """Короткий мягкий шаг: низкий удар + приглушённый шум подошвы."""
+    """Тихий реалистичный шаг: мягкий каблук + запаздывающий шорох подошвы."""
     rate = 22050
-    dur = 0.13
+    dur = 0.16
     n = int(rate * dur)
     random.seed(7)
-    lp = 0.0
+    # два каскада низкочастотной фильтрации для мягкого «веса» шага
+    a_low = 1 - math.exp(-2 * math.pi * 190 / rate)
+    # высокочастотный каскад — чтобы выделить средний диапазон шороха
+    a_hi = 1 - math.exp(-2 * math.pi * 2200 / rate)
+    lo1 = lo2 = hi = 0.0
     frames = []
     for i in range(n):
         t = i / rate
-        env = math.exp(-t * 26)
-        lp += (random.random() * 2 - 1 - lp) * 0.16
-        thump = math.sin(2 * math.pi * (96 - 40 * t) * t) * math.exp(-t * 34) * 0.7
-        s = (thump + lp * 0.55) * env * 0.75
+        w = random.random() * 2 - 1
+        lo1 += a_low * (w - lo1)
+        lo2 += a_low * (lo1 - lo2)
+        hi += a_hi * (w - hi)
+        mid = hi - lo1
+        # низкий удар каблука и короткий «корпус» шага
+        heel = math.sin(2 * math.pi * 74 * t) * math.exp(-t * 30)
+        thud = lo2 * math.exp(-t * 26) * 1.5
+        # шорох приходит чуть позже удара и быстро стихает
+        scuff = mid * math.exp(-((t - 0.022) ** 2) / (2 * 0.032 ** 2)) * 0.45
+        s = thud + heel * 0.22 + scuff
+        # мягкое начало и конец, чтобы не было щелчка на краях файла
+        s *= min(1.0, i / (rate * 0.003))
+        s *= min(1.0, (n - 1 - i) / (rate * 0.01))
         frames.append(s)
+    peak = max(abs(x) for x in frames) or 1.0
+    frames = [x * (0.22 / peak) for x in frames]
     write_wav(path, frames, rate)
 
 
