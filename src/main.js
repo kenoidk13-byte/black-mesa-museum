@@ -554,7 +554,7 @@
         const SAMPLE_FILES = [['card', 'assets/audio/wpn_select.mp3', 0.55],
                               ['door', 'assets/audio/doormove5.mp3', 0.50],
                               ['valve', 'assets/audio/valve-logo-1998.mp3', 0.72],
-                              ['step', 'assets/audio/walk-parquet.mp3', 0.11]];
+                              ['step', 'assets/audio/walk-parquet.mp3', 0.055]];
         if (location.protocol === 'file:') {
           SAMPLE_FILES.forEach(function (s) {
             try {
@@ -745,7 +745,7 @@
       };
       this.mobile = {
         ambient: mk('assets/audio/ambient.wav', 0.45, true),
-        step: mk('assets/audio/walk-parquet.mp3', 0.10, false),
+        step: mk('assets/audio/walk-parquet.mp3', 0.05, false),
         door: mk('assets/audio/doormove5.mp3', 0.7, false),
         card: mk('assets/audio/wpn_select.mp3', 0.85, false),
         valve: mk('assets/audio/valve-logo-1998.mp3', 0.8, false),
@@ -851,7 +851,7 @@
     step: function (running) {
       // Живой паркет: бег чуть выше и быстрее, но оба варианта намеренно тихие.
       const rate = (running ? 1.22 : 0.96) + Math.random() * (running ? 0.10 : 0.08);
-      const vol = TOUCH ? (running ? 0.12 : 0.10) : (running ? 0.14 : 0.11);
+      const vol = TOUCH ? (running ? 0.06 : 0.05) : (running ? 0.07 : 0.055);
       if (this.playSample('step', vol, { rate: rate, wet: 0.35 })) return;
       if (TOUCH) return;
       const ctx = this.ctx; if (!ctx || !this.noise) return;
