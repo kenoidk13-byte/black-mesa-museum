@@ -478,7 +478,25 @@
     ctx: null, master: null, noise: null, muted: false, verb: null, echo: null,
     sparkFallbackOn: false, sparkArmed: false,
     init: function () {
-      if (this.ctx !== null) return;
+      if (this.ctx !== null) {
+        // iOS Safari: контекст, созданный при загрузке (вне жеста), часто
+        // остаётся suspended и не просыпается даже через resume + тихий буфер.
+        // На мобильном пересоздаём его прямо внутри жеста — только так WebAudio
+        // начинает звучать. Десктоп оставляем как есть.
+        if (TOUCH && this.ctx && this.ctx.state !== 'running') {
+          try { if (this.ctx.close) this.ctx.close(); } catch (e2) {}
+          this.ctx = null;
+          this.master = null; this.noise = null;
+          this.verb = null; this.echo = null;
+          this.samples = null; this.sampleEls = null;
+          this.sparkGain = null; this.sparkFilter = null; this.sparkBuf = null;
+          this.sparkEl = null; this.sparkErr = false;
+          this.sparkFallbackOn = false; this.sparkArmed = false;
+          this.sparkNear = 0; this.sparkVoices = 0; this.sparkTimer = 0;
+        } else {
+          return;
+        }
+      }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) { this.ctx = false; return; }
       try {
@@ -884,6 +902,7 @@
   function unlockWebAudio() {
     const ctx = Snd.ctx;
     if (!ctx || ctx.state === 'running') return;
+    if (ctx.state !== 'suspended' && ctx.state !== 'interrupted') return;
     try {
       const b = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * 0.05)), ctx.sampleRate);
       const s = ctx.createBufferSource();
@@ -903,7 +922,7 @@
   function audioOn() {
     if (params.get('still')) return;
     Snd.init();
-    if (Snd.ctx && Snd.ctx.state === 'suspended') unlockWebAudio();
+    if (Snd.ctx && Snd.ctx.state !== 'running') unlockWebAudio();
     if (!Snd.sparkEl) return;
     // Запасной <audio> нужен там, где WebAudio может не заработать.
     // На мобильных (особенно iOS Safari) volume программно игнорируется,
