@@ -703,12 +703,18 @@
       }
       near = Math.max(0, Math.min(1, near));
       this.sparkNear = near;
-      // мобильный путь: разряды через <audio>, включаются только рядом с залом
+      // мобильный путь: разряды через <audio>, запускаются только рядом с залом
       if (TOUCH && this.mobile && this.mobile.sparks) {
         const sEl = this.mobile.sparks;
-        const wantMuted = this.muted || near <= 0.12;
-        if (sEl.muted !== wantMuted) {
-          try { sEl.muted = wantMuted; } catch (e2) {}
+        const want = !this.muted && near > 0.12;
+        if (want && sEl.paused) {
+          try {
+            sEl.currentTime = 0;
+            const r = sEl.play();
+            if (r && r.catch) r.catch(function () {});
+          } catch (e2) {}
+        } else if (!want && !sEl.paused) {
+          try { sEl.pause(); } catch (e2) {}
         }
         return;
       }
@@ -766,17 +772,14 @@
       };
       if (this.mobile.sparks) this.mobile.sparks.muted = true;
     },
-    /* первый жест: запускаем фоновые петли и разблокируем медиа */
+    /* первый жест: запускаем только фоновый гул. Разряды не трогаем —
+       они стартуют позже, когда зритель подойдёт к залу резонанса. */
     startMobile: function () {
       this.initMobile();
       if (!this.mobile) return;
-      const self = this;
-      ['ambient', 'sparks'].forEach(function (k) {
-        const el = self.mobile[k];
-        if (!el) return;
-        if (k === 'sparks') el.muted = true;
-        try { const r = el.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
-      });
+      const el = this.mobile.ambient;
+      if (!el) return;
+      try { const r = el.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
     },
     playMobile: function (key, vol) {
       this.initMobile();
@@ -808,10 +811,12 @@
         Object.keys(this.mobile).forEach(function (k) {
           const el = self.mobile[k];
           if (!el) return;
-          // разряды включаются только по близости к залу резонанса
-          const m = v || (k === 'sparks');
-          try { el.muted = m; } catch (e2) {}
-          if (v) { try { el.pause(); } catch (e2) {} }
+          try { el.muted = !!v; } catch (e2) {}
+          if (v) {
+            try { el.pause(); } catch (e2) {}
+          } else if (k === 'ambient') {
+            try { const r = el.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
+          }
         });
       }
     },
