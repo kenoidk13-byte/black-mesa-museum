@@ -716,12 +716,12 @@
         // Четыре запечённых уровня с гистерезисом: при ходьбе переключение
         // происходит не чаще одного раза на зону, а не каждый кадр.
         let idx = Math.max(0, levels.indexOf(this.mobile.sparks));
-        if (near > 0.32 && idx < 1) idx = 1;
-        if (near < 0.26 && idx > 0) idx = 0;
-        if (near > 0.52 && idx < 2) idx = 2;
-        if (near < 0.46 && idx > 1) idx = 1;
-        if (near > 0.82 && idx < 3) idx = 3;
-        if (near < 0.76 && idx > 2) idx = 2;
+        if (near > 0.18 && idx < 1) idx = 1;
+        if (near < 0.14 && idx > 0) idx = 0;
+        if (near > 0.38 && idx < 2) idx = 2;
+        if (near < 0.34 && idx > 1) idx = 1;
+        if (near > 0.70 && idx < 3) idx = 3;
+        if (near < 0.66 && idx > 2) idx = 2;
         const next = levels[idx];
         const old = this.mobile.sparks;
         if (next && next !== old) {
@@ -731,8 +731,10 @@
             try { next.currentTime = pos % 2.7906; } catch (e2) {}
           }
           try { next.volume = 1; next.muted = false; } catch (e2) {}
-          const r = next.play();
-          if (r && r.catch) r.catch(function () {});
+          try {
+            const r = next.play();
+            if (r && r.catch) r.catch(function () {});
+          } catch (e2) {}
           this.mobile.sparks = next;
           if (old) {
             try { old.muted = true; old.pause(); } catch (e2) {}
@@ -740,8 +742,10 @@
         } else if (next) {
           try { next.muted = false; } catch (e2) {}
           if (next.paused) {
-            const r = next.play();
-            if (r && r.catch) r.catch(function () {});
+            try {
+              const r = next.play();
+              if (r && r.catch) r.catch(function () {});
+            } catch (e2) {}
           }
         }
         return;
