@@ -477,6 +477,7 @@
   const Snd = {
     ctx: null, master: null, noise: null, muted: false, verb: null, echo: null,
     sparkFallbackOn: false, sparkArmed: false,
+    mobile: null,
     init: function () {
       if (this.ctx !== null) {
         // iOS Safari: контекст, созданный при загрузке (вне жеста), часто
@@ -702,6 +703,15 @@
       }
       near = Math.max(0, Math.min(1, near));
       this.sparkNear = near;
+      // мобильный путь: разряды через <audio>, включаются только рядом с залом
+      if (TOUCH && this.mobile && this.mobile.sparks) {
+        const sEl = this.mobile.sparks;
+        const wantMuted = this.muted || near <= 0.12;
+        if (sEl.muted !== wantMuted) {
+          try { sEl.muted = wantMuted; } catch (e2) {}
+        }
+        return;
+      }
       // При входе в зал резонанса не ждём длинной паузы, назначенной снаружи —
       // сразу даём разряд, если сейчас ничего не играет.
       if (near > 0.35 && wasNear < 0.35 && this.sparkGain) this.sparkPlay();
@@ -731,6 +741,56 @@
         this.sparkArmed = false;
       }
     },
+    /* ---------- мобильный звук через обычные <audio> ----------
+       На iOS Safari WebAudio часто остаётся заблокированным, а HTML-медиа
+       (как ролик голограммы) играет. Поэтому на touch весь звук идёт через
+       эти элементы — гул, шаги, двери, карточки и разряды. */
+    initMobile: function () {
+      if (!TOUCH || this.mobile) return;
+      const mk = function (src, vol, loop) {
+        try {
+          const el = new Audio(src);
+          el.preload = 'auto';
+          el.volume = vol;
+          el.loop = !!loop;
+          return el;
+        } catch (e2) { return null; }
+      };
+      this.mobile = {
+        ambient: mk('assets/audio/ambient.wav', 0.45, true),
+        step: mk('assets/audio/step.wav', 0.8, false),
+        door: mk('assets/audio/doormove5.mp3', 0.7, false),
+        card: mk('assets/audio/wpn_select.mp3', 0.85, false),
+        valve: mk('assets/audio/valve-logo-1998.mp3', 0.8, false),
+        sparks: mk('assets/audio/sparks-electric.mp3', 0.55, true)
+      };
+      if (this.mobile.sparks) this.mobile.sparks.muted = true;
+    },
+    /* первый жест: запускаем фоновые петли и разблокируем медиа */
+    startMobile: function () {
+      this.initMobile();
+      if (!this.mobile) return;
+      const self = this;
+      ['ambient', 'sparks'].forEach(function (k) {
+        const el = self.mobile[k];
+        if (!el) return;
+        if (k === 'sparks') el.muted = true;
+        try { const r = el.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
+      });
+    },
+    playMobile: function (key, vol) {
+      this.initMobile();
+      const el = this.mobile && this.mobile[key];
+      if (!el || this.muted) return false;
+      try {
+        el.currentTime = 0;
+        if (vol !== undefined) el.volume = Math.min(1, vol);
+        const r = el.play();
+        if (r && r.catch) r.catch(function () {});
+        return true;
+      } catch (e2) { return false; }
+    },
+
     /* M: глушим всё, что звучит, — WebAudio, сэмплы через <audio> и разряды.
        Видео голограммы следит за Snd.muted сам. */
     setMuted: function (v) {
@@ -743,9 +803,21 @@
         try { el.muted = !!v; } catch (e2) {}
         if (v) { try { el.pause(); } catch (e2) {} }
       });
+      if (this.mobile) {
+        const self = this;
+        Object.keys(this.mobile).forEach(function (k) {
+          const el = self.mobile[k];
+          if (!el) return;
+          // разряды включаются только по близости к залу резонанса
+          const m = v || (k === 'sparks');
+          try { el.muted = m; } catch (e2) {}
+          if (v) { try { el.pause(); } catch (e2) {} }
+        });
+      }
     },
     /* проиграть сэмпл по имени; true — если звук реально пошёл */
     playSample: function (key, vol) {
+      if (TOUCH) return this.playMobile(key, vol);
       const ctx = this.ctx;
       if (this.samples && this.samples[key] && ctx) {
         const src = ctx.createBufferSource();
@@ -778,6 +850,7 @@
       this.door(heavy);
     },
     step: function () {
+      if (TOUCH) { this.playMobile('step'); return; }
       const ctx = this.ctx; if (!ctx) return;
       const t = ctx.currentTime;
       // шаг уходит и в сухой тракт, и в эхо: в зале слышно, как он отлетает от стен.
@@ -922,6 +995,7 @@
   function audioOn() {
     if (params.get('still')) return;
     Snd.init();
+    Snd.startMobile();
     if (Snd.ctx && Snd.ctx.state !== 'running') unlockWebAudio();
     if (!Snd.sparkEl) return;
     // Запасной <audio> нужен там, где WebAudio может не заработать.
