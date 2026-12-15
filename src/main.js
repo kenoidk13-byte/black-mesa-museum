@@ -283,6 +283,7 @@
 
   const keys = { fwd: 0, back: 0, left: 0, right: 0, run: 0 };
   let dragging = false, dragX = 0, dragY = 0, clickDrag = 0;
+  let resetTouchControls = null;   // только для мобильных кнопок; desktop не трогаем
 
   if (params.get('x') !== null) px = parseFloat(params.get('x')) || 0;
   if (params.get('z') !== null) pz = parseFloat(params.get('z')) || 0;
@@ -346,14 +347,26 @@
     const btnFwd = document.getElementById('tFwd');
     const btnBack = document.getElementById('tBack');
     const btnUse = document.getElementById('tUse');
+    const holdResets = [];
     function holdKey(btn, key) {
       if (!btn) return;
       let pid = null;
-      const release = function (e) {
-        if (pid !== null && e.pointerId !== pid) return;
+      const reset = function () {
         pid = null;
         keys[key] = 0;
         btn.classList.remove('on');
+      };
+      holdResets.push(reset);
+      const release = function (e) {
+        // Отпустили другой палец — движение не сбрасываем.
+        if (pid !== null && e && e.pointerId !== undefined && e.pointerId !== pid) return;
+        reset();
+      };
+      const releaseAnywhere = function (e) {
+        // Страховка: если Safari не доставил pointerup на саму кнопку
+        // (capture не сработал / палец ушёл за экран), снимаем залипшее
+        // движение по тому же pointerId. Другие пальцы не трогаем.
+        if (pid !== null && e.pointerId === pid) reset();
       };
       btn.addEventListener('pointerdown', function (e) {
         e.preventDefault(); e.stopPropagation();
@@ -363,6 +376,8 @@
       btn.addEventListener('pointerup', release);
       btn.addEventListener('pointercancel', release);
       btn.addEventListener('lostpointercapture', release);
+      window.addEventListener('pointerup', releaseAnywhere, true);
+      window.addEventListener('pointercancel', releaseAnywhere, true);
       btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     }
     holdKey(btnFwd, 'fwd');
@@ -395,10 +410,13 @@
       dragging = false;
       lookId = null;
     };
-    const resetTouchControls = function () {
+    resetTouchControls = function () {
       dragging = false;
       lookId = null;
       keys.fwd = 0; keys.back = 0;
+      // Сбрасываем и внутренний pointerId кнопок, иначе следующий жест
+      // может показаться «уже отпущенным» и движение залипнет.
+      holdResets.forEach(function (fn) { fn(); });
       if (btnFwd) btnFwd.classList.remove('on');
       if (btnBack) btnBack.classList.remove('on');
       if (btnUse) btnUse.classList.remove('on');
@@ -748,15 +766,20 @@
           return el;
         } catch (e2) { return null; }
       };
+      // Важно: iOS Safari игнорирует el.volume — элемент играет на 100%,
+      // сколько бы мы ни поставили. Поэтому громкость каждого мобильного
+      // звука запечена в самом файле (уровни приравнены к десктопным), а
+      // element.volume держим равным 1 и в Safari, и в других браузерах.
       this.mobile = {
         // Фона нет: этот почти неслышный файл только открывает media-сессию
         // в первом жесте, чтобы остальные <audio> играли и позже.
-        unlock: mk('assets/audio/unlock.wav', 0.02, false),
-        step: mk('assets/audio/walk-parquet.mp3', 0.05, false),
-        door: mk('assets/audio/doormove5.mp3', 0.7, false),
-        card: mk('assets/audio/wpn_select.mp3', 0.85, false),
-        valve: mk('assets/audio/valve-logo-1998.mp3', 0.8, false),
-        sparks: mk('assets/audio/sparks-electric.mp3', 0.55, true)
+        unlock: mk('assets/audio/unlock.wav', 1, false),
+        step: mk('assets/audio/step-mobile.mp3', 1, false),
+        stepRun: mk('assets/audio/step-run-mobile.mp3', 1, false),
+        door: mk('assets/audio/door-mobile.mp3', 1, false),
+        card: mk('assets/audio/card-mobile.mp3', 1, false),
+        valve: mk('assets/audio/valve-mobile.mp3', 1, false),
+        sparks: mk('assets/audio/sparks-mobile.mp3', 1, true)
       };
       if (this.mobile.sparks) this.mobile.sparks.muted = true;
     },
@@ -774,7 +797,10 @@
       const el = this.mobile && this.mobile[key];
       if (!el || this.muted) return false;
       try {
-        if (vol !== undefined) el.volume = Math.min(1, vol);
+        // Громкость уже в файле. Если ещё и выставлять el.volume, то в
+        // браузерах, где он работает, звук стал бы тише, а в Safari — остался
+        // бы тем же: рассинхрон между устройствами.
+        try { el.volume = 1; } catch (e2) {}
         if (rate !== undefined) el.playbackRate = Math.max(0.5, Math.min(2, rate));
         // currentTime до загрузки метаданных кидает ошибку на iOS — из-за
         // этого первые шаги/двери молчали. Перематываем только если готово.
@@ -862,9 +888,14 @@
     step: function (running) {
       // Живой паркет: бег чуть выше и быстрее, но оба варианта намеренно тихие.
       const rate = (running ? 1.22 : 0.96) + Math.random() * (running ? 0.10 : 0.08);
-      const vol = TOUCH ? (running ? 0.06 : 0.05) : (running ? 0.07 : 0.055);
+      if (TOUCH) {
+        // Разные файлы с разной запечённой громкостью: ходьба и бег должны
+        // совпадать с десктопом, где level = vol * master(0.5).
+        this.playMobile(running ? 'stepRun' : 'step', 1, rate);
+        return;
+      }
+      const vol = running ? 0.07 : 0.055;
       if (this.playSample('step', vol, { rate: rate, wet: 0.35 })) return;
-      if (TOUCH) return;
       const ctx = this.ctx; if (!ctx || !this.noise) return;
       const t = ctx.currentTime;
       const noise = this.noise;
@@ -1138,6 +1169,7 @@
   function openCard(ex) {
     activeEx = ex;
     cardOpen = true;
+    if (TOUCH && resetTouchControls) resetTouchControls();
     const ei = exhibits.indexOf(ex);
     if (ei >= 0) { seenExhibits.add(ei); updateProgress(); }
     cardTitle.textContent = ex.title;
@@ -1160,6 +1192,7 @@
   function closeCard() {
     if (!cardOpen) return;
     cardOpen = false;
+    if (TOUCH && resetTouchControls) resetTouchControls();
     activeEx = null;
     if (cardShowRAF) { cancelAnimationFrame(cardShowRAF); cardShowRAF = 0; }
     if (cardOverlayRAF) { cancelAnimationFrame(cardOverlayRAF); cardOverlayRAF = 0; }
@@ -1181,6 +1214,7 @@
       // включение отзывается тем же щелчком, что и карточки витрин.
       // Гашение щёлкает только если проектор был на виду: E по ещё не
       // поднявшемуся столбу не должно звучать в пустоте.
+      if (TOUCH && resetTouchControls) resetTouchControls();
       const was = (HOLO.debug ? HOLO.debug() : null);
       const r = HOLO.toggle();
       if (r === 'on' || (r === 'off' && was && was.b >= 0)) Snd.card();
