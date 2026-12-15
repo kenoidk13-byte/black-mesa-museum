@@ -492,10 +492,23 @@
   }
 
   /* ------------------------- звук ------------------------- */
+  // Восемь запечённых уровней для одного <audio>. На iOS несколько
+  // одновременно созданных аудиоэлементов вели себя ненадёжно, поэтому
+  // меняем src у одного и того же элемента, а не переключаем элементы.
+  const SPARK_LEVELS = [
+    'assets/audio/sparks-mobile-0.wav',
+    'assets/audio/sparks-mobile-1.wav',
+    'assets/audio/sparks-mobile-2.wav',
+    'assets/audio/sparks-mobile-3.wav',
+    'assets/audio/sparks-mobile-4.wav',
+    'assets/audio/sparks-mobile-5.wav',
+    'assets/audio/sparks-mobile-6.wav',
+    'assets/audio/sparks-mobile-7.wav'
+  ];
   const Snd = {
     ctx: null, master: null, noise: null, muted: false, verb: null, echo: null,
     sparkFallbackOn: false, sparkArmed: false,
-    sparkEls: null, sparkIdx: 0,   // только мобильные уровни разрядов
+    sparkIdx: 0, sparkStarted: false,  // мобильный уровень разрядов (один элемент)
     mobile: null,
     init: function () {
       if (this.ctx !== null) {
@@ -702,49 +715,56 @@
       }
       near = Math.max(0, Math.min(1, near));
       this.sparkNear = near;
-      // мобильный путь: разряды через <audio>, запускаются только рядом с залом
+      // мобильный путь: разряды через один <audio>, запускаются только рядом с залом
       if (TOUCH && this.mobile && this.mobile.sparks) {
-        const levels = this.sparkEls || [];
+        const sEl = this.mobile.sparks;
         const want = !this.muted && near > 0.10;
         if (!want) {
-          levels.forEach(function (el) {
-            if (!el) return;
-            try { el.muted = true; } catch (e2) {}
-            if (!el.paused) { try { el.pause(); } catch (e2) {} }
-          });
+          try { sEl.muted = true; } catch (e2) {}
+          if (!sEl.paused) { try { sEl.pause(); } catch (e2) {} }
+          this.sparkStarted = false;
           return;
         }
-        // Восемь ступеней с гистерезисом: при подходе к двери 4 громкость
-        // растёт плавно, как у десктопа, но без гейна и без перемотки каждый кадр.
-        const up = [0, 0.14, 0.20, 0.28, 0.38, 0.50, 0.64, 0.80];
-        const down = [0.10, 0.16, 0.24, 0.34, 0.46, 0.60, 0.76, 0.90];
-        let idx = Math.max(0, Math.min(levels.length - 1, this.sparkIdx || 0));
-        while (idx < levels.length - 1 && near > up[idx + 1]) idx++;
-        while (idx > 0 && near < down[idx]) idx--;
-        const cur = levels[idx];
-        if (idx !== this.sparkIdx && cur) {
-          const old = levels[this.sparkIdx] || this.mobile.sparks;
-          const pos = old && old.readyState >= 1 ? old.currentTime : 0;
-          if (cur.readyState >= 1) {
-            try { cur.currentTime = pos; } catch (e2) {}
-          } else {
-            try { cur.load(); } catch (e2) {}
-          }
-          try { cur.volume = 1; cur.muted = false; } catch (e2) {}
+        // Первый запуск — с уже загруженного src 0, без смены файла в жесте.
+        // iOS надёжнее запускает именно тот элемент, что был в первом жесте.
+        if (!this.sparkStarted) {
+          try { sEl.muted = false; } catch (e2) {}
           try {
-            const r = cur.play();
+            const r = sEl.play();
             if (r && r.catch) r.catch(function () {});
           } catch (e2) {}
-          this.sparkIdx = idx;
-          this.mobile.sparks = cur;
-          if (old && old !== cur) {
-            try { old.muted = true; old.pause(); } catch (e2) {}
-          }
-        } else if (cur) {
-          try { cur.muted = false; } catch (e2) {}
-          if (cur.paused) {
+          this.sparkIdx = 0;
+          this.sparkStarted = true;
+          return;
+        }
+        // Восемь ступеней с гистерезисом: громкость растёт при подходе к двери 4,
+        // но меняем только src у одного элемента — не создаём новые <audio>.
+        const up = [0, 0.14, 0.20, 0.28, 0.38, 0.50, 0.64, 0.80];
+        const down = [0.10, 0.16, 0.24, 0.34, 0.46, 0.60, 0.76, 0.90];
+        let idx = Math.max(0, Math.min(SPARK_LEVELS.length - 1, this.sparkIdx || 0));
+        while (idx < SPARK_LEVELS.length - 1 && near > up[idx + 1]) idx++;
+        while (idx > 0 && near < down[idx]) idx--;
+        if (idx !== this.sparkIdx) {
+          try {
+            sEl.muted = true;
+            sEl.src = SPARK_LEVELS[idx];
+            sEl.load();
+            const r = sEl.play();
+            if (r && r.catch) r.catch(function () {});
+            this.sparkIdx = idx;
+          } catch (e2) {
+            // Если смена src не удалась, продолжаем играть прежний файл.
+            try { sEl.muted = false; } catch (e3) {}
             try {
-              const r = cur.play();
+              const r = sEl.play();
+              if (r && r.catch) r.catch(function () {});
+            } catch (e3) {}
+          }
+        } else {
+          try { sEl.muted = false; } catch (e2) {}
+          if (sEl.paused) {
+            try {
+              const r = sEl.play();
               if (r && r.catch) r.catch(function () {});
             } catch (e2) {}
           }
@@ -809,26 +829,13 @@
         door: mk('assets/audio/door-mobile.mp3', 1, false),
         card: mk('assets/audio/card-mobile.mp3', 1, false),
         valve: mk('assets/audio/valve-mobile.mp3', 1, false),
-        // Восемь запечённых уровней: на мобильном el.volume игнорируется,
-        // поэтому нарастание к двери 4 делаем сменой файла, а не гейном.
-        // Каждый файл — бесшовная петля со сглаженным стыком.
-        sparks: null
+        // Один элемент, как в рабочей версии. Громкость меняется подменой
+        // src на один из восьми запечённых файлов — iOS это переносит.
+        sparks: mk(SPARK_LEVELS[0], 1, true)
       };
-      this.sparkEls = [
-        mk('assets/audio/sparks-mobile-0.wav', 1, true),
-        mk('assets/audio/sparks-mobile-1.wav', 1, true),
-        mk('assets/audio/sparks-mobile-2.wav', 1, true),
-        mk('assets/audio/sparks-mobile-3.wav', 1, true),
-        mk('assets/audio/sparks-mobile-4.wav', 1, true),
-        mk('assets/audio/sparks-mobile-5.wav', 1, true),
-        mk('assets/audio/sparks-mobile-6.wav', 1, true),
-        mk('assets/audio/sparks-mobile-7.wav', 1, true)
-      ];
-      this.sparkEls.forEach(function (el) {
-        if (el) { try { el.muted = true; } catch (e2) {} }
-      });
+      if (this.mobile.sparks) this.mobile.sparks.muted = true;
       this.sparkIdx = 0;
-      this.mobile.sparks = this.sparkEls[0];
+      this.sparkStarted = false;
     },
     /* первый жест: тихо открываем media-сессию. Никакого фонового гула,
        разряды стартуют только рядом с залом резонанса. */
@@ -885,11 +892,6 @@
           }
         });
       }
-      (this.sparkEls || []).forEach(function (el) {
-        if (!el) return;
-        try { el.muted = !!v; } catch (e2) {}
-        if (v) { try { el.pause(); } catch (e2) {} }
-      });
     },
     /* проиграть сэмпл по имени; true — если звук реально пошёл */
     playSample: function (key, vol, opts) {
