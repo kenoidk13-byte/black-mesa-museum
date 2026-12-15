@@ -689,7 +689,8 @@
         const want = !this.muted && near > 0.12;
         if (want && sEl.paused) {
           try {
-            sEl.currentTime = 0;
+            if (sEl.readyState >= 1) sEl.currentTime = 0;
+            else sEl.load();
             const r = sEl.play();
             if (r && r.catch) r.catch(function () {});
           } catch (e2) {}
@@ -744,7 +745,9 @@
         } catch (e2) { return null; }
       };
       this.mobile = {
-        ambient: mk('assets/audio/ambient.wav', 0.45, true),
+        // Фона нет: этот почти неслышный файл только открывает media-сессию
+        // в первом жесте, чтобы остальные <audio> играли и позже.
+        unlock: mk('assets/audio/unlock.wav', 0.02, false),
         step: mk('assets/audio/walk-parquet.mp3', 0.05, false),
         door: mk('assets/audio/doormove5.mp3', 0.7, false),
         card: mk('assets/audio/wpn_select.mp3', 0.85, false),
@@ -753,12 +756,12 @@
       };
       if (this.mobile.sparks) this.mobile.sparks.muted = true;
     },
-    /* первый жест: запускаем только фоновый гул. Разряды не трогаем —
-       они стартуют позже, когда зритель подойдёт к залу резонанса. */
+    /* первый жест: тихо открываем media-сессию. Никакого фонового гула,
+       разряды стартуют только рядом с залом резонанса. */
     startMobile: function () {
       this.initMobile();
       if (!this.mobile) return;
-      const el = this.mobile.ambient;
+      const el = this.mobile.unlock;
       if (!el) return;
       try { const r = el.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
     },
@@ -767,9 +770,15 @@
       const el = this.mobile && this.mobile[key];
       if (!el || this.muted) return false;
       try {
-        el.currentTime = 0;
         if (vol !== undefined) el.volume = Math.min(1, vol);
         if (rate !== undefined) el.playbackRate = Math.max(0.5, Math.min(2, rate));
+        // currentTime до загрузки метаданных кидает ошибку на iOS — из-за
+        // этого первые шаги/двери молчали. Перематываем только если готово.
+        if (el.readyState >= 1) {
+          try { el.currentTime = 0; } catch (e2) {}
+        } else {
+          try { el.load(); } catch (e2) {}
+        }
         const r = el.play();
         if (r && r.catch) r.catch(function () {});
         return true;
@@ -796,8 +805,6 @@
           try { el.muted = !!v; } catch (e2) {}
           if (v) {
             try { el.pause(); } catch (e2) {}
-          } else if (k === 'ambient') {
-            try { const r = el.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
           }
         });
       }
