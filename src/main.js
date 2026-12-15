@@ -380,6 +380,14 @@
       dragging = false;
       lookId = null;
     };
+    const resetTouchControls = function () {
+      dragging = false;
+      lookId = null;
+      keys.fwd = 0; keys.back = 0;
+      if (btnFwd) btnFwd.classList.remove('on');
+      if (btnBack) btnBack.classList.remove('on');
+      if (btnUse) btnUse.classList.remove('on');
+    };
     stageEl.addEventListener('pointerdown', function (e) {
       if (e.target.closest && e.target.closest('#touch, #card, #card-overlay')) return;
       if (lookId !== null) return;
@@ -394,11 +402,15 @@
       if (!dragging || e.pointerId !== lookId) return;
       const dx = e.clientX - dragX, dy = e.clientY - dragY;
       dragX = e.clientX; dragY = e.clientY;
-      rotateView(dx, dy);
+      if (dx || dy) rotateView(dx, dy);
     });
     stageEl.addEventListener('pointerup', endLook);
     stageEl.addEventListener('pointercancel', endLook);
     stageEl.addEventListener('lostpointercapture', endLook);
+    window.addEventListener('blur', resetTouchControls);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) resetTouchControls();
+    });
   }
 
   /* --------------------- столкновения --------------------- */
