@@ -54,6 +54,21 @@
   scene.traverse(function (o) {
     if (o.userData && o.userData.blurPane) blurPanes.push(o);
   });
+  // статические позиции для быстрой проверки: blur-pass дорогой (второй рендер
+  // сцены), поэтому запускаем его только рядом с матовыми дверями. Створки
+  // сдвигаются всего на ~1.7 м — запас радиуса это покрывает.
+  const blurPanePos = [];
+  let blurReady = false;
+  let blurSkip = 0;
+  const BLUR_NEAR2 = 13 * 13;
+  if (blurPanes.length) {
+    scene.updateMatrixWorld(true);
+    const _bp = new THREE.Vector3();
+    for (let i = 0; i < blurPanes.length; i++) {
+      blurPanes[i].getWorldPosition(_bp);
+      blurPanePos.push(_bp.x, _bp.z);
+    }
+  }
   const doors = level.doors;
   const exhibits = level.exhibits;
   const proxies = exhibits.map(function (e) { return e.proxy; });
@@ -580,6 +595,13 @@
             .then(function (buf) { self.startSparks(buf); })
             .catch(function (e) {
               self.sparkErr = true;
+              // Если WebAudio-декод не удался, включаем запасной <audio> (Safari fallback).
+              if (self.sparkEl && !self.sparkGain) {
+                self.sparkFallbackOn = true;
+                self.sparkArmed = false;
+                self.sparkEl.muted = !!self.muted;
+                try { const r = self.sparkEl.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
+              }
               try { console.warn('sparks: mp3 fetch/decode failed', e); } catch (e2) {}
             });
         }
@@ -853,21 +875,34 @@
     Snd.init();
     if (Snd.ctx && Snd.ctx.state === 'suspended') Snd.ctx.resume();
     if (!Snd.sparkEl) return;
-    // Запасной <audio> включается при любом протоколе: по сети fetch mp3
-    // может не пройти (прокси, кэш, блокировка), и тогда WebAudio-ветка
-    // молчит даже при работающем контексте. play() просим прямо в жесте —
-    // отложенный вызов Safari отклонит. Пока не ясно, заработает WebAudio
-    // или нет, элемент держим на нуле.
+    // Запасной <audio> нужен там, где WebAudio может не заработать.
+    // На мобильных (особенно iOS Safari) volume программно игнорируется,
+    // поэтому preemptive fallback нельзя «включить тихо» — он сыграет в полную
+    // громкость сразу при первом жесте. На touch не армим fallback заранее:
+    // если WebAudio запустится — ок, если декод упадёт — catch включит fallback.
+    if (TOUCH) return;
     Snd.sparkArmed = true;
+    Snd.sparkEl.muted = true;
+    Snd.sparkEl.volume = 0;
     try { const r = Snd.sparkEl.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
     setTimeout(function () {
       if (!Snd.sparkEl) return;
-      if (Snd.sparkGain && Snd.ctx && Snd.ctx.state === 'running') {
+      const ctx = Snd.ctx;
+      const webAudioOk = Snd.sparkGain && ctx && ctx.state === 'running';
+      const webAudioPending = location.protocol !== 'file:' && !Snd.sparkGain && ctx && ctx.state === 'running' && !Snd.sparkErr;
+      if (webAudioOk) {
         Snd.sparkArmed = false;
         Snd.sparkFallbackOn = false;
+        Snd.sparkEl.muted = true;
         try { Snd.sparkEl.pause(); } catch (e2) {}
+      } else if (webAudioPending) {
+        Snd.sparkArmed = true; // startSparks()/catch решат позже
+        Snd.sparkFallbackOn = false;
+        Snd.sparkEl.muted = true;
+        Snd.sparkEl.volume = 0;
       } else {
         Snd.sparkFallbackOn = true;
+        Snd.sparkEl.muted = !!Snd.muted;
       }
     }, 500);
   }
@@ -1471,14 +1506,35 @@
 
     drawHud();
 
-    // проход для размытия: те же стены и экспонаты, но без самих стёкол
+    // проход для размытия: те же стены и экспонаты, но без самих стёкол.
+    // Дорогой второй рендер запускаем рядом с матовыми дверями каждый кадр,
+    // а далеко — раз в несколько кадров: это сохраняет экономию, но убирает
+    // заметный "прыжок/залипание" размытия при пересечении границы радиуса.
     if (blurPanes.length) {
-      for (let i = 0; i < blurPanes.length; i++) blurPanes[i].visible = false;
-      renderer.setRenderTarget(rtGlass);
-      renderer.render(scene, camera);
-      for (let i = 0; i < blurPanes.length; i++) blurPanes[i].visible = true;
-      const bsh = blurPanes[0].material.userData.shader;
-      if (bsh) bsh.uniforms.uBlurTex.value = rtGlass.texture;
+      let nearBlur = !blurReady;
+      if (!nearBlur) {
+        for (let i = 0; i < blurPanePos.length; i += 2) {
+          const dx = px - blurPanePos[i];
+          const dz = pz - blurPanePos[i + 1];
+          if (dx * dx + dz * dz < BLUR_NEAR2) { nearBlur = true; break; }
+        }
+      }
+      let needBlur = nearBlur;
+      if (!needBlur) {
+        if (blurSkip <= 0) { needBlur = true; blurSkip = 3; }
+        else blurSkip -= 1;
+      } else {
+        blurSkip = 0;
+      }
+      if (needBlur) {
+        for (let i = 0; i < blurPanes.length; i++) blurPanes[i].visible = false;
+        renderer.setRenderTarget(rtGlass);
+        renderer.render(scene, camera);
+        for (let i = 0; i < blurPanes.length; i++) blurPanes[i].visible = true;
+        const bsh = blurPanes[0].material.userData.shader;
+        if (bsh) bsh.uniforms.uBlurTex.value = rtGlass.texture;
+        blurReady = true;
+      }
     }
 
     renderer.setRenderTarget(rt);
