@@ -333,13 +333,21 @@
     const btnUse = document.getElementById('tUse');
     function holdKey(btn, key) {
       if (!btn) return;
+      let pid = null;
+      const release = function (e) {
+        if (pid !== null && e.pointerId !== pid) return;
+        pid = null;
+        keys[key] = 0;
+        btn.classList.remove('on');
+      };
       btn.addEventListener('pointerdown', function (e) {
         e.preventDefault(); e.stopPropagation();
-        audioOn(); keys[key] = 1; btn.classList.add('on');
+        audioOn(); keys[key] = 1; pid = e.pointerId; btn.classList.add('on');
         try { btn.setPointerCapture(e.pointerId); } catch (err) { /* не критично */ }
       });
-      btn.addEventListener('pointerup', function () { keys[key] = 0; btn.classList.remove('on'); });
-      btn.addEventListener('pointercancel', function () { keys[key] = 0; btn.classList.remove('on'); });
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointercancel', release);
+      btn.addEventListener('lostpointercapture', release);
       btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     }
     holdKey(btnFwd, 'fwd');
@@ -359,28 +367,38 @@
       btnUse.addEventListener('pointerup', function () { btnUse.classList.remove('on'); });
       btnUse.addEventListener('pointercancel', function () { btnUse.classList.remove('on'); });
     }
-    // палец ушёл с кнопки, не отпустив её, — движение всё равно прекращаем
-    window.addEventListener('pointerup', function () {
-      keys.fwd = 0; keys.back = 0;
-      if (btnFwd) btnFwd.classList.remove('on');
-      if (btnBack) btnBack.classList.remove('on');
-    });
 
     // Обзор: на телефоне тянем палец где угодно — по кадру или по чёрному
     // полю вокруг него (в портрете кадр — узкая полоса, целиться в неё
     // неудобно). Кнопки и карточка событие не перехватывают.
+    // Важно: отслеживаем pointerId, иначе второй палец (например, кнопка
+    // движения) даёт скачки камеры, а отпускание пальца обзора гасит ходьбу.
     const stageEl = document.getElementById('stage');
+    let lookId = null;
+    const endLook = function (e) {
+      if (lookId === null || e.pointerId !== lookId) return;
+      dragging = false;
+      lookId = null;
+    };
     stageEl.addEventListener('pointerdown', function (e) {
       if (e.target.closest && e.target.closest('#touch, #card, #card-overlay')) return;
+      if (lookId !== null) return;
       audioOn();
-      dragging = true; dragX = e.clientX; dragY = e.clientY;
+      dragging = true;
+      lookId = e.pointerId;
+      dragX = e.clientX;
+      dragY = e.clientY;
+      try { stageEl.setPointerCapture(e.pointerId); } catch (err) { /* не критично */ }
     });
     stageEl.addEventListener('pointermove', function (e) {
-      if (!dragging) return;
+      if (!dragging || e.pointerId !== lookId) return;
       const dx = e.clientX - dragX, dy = e.clientY - dragY;
       dragX = e.clientX; dragY = e.clientY;
       rotateView(dx, dy);
     });
+    stageEl.addEventListener('pointerup', endLook);
+    stageEl.addEventListener('pointercancel', endLook);
+    stageEl.addEventListener('lostpointercapture', endLook);
   }
 
   /* --------------------- столкновения --------------------- */
@@ -1167,7 +1185,14 @@
     clickDrag += Math.abs(dx) + Math.abs(dy);
     rotateView(dx, dy);
   });
-  window.addEventListener('pointerup', function () { dragging = false; });
+  window.addEventListener('pointerup', function () {
+    if (TOUCH) return; // на телефоне обзор привязан к pointerId в stage-обработчиках
+    dragging = false;
+  });
+  window.addEventListener('pointercancel', function () {
+    if (TOUCH) return;
+    dragging = false;
+  });
 
   /* ------------------------- размер ------------------------- */
   function resize() {
