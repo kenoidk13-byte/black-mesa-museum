@@ -703,50 +703,19 @@
       this.sparkNear = near;
       // мобильный путь: разряды через <audio>, запускаются только рядом с залом
       if (TOUCH && this.mobile && this.mobile.sparks) {
-        const levels = this.mobile.sparkEls || [];
+        const sEl = this.mobile.sparks;
         const want = !this.muted && near > 0.12;
-        if (!want) {
-          levels.forEach(function (el) {
-            if (!el) return;
-            try { el.muted = true; } catch (e2) {}
-            if (!el.paused) { try { el.pause(); } catch (e2) {} }
-          });
-          return;
-        }
-        // Четыре запечённых уровня с гистерезисом: при ходьбе переключение
-        // происходит не чаще одного раза на зону, а не каждый кадр.
-        let idx = Math.max(0, levels.indexOf(this.mobile.sparks));
-        if (near > 0.18 && idx < 1) idx = 1;
-        if (near < 0.14 && idx > 0) idx = 0;
-        if (near > 0.38 && idx < 2) idx = 2;
-        if (near < 0.34 && idx > 1) idx = 1;
-        if (near > 0.70 && idx < 3) idx = 3;
-        if (near < 0.66 && idx > 2) idx = 2;
-        const next = levels[idx];
-        const old = this.mobile.sparks;
-        if (next && next !== old) {
-          // Продолжаем с того же места — смена громкости не обрывает треск.
-          const pos = old && old.readyState >= 1 ? old.currentTime : 0;
-          if (next.readyState >= 1) {
-            try { next.currentTime = pos % 2.7906; } catch (e2) {}
-          }
-          try { next.volume = 1; next.muted = false; } catch (e2) {}
+        // Элемент создаётся заглушённым, чтобы не играть в вестибюле.
+        try { sEl.muted = !want; } catch (e2) {}
+        if (want && sEl.paused) {
           try {
-            const r = next.play();
+            if (sEl.readyState >= 1) sEl.currentTime = 0;
+            else sEl.load();
+            const r = sEl.play();
             if (r && r.catch) r.catch(function () {});
           } catch (e2) {}
-          this.mobile.sparks = next;
-          if (old) {
-            try { old.muted = true; old.pause(); } catch (e2) {}
-          }
-        } else if (next) {
-          try { next.muted = false; } catch (e2) {}
-          if (next.paused) {
-            try {
-              const r = next.play();
-              if (r && r.catch) r.catch(function () {});
-            } catch (e2) {}
-          }
+        } else if (!want && !sEl.paused) {
+          try { sEl.pause(); } catch (e2) {}
         }
         return;
       }
@@ -808,22 +777,11 @@
         door: mk('assets/audio/door-mobile.mp3', 1, false),
         card: mk('assets/audio/card-mobile.mp3', 1, false),
         valve: mk('assets/audio/valve-mobile.mp3', 1, false),
-        // iOS игнорирует el.volume, поэтому громкость разрядов запечена в
-        // четырёх копиях файла. Переключаем их только на границах зон — без
-        // постоянной перемотки, из-за которой звук «заикался» при ходьбе.
-        sparkEls: [
-          mk('assets/audio/sparks-mobile-far.mp3', 1, true),
-          mk('assets/audio/sparks-mobile-mid.mp3', 1, true),
-          mk('assets/audio/sparks-mobile-near.mp3', 1, true),
-          mk('assets/audio/sparks-mobile-full.mp3', 1, true)
-        ],
-        sparks: null
+        // Один циклический элемент — как в версии, где электричество работало.
+        // Громкость запечена в файле (уровень -23.7 dB), el.volume = 1.
+        sparks: mk('assets/audio/sparks-mobile.mp3', 1, true)
       };
-      this.mobile.sparkEls.forEach(function (el) {
-        if (!el) return;
-        try { el.muted = true; } catch (e2) {}
-      });
-      this.mobile.sparks = this.mobile.sparkEls[0];
+      if (this.mobile.sparks) this.mobile.sparks.muted = true;
     },
     /* первый жест: тихо открываем media-сессию. Никакого фонового гула,
        разряды стартуют только рядом с залом резонанса. */
@@ -873,13 +831,6 @@
         const self = this;
         Object.keys(this.mobile).forEach(function (k) {
           const el = self.mobile[k];
-          if (!el || k === 'sparkEls') return;   // массив обработаем ниже
-          try { el.muted = !!v; } catch (e2) {}
-          if (v) {
-            try { el.pause(); } catch (e2) {}
-          }
-        });
-        (this.mobile.sparkEls || []).forEach(function (el) {
           if (!el) return;
           try { el.muted = !!v; } catch (e2) {}
           if (v) {
