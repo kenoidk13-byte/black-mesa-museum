@@ -509,6 +509,7 @@
     ctx: null, master: null, noise: null, muted: false, verb: null, echo: null,
     sparkFallbackOn: false, sparkArmed: false,
     sparkIdx: 0, sparkStarted: false,  // мобильный уровень разрядов (один элемент)
+    mobileUnlocked: false,
     mobile: null,
     init: function () {
       if (this.ctx !== null) {
@@ -841,9 +842,13 @@
        разряды стартуют только рядом с залом резонанса. */
     startMobile: function () {
       this.initMobile();
-      if (!this.mobile) return;
+      if (!this.mobile || this.mobileUnlocked) return;
       const el = this.mobile.unlock;
       if (!el) return;
+      // iOS: запуск другого <audio> глушит уже играющие звуки. Разблокировку
+      // играем один раз за всю сессию — иначе каждое нажатие «вперёд/назад»
+      // обрывало электричество и шаги.
+      this.mobileUnlocked = true;
       try { const r = el.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
     },
     playMobile: function (key, vol, rate) {
@@ -1130,10 +1135,10 @@
   function audioOn() {
     if (params.get('still')) return;
     Snd.init();
-    Snd.startMobile();
     if (Snd.ctx && Snd.ctx.state !== 'running') unlockWebAudio();
     if (audioUnlocked) return;
     audioUnlocked = true;
+    Snd.startMobile();   // только в первом жесте
     if (!Snd.sparkEl) return;
     // Запасной <audio> нужен там, где WebAudio может не заработать.
     // На мобильных (особенно iOS Safari) volume программно игнорируется,
