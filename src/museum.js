@@ -2419,15 +2419,15 @@
     addLight(-5.95, 3.10, -28.7, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
     addLight(5.95, 3.10, -20.5, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
     addLight(5.95, 3.10, -28.7, 0.88, 0.97, 0.90, 0.32, 4.6, 0, 0);
-    addLight(-4.55, 1.55, -21.0, GREEN[0], GREEN[1], GREEN[2], 0.95, 3.2, 0, 0);
-    addLight(4.55, 1.45, -24.25, GREEN[0], GREEN[1], GREEN[2], 0.85, 3.0, 0, 0);
-    addLight(4.55, 1.45, -21.0, GREEN[0], GREEN[1], GREEN[2], 0.85, 3.0, 0, 0);
+    addLight(-4.55, 1.55, -21.30, GREEN[0], GREEN[1], GREEN[2], 0.95, 3.2, 0, 0);
+    addLight(4.55, 1.45, -24.40, GREEN[0], GREEN[1], GREEN[2], 0.85, 3.0, 0, 0);
+    addLight(4.55, 1.45, -21.30, GREEN[0], GREEN[1], GREEN[2], 0.85, 3.0, 0, 0);
     // Зелёная подсветка витрины вортигонта раньше стояла прямо над диском
     // (1.35) и запекалась в его основание — низ светился зелёным кругом, не
     // как у зомби. Подняли её к верхней раме и сузили радиус: стекло и рама
     // остаются с ксеновым оттенком, а пьедестал и диск — нейтральные.
-    addLight(-4.55, 2.30, -27.55, GREEN[0], GREEN[1], GREEN[2], 0.55, 1.9, 0, 0);
-    addLight(4.55, 1.35, -27.55, GREEN[0], GREEN[1], GREEN[2], 0.90, 3.0, 0, 0);
+    addLight(-4.55, 2.30, -27.50, GREEN[0], GREEN[1], GREEN[2], 0.55, 1.9, 0, 0);
+    addLight(4.55, 1.35, -27.50, GREEN[0], GREEN[1], GREEN[2], 0.90, 3.0, 0, 0);
     addLight(0, 3.10, -17.6, 1.0, 0.55, 0.35, 0.60, 3.4, 0, 0);          // красная лампа у прохода
 
     // зал резонанса
@@ -2802,7 +2802,7 @@
 
     /* ---------------- ксенобиология ---------------- */
     // витрина с хедкрабом — на левой линии, ближе ко входу
-    const hcX = -4.55, hcZ = -21.00;
+    const hcX = -4.55, hcZ = -21.30;
     glassCase(hcX, hcZ, 1.15, 1.15, 0.90, 1.06, 'Headcrab', 'SPECIMEN X-07', 'right');
     addCyl(0.36, 0.40, 0.17, 18, hcX, 1.195, hcZ, M.metalDark);
     addCyl(0.412, 0.412, 0.035, 18, hcX, 1.262, hcZ, M.brass);
@@ -2825,7 +2825,7 @@
     // Нихилант — слева, ближе ко входу, перед витриной хедкраба. В игре он
     // висит в воздухе, не касаясь пола; здесь он так же просто парит в
     // камере — без пьедестала, кольца и всякой опоры.
-    const nhX = -4.55, nhZ = -18.20;
+    const nhX = -4.55, nhZ = -18.20;   // 1-й ряд: -18.20
     glassCase(nhX, nhZ, 1.55, 1.55, 1.95, 0.50, 'Nihilanth', 'SPECIMEN X-00', 'right');
     mountNihilanth(nhX, 0.62, nhZ, 1.34);
     addExhibit(
@@ -2840,7 +2840,7 @@
     );
     // биобанк — отдельный стеклянный куб на правой линии, в глубине зала,
     // а не полка на стене: банки стоят в два яруса и видны со всех сторон
-    const bkX = 4.55, bkZ = -24.25;
+    const bkX = 4.55, bkZ = -24.40;
     glassCase(bkX, bkZ, 1.15, 1.15, 1.20, 0.55, 'Biobank · Series C', 'LAB C-33', 'left');
     addBox(1.04, 0.035, 1.04, bkX, 1.13, bkZ, M.metal);
     addBox(0.13, 0.16, 0.09, bkX + 0.40, 0.42, bkZ + 0.620, M.metalDark);
@@ -2865,7 +2865,7 @@
       'Five vessels of preserved Xen biomass. The fluid glows from a faint gamma background; the dosimeter on the stand reads almost normal, though the needle blinks now and then. Sealed by lab C-33; the seal has been trying to peel off for three quarters, and nobody wants to sign a paper saying everything is under control. The labels on the jars are written in a hand that looks like hurry, before it gets away.'
     );
     // кладка яиц — на правой линии, напротив хедкраба
-    const egX = 4.55, egZ = -21.00;
+    const egX = 4.55, egZ = -21.30;
     const egTop = glassCase(egX, egZ, 1.35, 1.35, 0.95, 1.02, 'Hatching Chamber', 'CLUTCH · X-12', 'left');
     for (let i = 0; i < 16; i++) {
       const a = i / 16 * Math.PI * 2 + 0.2;
@@ -2912,7 +2912,7 @@
       'Eggs taken from a nest on the lower level. The shell is warm to the touch even after all these years; according to the records one egg is still listed as inert. Next to it lies an observation log missing its last pages, and those pages held scribbles in the spirit of do not touch, even if it moves. The temperature sensor blinks orange, as if missing its instructions.'
     );
     // стеклянная камера с настоящим зомби у левой стены
-    const zx = -4.55, zz = -24.25;
+    const zx = -4.55, zz = -24.40;
     const zcTop = glassCase(zx, zz, 1.55, 1.55, 1.95, 0.50, 'Zombie', 'SPECIMEN X-09', 'right');
     addBox(1.61, 0.040, 1.61, zx, 0.062, zz, M.hazard);
     const zFoot = turnDisc(zx, zcTop + 0.05, zz, 0.47);
@@ -2931,7 +2931,7 @@
     // симметрично Нихиланту. В игре он свешивался с потолка над проходом;
     // здесь подвешен на анкере с внутренней стороны камеры, а балка над
     // проходом осталась как деталь перекрытия.
-    const bgX = 4.55, bgZ = -18.20;
+    const bgX = 4.55, bgZ = -18.20;   // 1-й ряд: -18.20
     const bgBase = glassCase(bgX, bgZ, 1.45, 1.45, 2.00, 0.45, 'Barnacle', 'SPECIMEN B-1', 'left');
     addBox(1.51, 0.036, 1.51, bgX, 0.058, bgZ, M.hazard);
     const darkFlesh = new THREE.MeshBasicMaterial({ color: 0x241610, vertexColors: true, fog: true });
@@ -2971,7 +2971,7 @@
     /* ---- четвёртый ряд витрин: вортигонт слева, тентакл справа ---- */
     // Вортигонт стоит на поворотном диске в витрине того же размера, что у
     // зомби: ряд продолжает левую линию «персонажей».
-    const vtX = -4.55, vtZ = -27.55;
+    const vtX = -4.55, vtZ = -27.50;
     const vtBase = glassCase(vtX, vtZ, 1.55, 1.55, 1.95, 0.50, 'Vortigaunt', 'SPECIMEN X-14', 'right');
     addBox(1.61, 0.040, 1.61, vtX, 0.062, vtZ, M.hazard);
     const vtFoot = turnDisc(vtX, vtBase + 0.05, vtZ, 0.47);
@@ -2989,7 +2989,7 @@
 
     // Тентакл — в высокой камере напротив. Он растёт снизу, поэтому стоит
     // прямо на дне камеры, без поворотного диска: только страховочный кант.
-    const tnX = 4.55, tnZ = -27.55;
+    const tnX = 4.55, tnZ = -27.50;
     const tnBase = glassCase(tnX, tnZ, 1.45, 1.45, 2.00, 0.45, 'Tentacle', 'SPECIMEN X-16', 'left');
     addBox(1.51, 0.036, 1.51, tnX, 0.058, tnZ, M.hazard);
     const tnFoot = tnBase + 0.030;
