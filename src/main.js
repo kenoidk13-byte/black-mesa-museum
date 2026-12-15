@@ -542,13 +542,8 @@
         dsend.connect(dl); dl.connect(dlp); dlp.connect(fb); fb.connect(dl); dlp.connect(master);
         this.echo = dsend;
 
-        // «Стоящая тишина» большого зала: никакого тонального гула —
-        // ни вентиляции, ни трансформатора, ни писка лампы. Только очень
-        // тихий, широкий воздух, едва слышный на фоне тишины.
-        const air = ctx.createBufferSource(); air.buffer = buf; air.loop = true;
-        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 560; bp.Q.value = 0.3;
-        const ag = ctx.createGain(); ag.gain.value = 0.006;
-        air.connect(bp).connect(ag).connect(master); air.start();
+        // Фонового шума в зале нет намеренно. Тишину «оживляют» только редкие
+        // отражения шагов и дверей через реверб и короткое эхо — гула нет.
 
         // короткие сэмплы из assets/audio: щелчок карточки и ход створок двери.
         // По http они декодируются в WebAudio и идут через общий мастер-гейн,
@@ -715,10 +710,11 @@
       }
       const el = this.sparkEl;
       if (el) {
-        // пока не ясно, заработает WebAudio или нет, элемент молчит;
-        // если WebAudio так и не стартовал, запасной играет чуть громче
-        const v = this.muted || (this.sparkArmed && !this.sparkFallbackOn)
-          ? 0 : (this.sparkFallbackOn ? 0.12 : 0.085) * near;
+        // Громкость зависит только от близости к залу. Раньше здесь на время
+        // проверки WebAudio ставился ноль — из-за этого разряды «выключались»
+        // при первом же нажатии ходьбы. Короткое возможное удвоение звука
+        // безвреднее, чем провал тишины.
+        const v = this.muted ? 0 : (this.sparkFallbackOn ? 0.12 : 0.085) * near;
         el.volume += (v - el.volume) * (1 - Math.exp(-dt * 1.5));
       }
       // WebAudio реально играет (буфер раскодирован, gain создан) — убираем
@@ -1012,11 +1008,18 @@
     } catch (e2) {}
   }
 
+  // Настройка запасного <audio> разрядов делается один раз. Раньше она
+  // повторялась на каждое keydown (в том числе на автоповтор при ходьбе) и
+  // каждый раз обнуляла громкость электричества — звук выглядел выключающимся.
+  let audioUnlocked = false;
+
   function audioOn() {
     if (params.get('still')) return;
     Snd.init();
     Snd.startMobile();
     if (Snd.ctx && Snd.ctx.state !== 'running') unlockWebAudio();
+    if (audioUnlocked) return;
+    audioUnlocked = true;
     if (!Snd.sparkEl) return;
     // Запасной <audio> нужен там, где WebAudio может не заработать.
     // На мобильных (особенно iOS Safari) volume программно игнорируется,
@@ -1025,8 +1028,9 @@
     // если WebAudio запустится — ок, если декод упадёт — catch включит fallback.
     if (TOUCH) return;
     Snd.sparkArmed = true;
-    Snd.sparkEl.muted = true;
-    Snd.sparkEl.volume = 0;
+    // Ни в коем случае не обнуляем volume: если разряды идут через этот
+    // элемент, нажатие ходьбы выглядело бы как выключение электричества.
+    Snd.sparkEl.muted = !!Snd.muted;
     try { const r = Snd.sparkEl.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
     setTimeout(function () {
       if (!Snd.sparkEl) return;
@@ -1041,8 +1045,7 @@
       } else if (webAudioPending) {
         Snd.sparkArmed = true; // startSparks()/catch решат позже
         Snd.sparkFallbackOn = false;
-        Snd.sparkEl.muted = true;
-        Snd.sparkEl.volume = 0;
+        Snd.sparkEl.muted = !!Snd.muted;
       } else {
         Snd.sparkFallbackOn = true;
         Snd.sparkEl.muted = !!Snd.muted;
