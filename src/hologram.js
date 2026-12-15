@@ -339,6 +339,7 @@
   let triggered = false;        // зритель что-то сделал — только тогда проектор оживает
   let unlocked = false;         // зритель что-то сделал — ролик разрешён
   let lastInput = '';           // что именно сделал (для отладки)
+  let realGesture = false;      // был настоящий жест: клик, тап или клавиша
   let pointerSeen = false;      // уже знаем, где стоял курсор
   let pointerX = 0, pointerY = 0;
   let armedAt = -1;             // момент, когда ролик готов ждать действия
@@ -741,7 +742,10 @@
       // Движение мыши/колесо запускают картинку, но не звук: голос — только
       // после настоящего нажатия (клик, тап, клавиша), и тогда с начала.
       if (triggered) {
-        if (lastInput === 'click' || lastInput === 'tap' || lastInput === 'key') {
+        // Важно смотреть на факт настоящего жеста, а не на lastInput: первый
+        // вход мог быть движением мыши, а клавиша нажалась до того, как кадр
+        // стал готов. Раньше такой жест терялся и ролик уходил в немой режим.
+        if (realGesture) {
           unlockAudio('start');
         } else {
           unlocked = true;
@@ -758,10 +762,14 @@
       // и колесо оживляют картинку, но голос не трогают
       if (what !== 'click' && what !== 'tap' && what !== 'key' && what !== 'start') return;
       if (!video || videoFailed) return;
-      if (!audioPending) return;
+      // Запоминаем жест ДО проверки готовности ролика. Иначе клавиша, нажатая
+      // в первые секунды (пока кадр ещё поднимается), терялась: trigger()
+      // уже сработал от движения мыши, а lastInput оставался 'move'.
+      realGesture = true;
+      if (what !== 'start') lastInput = String(what);
+      if (!audioPending) return;   // запустим голос сразу в startVideo()
       audioPending = false;
       unlocked = true;
-      lastInput = String(what || 'input');
       video.loop = false;
       // нажали — ролик начинается сначала, уже с голосом
       try { video.currentTime = 0; } catch (e) { /* ignore */ }
@@ -783,6 +791,7 @@
     function restart() {
       triggered = true;
       lastInput = 'key';
+      realGesture = true;   // E — настоящее нажатие, голос можно сразу
       beamB = -2;
       ending = false;
       endAt = 0;
@@ -1040,6 +1049,7 @@
       pending: audioPending,
       triggered: triggered,
       unlocked: unlocked,
+      realGesture: realGesture,
       input: lastInput,
       hum: !!hum,
       video: !!video && !videoFailed

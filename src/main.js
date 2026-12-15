@@ -687,6 +687,10 @@
       if (TOUCH && this.mobile && this.mobile.sparks) {
         const sEl = this.mobile.sparks;
         const want = !this.muted && near > 0.12;
+        // Элемент создаётся заглушённым, чтобы не играть в вестибюле.
+        // Раньше мы его только ставили на паузу/снимали с паузы, но так и не
+        // включали звук — поэтому electric-разрядов на мобильном не было.
+        try { sEl.muted = !want; } catch (e2) {}
         if (want && sEl.paused) {
           try {
             if (sEl.readyState >= 1) sEl.currentTime = 0;
