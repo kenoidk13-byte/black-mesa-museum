@@ -698,16 +698,16 @@
         self.sparkPlay();
       }, Math.max(0.05, dur - fade + rest) * 1000);
     },
-    /* Источник — зал резонанса (комната 4, z −49…−30). Внутри звук нарастает
+    /* Источник — зал резонанса (комната 4, z −55.35…−30). Внутри звук нарастает
        от двери к центру; в соседних залах его едва слышно только у входа. */
     updateSparks: function (z, dt) {
       const wasNear = this.sparkNear || 0;
       let near;
-      if (z <= -30 && z >= -49) {
-        const edge = Math.min(-30 - z, z + 49);
+      if (z <= -30 && z >= -51.85) {
+        const edge = Math.min(-30 - z, z + 55.35);
         near = 0.30 + 0.70 * Math.min(1, edge / 6);
       } else {
-        const d = z > -30 ? z + 30 : -49 - z;
+        const d = z > -30 ? z + 30 : -51.85 - z;
         near = 0.22 * Math.exp(-d / 6);
       }
       near = Math.max(0, Math.min(1, near));
@@ -1264,7 +1264,7 @@
     { min: 0, tag: 'VESTIBULE', sub: 'RECEPTION · MAP · HOLOGRAM' },
     { min: -16, tag: 'CRYSTAL GALLERY', sub: 'GALLERY I · XEN CRYSTAL' },
     { min: -30, tag: 'XENOBIOLOGY', sub: 'GALLERY II · XEN SPECIMENS' },
-    { min: -49, tag: 'RESONANCE CHAMBER', sub: 'C-33 · ANTIMASS SPECTROMETER' },
+    { min: -51.85, tag: 'RESONANCE CHAMBER', sub: 'C-33 · ANTIMASS SPECTROMETER' },
     { min: -Infinity, tag: 'HALL OF HEROES', sub: 'PERSONNEL · HERO PORTRAITS' }
   ];
   function zoneFor(z) {
@@ -1669,7 +1669,8 @@
         const dx = nx - px, dy = ny - py, dz = nz - pz;
         const len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
         const seg = segs[j];
-        seg.position.set((px + nx) * 0.5, (py + ny) * 0.5, -39.5 + (pz + nz) * 0.5);
+        // разряды живут внутри масштабированной группы машины: локальная z без смещения центра
+        seg.position.set((px + nx) * 0.5, (py + ny) * 0.5, (pz + nz) * 0.5);
         seg.scale.set(1, len, 1);
         seg.quaternion.setFromUnitVectors(_UP, _tmpV.set(dx / len, dy / len, dz / len));
         seg.visible = alpha > 0.02;
