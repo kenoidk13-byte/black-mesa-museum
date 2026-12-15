@@ -553,7 +553,8 @@
         const self = this;
         const SAMPLE_FILES = [['card', 'assets/audio/wpn_select.mp3', 0.55],
                               ['door', 'assets/audio/doormove5.mp3', 0.50],
-                              ['valve', 'assets/audio/valve-logo-1998.mp3', 0.72]];
+                              ['valve', 'assets/audio/valve-logo-1998.mp3', 0.72],
+                              ['step', 'assets/audio/walk-parquet.mp3', 0.11]];
         if (location.protocol === 'file:') {
           SAMPLE_FILES.forEach(function (s) {
             try {
@@ -744,7 +745,7 @@
       };
       this.mobile = {
         ambient: mk('assets/audio/ambient.wav', 0.45, true),
-        step: mk('assets/audio/step.wav', 0.5, false),
+        step: mk('assets/audio/walk-parquet.mp3', 0.10, false),
         door: mk('assets/audio/doormove5.mp3', 0.7, false),
         card: mk('assets/audio/wpn_select.mp3', 0.85, false),
         valve: mk('assets/audio/valve-logo-1998.mp3', 0.8, false),
@@ -761,13 +762,14 @@
       if (!el) return;
       try { const r = el.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
     },
-    playMobile: function (key, vol) {
+    playMobile: function (key, vol, rate) {
       this.initMobile();
       const el = this.mobile && this.mobile[key];
       if (!el || this.muted) return false;
       try {
         el.currentTime = 0;
         if (vol !== undefined) el.volume = Math.min(1, vol);
+        if (rate !== undefined) el.playbackRate = Math.max(0.5, Math.min(2, rate));
         const r = el.play();
         if (r && r.catch) r.catch(function () {});
         return true;
@@ -801,21 +803,33 @@
       }
     },
     /* проиграть сэмпл по имени; true — если звук реально пошёл */
-    playSample: function (key, vol) {
-      if (TOUCH) return this.playMobile(key, vol);
+    playSample: function (key, vol, opts) {
+      opts = opts || {};
+      if (TOUCH) return this.playMobile(key, vol, opts.rate);
       const ctx = this.ctx;
       if (this.samples && this.samples[key] && ctx) {
         const src = ctx.createBufferSource();
         src.buffer = this.samples[key];
+        if (opts.rate) src.playbackRate.value = opts.rate;
         const g = ctx.createGain();
         g.gain.value = vol === undefined ? 0.85 : vol;
         src.connect(g).connect(this.master);
+        // Шаг должен звучать в зале, а не «в ухе»: небольшая часть идёт в реверб.
+        if (opts.wet && this.verb) {
+          const w = ctx.createGain(); w.gain.value = opts.wet;
+          g.connect(w).connect(this.verb);
+        }
         src.start();
         return true;
       }
       const el = this.sampleEls && this.sampleEls[key];
       if (el && !this.muted) {
-        try { el.currentTime = 0; el.play(); return true; } catch (e) {}
+        try {
+          if (opts.rate) el.playbackRate = opts.rate;
+          // Только шаг: бег должен быть чуть громче даже при file://.
+          if (key === 'step' && vol !== undefined) el.volume = Math.min(1, vol);
+          el.currentTime = 0; el.play(); return true;
+        } catch (e) {}
       }
       return false;
     },
@@ -834,8 +848,12 @@
       if (this.playSample('door', 0.6)) return;
       this.door(heavy);
     },
-    step: function () {
-      if (TOUCH) { this.playMobile('step'); return; }
+    step: function (running) {
+      // Живой паркет: бег чуть выше и быстрее, но оба варианта намеренно тихие.
+      const rate = (running ? 1.22 : 0.96) + Math.random() * (running ? 0.10 : 0.08);
+      const vol = TOUCH ? (running ? 0.12 : 0.10) : (running ? 0.14 : 0.11);
+      if (this.playSample('step', vol, { rate: rate, wet: 0.35 })) return;
+      if (TOUCH) return;
       const ctx = this.ctx; if (!ctx || !this.noise) return;
       const t = ctx.currentTime;
       const noise = this.noise;
@@ -1470,7 +1488,7 @@
     const k = Math.floor(bobDist / STEP + 0.0001);
     if (k !== lastStepIdx) {
       if (moved > 0.0005 && elapsed - lastStepAt > 0.20) {
-        Snd.step();
+        Snd.step(!!keys.run);
         lastStepAt = elapsed;
       }
       lastStepIdx = k;

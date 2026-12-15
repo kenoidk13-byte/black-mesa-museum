@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Генерация маленьких wav-файлов для звука на мобильных.
+"""Генерация тихого фонового wav для мобильного звука.
 
 На iOS Safari WebAudio часто остаётся заблокированным, а обычные <audio>
-играют нормально (как ролик голограммы). Эти файлы — запасной путь:
-короткий шаг и спокойный фоновый гул зала.
+играют нормально (как ролик голограммы). Шаги теперь берутся из готового
+файла walk-parquet.mp3, а этот скрипт создаёт только фон.
 
 Фон сделан только из низких тонов с частотными компонентами, кратными
 1/длительность петли, поэтому стык петли бесшовный — без щелчка и без
@@ -11,7 +11,6 @@
 """
 import math
 import os
-import random
 import struct
 import wave
 
@@ -26,40 +25,6 @@ def write_wav(path, frames, rate):
         w.setframerate(rate)
         w.writeframes(b''.join(struct.pack('<h', max(-32767, min(32767, int(s * 32767))))
                                for s in frames))
-
-
-def make_step(path):
-    """Тихий реалистичный шаг: мягкий каблук + запаздывающий шорох подошвы."""
-    rate = 22050
-    dur = 0.16
-    n = int(rate * dur)
-    random.seed(7)
-    # два каскада низкочастотной фильтрации для мягкого «веса» шага
-    a_low = 1 - math.exp(-2 * math.pi * 190 / rate)
-    # высокочастотный каскад — чтобы выделить средний диапазон шороха
-    a_hi = 1 - math.exp(-2 * math.pi * 2200 / rate)
-    lo1 = lo2 = hi = 0.0
-    frames = []
-    for i in range(n):
-        t = i / rate
-        w = random.random() * 2 - 1
-        lo1 += a_low * (w - lo1)
-        lo2 += a_low * (lo1 - lo2)
-        hi += a_hi * (w - hi)
-        mid = hi - lo1
-        # низкий удар каблука и короткий «корпус» шага
-        heel = math.sin(2 * math.pi * 74 * t) * math.exp(-t * 30)
-        thud = lo2 * math.exp(-t * 26) * 1.5
-        # шорох приходит чуть позже удара и быстро стихает
-        scuff = mid * math.exp(-((t - 0.022) ** 2) / (2 * 0.032 ** 2)) * 0.45
-        s = thud + heel * 0.22 + scuff
-        # мягкое начало и конец, чтобы не было щелчка на краях файла
-        s *= min(1.0, i / (rate * 0.003))
-        s *= min(1.0, (n - 1 - i) / (rate * 0.01))
-        frames.append(s)
-    peak = max(abs(x) for x in frames) or 1.0
-    frames = [x * (0.22 / peak) for x in frames]
-    write_wav(path, frames, rate)
 
 
 def make_ambient(path):
@@ -85,6 +50,5 @@ def make_ambient(path):
 
 
 if __name__ == '__main__':
-    make_step(os.path.join(OUT, 'step.wav'))
     make_ambient(os.path.join(OUT, 'ambient.wav'))
     print('ok')
