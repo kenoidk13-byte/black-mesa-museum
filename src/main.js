@@ -600,15 +600,15 @@
                 self.sparkFallbackOn = true;
                 self.sparkArmed = false;
                 if (TOUCH) {
-                  // На iOS Safari el.volume игнорируется — элемент заиграл бы на
-                  // полную громкость прямо в вестибюле (при первом же жесте).
-                  // Стартуем заглушённым; в updateSparks включаем звук только
-                  // рядом с залом резонанса через muted (а не volume).
+                  // На iOS Safari играющий <audio> (даже muted) перехватывает
+                  // аудиосессию и глушит WebAudio — гул, шаги, двери, голограмму.
+                  // Поэтому на мобильном запасной элемент вообще не запускаем:
+                  // весь звук идёт через WebAudio, который оживляет первый жест.
                   self.sparkEl.muted = true;
                 } else {
                   self.sparkEl.muted = !!self.muted;
+                  try { const r = self.sparkEl.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
                 }
-                try { const r = self.sparkEl.play(); if (r && r.catch) r.catch(function () {}); } catch (e2) {}
               }
               try { console.warn('sparks: mp3 fetch/decode failed', e); } catch (e2) {}
             });
@@ -697,26 +697,11 @@
       }
       const el = this.sparkEl;
       if (el) {
-        if (TOUCH && this.sparkFallbackOn) {
-          // iOS Safari игнорирует el.volume, поэтому слышимостью управляем
-          // через muted: в вестибюле/галерее (near ~0) элемент заглушён и
-          // электричества не слышно; в зале резонанса — включаем.
-          const wantMuted = this.muted || near <= 0.12;
-          if (el.muted !== wantMuted) {
-            try { el.muted = wantMuted; } catch (e2) {}
-          }
-          // для браузеров, которые volume всё же уважают (Android Chrome) —
-          // плавное нарастание; iOS Safari этот параметр игнорирует, там
-          // слышимость задаётся только muted выше.
-          const v = this.muted ? 0 : 0.12 * near;
-          el.volume += (v - el.volume) * (1 - Math.exp(-dt * 1.5));
-        } else {
-          // пока не ясно, заработает WebAudio или нет, элемент молчит;
-          // если WebAudio так и не стартовал, запасной играет чуть громче
-          const v = this.muted || (this.sparkArmed && !this.sparkFallbackOn)
-            ? 0 : (this.sparkFallbackOn ? 0.12 : 0.085) * near;
-          el.volume += (v - el.volume) * (1 - Math.exp(-dt * 1.5));
-        }
+        // пока не ясно, заработает WebAudio или нет, элемент молчит;
+        // если WebAudio так и не стартовал, запасной играет чуть громче
+        const v = this.muted || (this.sparkArmed && !this.sparkFallbackOn)
+          ? 0 : (this.sparkFallbackOn ? 0.12 : 0.085) * near;
+        el.volume += (v - el.volume) * (1 - Math.exp(-dt * 1.5));
       }
       // WebAudio реально играет (буфер раскодирован, gain создан) — убираем
       // запасной путь, чтобы не было двойного звука. Если декод не удался,
@@ -893,10 +878,32 @@
     }
   };
 
+  // iOS Safari иногда не оживляет контекст одним resume(): помогает короткий
+  // тихий буфер, запущенный прямо в жесте. Он неслышим, но снимает блокировку
+  // автоплея — после этого начинают работать гул, шаги, двери и голограмма.
+  function unlockWebAudio() {
+    const ctx = Snd.ctx;
+    if (!ctx || ctx.state === 'running') return;
+    try {
+      const b = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * 0.05)), ctx.sampleRate);
+      const s = ctx.createBufferSource();
+      s.buffer = b;
+      const g = ctx.createGain();
+      g.gain.value = 0.0001;
+      s.connect(g).connect(ctx.destination);
+      s.start(0);
+      s.stop(ctx.currentTime + 0.05);
+    } catch (e2) { /* не критично */ }
+    try {
+      const r = ctx.resume();
+      if (r && r.catch) r.catch(function () {});
+    } catch (e2) {}
+  }
+
   function audioOn() {
     if (params.get('still')) return;
     Snd.init();
-    if (Snd.ctx && Snd.ctx.state === 'suspended') Snd.ctx.resume();
+    if (Snd.ctx && Snd.ctx.state === 'suspended') unlockWebAudio();
     if (!Snd.sparkEl) return;
     // Запасной <audio> нужен там, где WebAudio может не заработать.
     // На мобильных (особенно iOS Safari) volume программно игнорируется,
@@ -1177,6 +1184,13 @@
     e.preventDefault();
     audioOn();
   }, { passive: false });
+
+  // На iOS Safari жест доверия — именно touchstart; pointerdown иногда приходит
+  // уже после того, как браузер решил, что звук не разрешён.
+  if (TOUCH) {
+    document.addEventListener('touchstart', function () { audioOn(); },
+      { passive: true, capture: true });
+  }
 
   window.addEventListener('keydown', function (e) {
     const k = KEYMAP[e.code];
