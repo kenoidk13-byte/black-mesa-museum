@@ -495,6 +495,7 @@
   const Snd = {
     ctx: null, master: null, noise: null, muted: false, verb: null, echo: null,
     sparkFallbackOn: false, sparkArmed: false,
+    sparkRamp: 22.3249,   // 8 циклов исходного mp3 — точка полной громкости
     mobile: null,
     init: function () {
       if (this.ctx !== null) {
@@ -706,18 +707,35 @@
         const sEl = this.mobile.sparks;
         const want = !this.muted && near > 0.12;
         // Элемент создаётся заглушённым, чтобы не играть в вестибюле.
-        // Раньше мы его только ставили на паузу/снимали с паузы, но так и не
-        // включали звук — поэтому electric-разрядов на мобильном не было.
         try { sEl.muted = !want; } catch (e2) {}
-        if (want && sEl.paused) {
+        if (!want) {
+          if (!sEl.paused) { try { sEl.pause(); } catch (e2) {} }
+          return;
+        }
+        // Позиция в файле = громкость: near 1/6 -> 0, near 1 -> ramp.
+        const ramp = this.sparkRamp;
+        const loop = ramp * 2;
+        const frac = Math.max(0, Math.min(1, (near - 1 / 6) / (5 / 6)));
+        const target = frac * ramp;
+        if (sEl.readyState >= 1) {
+          const cur = sEl.currentTime;
+          if (cur >= loop - 0.25) {
+            // Хвост файла такой же громкий, как его конец: зацикливаем его.
+            try { sEl.currentTime = ramp; } catch (e2) {}
+          } else if (!(target > ramp - 0.25 && cur > ramp - 0.25)
+                     && Math.abs(cur - target) > 0.4) {
+            // Зритель приблизился или отошёл — перескакиваем в точку файла с
+            // нужной громкостью. Небольшая погрешность не слышна на щелчках.
+            try { sEl.currentTime = target; } catch (e2) {}
+          }
+        } else {
+          try { sEl.load(); } catch (e2) {}
+        }
+        if (sEl.paused) {
           try {
-            if (sEl.readyState >= 1) sEl.currentTime = 0;
-            else sEl.load();
             const r = sEl.play();
             if (r && r.catch) r.catch(function () {});
           } catch (e2) {}
-        } else if (!want && !sEl.paused) {
-          try { sEl.pause(); } catch (e2) {}
         }
         return;
       }
@@ -779,9 +797,25 @@
         door: mk('assets/audio/door-mobile.mp3', 1, false),
         card: mk('assets/audio/card-mobile.mp3', 1, false),
         valve: mk('assets/audio/valve-mobile.mp3', 1, false),
-        sparks: mk('assets/audio/sparks-mobile.mp3', 1, true)
+        // В файле запечена громкость: первые 22.3249 с — плавный подъём от
+        // 0.02 до 0.12, дальше — постоянный участок такой же громкости.
+        // Перематывая элемент в нужную точку, получаем то же затухание по
+        // расстоянию, что и у десктопа, хотя iOS и игнорирует el.volume.
+        sparks: mk('assets/audio/sparks-mobile-ramp.wav', 1, false)
       };
-      if (this.mobile.sparks) this.mobile.sparks.muted = true;
+      if (this.mobile.sparks) {
+        this.mobile.sparks.muted = true;
+        const self = this;
+        this.mobile.sparks.addEventListener('ended', function () {
+          // Обычный loop вернул бы нас в тихий начало — поэтому хвост файла
+          // зацикливаем вручную, всё ещё на громком участке.
+          if (!self.muted && (self.sparkNear || 0) > 0.12) {
+            try { this.currentTime = Snd.sparkRamp; } catch (e2) {}
+            const r = this.play();
+            if (r && r.catch) r.catch(function () {});
+          }
+        });
+      }
     },
     /* первый жест: тихо открываем media-сессию. Никакого фонового гула,
        разряды стартуют только рядом с залом резонанса. */
